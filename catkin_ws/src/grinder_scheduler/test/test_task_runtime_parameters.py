@@ -116,6 +116,16 @@ class TaskRuntimeParametersTest(unittest.TestCase):
         self.runtime.execute(self.node, "task-a", disc_speed=1400)
         self.assertEqual(1200, self.runtime.disc_speed("task-b", 1200))
 
+    def test_grinding_profile_invalidates_before_a_speed_update_wait(self):
+        self.assertEqual((1200, 0), self.runtime.grinding_profile("task-a", 1200))
+        def apply(values):
+            self.assertEqual((1200, 1), self.runtime.grinding_profile("task-a", 1200))
+            return self.apply(values)
+        self.node._apply_rpp_settings = apply
+        self.runtime.execute(self.node, "task-a", 0.1, 1300)
+        self.assertEqual((1300, 1), self.runtime.grinding_profile("task-a", 1200))
+        self.assertEqual((1200, 1), self.runtime.grinding_profile("task-b", 1200))
+
 
 if __name__ == "__main__":
     unittest.main()

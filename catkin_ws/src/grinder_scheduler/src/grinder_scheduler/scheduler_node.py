@@ -56,6 +56,7 @@ except Exception:
 from grinder_scheduler.ros_data_bridge import RosDataBridge
 from grinder_scheduler.system_health import SystemHealthSampler, fill_system_status
 from grinder_scheduler.path_geometry import sample_segment, segment_point_spacing
+from grinder_scheduler.pillar_grinding_ros import PillarGrindingMixin
 from grinder_scheduler.local_rtsp_server import LocalRtspStreamServer
 from grinder_scheduler.map_service import MapService
 from grinder_scheduler.drawing_scheduler import region_response_frames
@@ -202,7 +203,7 @@ def _resolve_runtime_path(path_value, base_dir):
     return os.path.normpath(os.path.join(base_dir, normalized))
 
 
-class SchedulerNode(MapEditDraftMixin):
+class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     @staticmethod
     def _sanitize_preview_edge(value, default_edge=PREVIEW_MAX_EDGE_CAP, cap_edge=PREVIEW_MAX_EDGE_CAP):
         if value is None:
@@ -371,6 +372,7 @@ class SchedulerNode(MapEditDraftMixin):
         self._manual_travel_disc_active = False
         self._disc_last_mode = ""  # "cover" | "transition" | ""
         self._disc_auto_cover_desired = False
+        self._init_pillar_grinding()
         self._disc_motion_guard_enabled = bool(rospy.get_param("~disc_motion_guard_enabled", True))
         self._disc_stop_linear_threshold = max(
             0.0, float(rospy.get_param("~disc_stop_linear_threshold", 0.01))
@@ -1027,6 +1029,9 @@ class SchedulerNode(MapEditDraftMixin):
         with self._motion.lock:
             if enabled:
                 self._motion.check()
+                grinding = getattr(self, "_pillar_grinding", None)
+                if grinding is not None and grinding.hold_started is not None:
+                    return
             enabled = bool(enabled)
             changed = (self._task_enable_runtime_active != enabled)
             if changed or not enabled:
@@ -1515,8 +1520,9 @@ class SchedulerNode(MapEditDraftMixin):
             }
         return best
 
-    def _project_robot_to_active_segment(self):
-        pose = self.ros_data_bridge.get_pose()
+    def _project_robot_to_active_segment(self, pose=None):
+        if pose is None:
+            pose = self.ros_data_bridge.get_pose()
         window = self._active_segment_window_s()
         if window is None:
             return self._project_pose_to_path_progress(float(pose.get("x", 0.0)), float(pose.get("y", 0.0)))
@@ -3834,6 +3840,9 @@ class SchedulerNode(MapEditDraftMixin):
     def _chassis_status_callback(self, msg):
         self._chassis_status_received_monotonic = time.monotonic()
         self.last_chassis_status = msg
+        if getattr(self, "_pillar_grinding", None) is not None:
+            self._pillar_status = (msg.header.stamp.to_sec(), self._chassis_status_received_monotonic,
+                                   msg.connected, msg.disc_speed_target, msg.disc_speed_feedback)
         self._sync_deferred_driver_emergency()
 
     def _chassis_connection_for_report(self):
@@ -4083,6 +4092,9 @@ class SchedulerNode(MapEditDraftMixin):
     @motion_action(cancel_result=None, replace=False)
     def _tick_disc_motion_guard(self):
         if not bool(self._disc_motion_guard_enabled):
+            return
+        grinding = getattr(self, "_pillar_grinding", None)
+        if grinding is not None and grinding.hold_started is not None:
             return
         if self.state != SchedulerState.RUNNING or not self._exec_active or not self._disc_auto_cover_desired:
             self._disc_stationary_since = 0.0
@@ -4878,6 +4890,9 @@ class SchedulerNode(MapEditDraftMixin):
         else:
             rospy.loginfo("Skip prepending current pose point because has_task_info=false")
         t_plan_prepend = time.perf_counter()
+        if getattr(self, "_pillar_grinding", None) is not None:
+            self._build_pillar_grinding(planning_map, planning_map_info, planning_task_config,
+                                        bool(has_task_info and not request_start_pose))
         self._rebuild_active_segments()
         if plan_task_config.continuation:
             checkpoint = self._continuation_checkpoint
@@ -5190,6 +5205,8 @@ class SchedulerNode(MapEditDraftMixin):
                 },
                 "points": list(self.current_path.points),
             }
+            if self.current_path.pillar_grinding is not None:
+                payload["pillar_grinding"] = self.current_path.pillar_grinding.to_dict()
             with open(full_path, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle, ensure_ascii=False, indent=2)
             rospy.loginfo("Saved planned path debug json to %s", full_path)
@@ -5947,6 +5964,9 @@ class SchedulerNode(MapEditDraftMixin):
             "repeat_done": dict(self._exec_region_repeat_done),
             "map_stamp": self._continuation_map_stamp(self.map_service.get_map_info() or {}),
         }
+        grinding = getattr(self, "_pillar_grinding", None)
+        if grinding is not None:
+            self._continuation_checkpoint["pillar_grinding"] = grinding.checkpoint()
         rospy.loginfo("Task continuation captured: region=%s lap=%d direction=%s progress_s=%.3f",
                       continuation["region_id"], continuation["lap"], continuation["direction"],
                       float(projection["progress_s"]))
@@ -6082,6 +6102,9 @@ class SchedulerNode(MapEditDraftMixin):
         heartbeat_ready, heartbeat_reason, _ = self._localization_motion_status()
         if not heartbeat_ready:
             return False, "Super-LIO localization is not ready: {}".format(heartbeat_reason)
+        checkpoint = getattr(self, "_continuation_checkpoint", None)
+        if getattr(self, "_pillar_grinding", None) is not None:
+            self._begin_pillar_grinding(checkpoint.get("pillar_grinding") if checkpoint else None)
         self._set_chassis_enabled(True)
         self._manual_travel_disc_active = False
         self.work_mode_pub.publish(UInt16(data=2))
@@ -6096,7 +6119,6 @@ class SchedulerNode(MapEditDraftMixin):
         with self._motion.commit():
             self._exec_active = True
         self._exec_publish_start_pose_once = False
-        checkpoint = getattr(self, "_continuation_checkpoint", None)
         self._exec_region_repeat_done = dict(checkpoint["repeat_done"]) if checkpoint else {}
         self._continuation_checkpoint = None
         self._task_stop_reason = ""
@@ -6200,6 +6222,9 @@ class SchedulerNode(MapEditDraftMixin):
         pause_reason = ("localization" if "localization" in (reason, old_reason) else
                         "collision" if "collision" in (reason, old_reason) else "manual")
         self._exec_active = False
+        grinding = getattr(self, "_pillar_grinding", None)
+        if grinding is not None:
+            grinding.suspend()
         self._disc_auto_cover_desired = False
         self._reset_disc_motion_guard()
         self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="task_pause")
@@ -6233,6 +6258,9 @@ class SchedulerNode(MapEditDraftMixin):
         if 0 <= self.current_path_index < len(self.current_path.points):
             if not self._apply_region_process_for_path_point(self.current_path.points[self.current_path_index]):
                 return False, "Cannot apply current work region process"
+        grinding = getattr(self, "_pillar_grinding", None)
+        if grinding is not None:
+            self._begin_pillar_grinding(grinding.checkpoint())
         self._set_chassis_enabled(True)
         self._disc_last_mode = ""
         self._manual_travel_disc_active = False
@@ -6262,6 +6290,9 @@ class SchedulerNode(MapEditDraftMixin):
         self._drawing_forget_task()
         was_active = self._exec_active or self.state == SchedulerState.PAUSED
         self._exec_active = False
+        grinding = getattr(self, "_pillar_grinding", None)
+        if grinding is not None:
+            grinding.suspend()
         self._disc_auto_cover_desired = False
         self._reset_disc_motion_guard()
         self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="task_stop")
@@ -6724,6 +6755,8 @@ class SchedulerNode(MapEditDraftMixin):
         if not self._apply_region_process_for_path_point({"path_type": next_region_id}, restore_motion=False):
             return False
         # Enter next region: enable working tool again.
+        if getattr(self, "_pillar_grinding", None) is not None:
+            self._begin_pillar_grinding()
         self._set_chassis_enabled(True)
         self.disc_speed_pub.publish(Int16(data=self._configured_disc_speed_rpm()))
         self.disc_enable_pub.publish(Bool(data=True))
@@ -6754,6 +6787,10 @@ class SchedulerNode(MapEditDraftMixin):
         if self.current_path is None or not self.current_path.points:
             self._exec_active = False
             return
+        grinding = getattr(self, "_pillar_grinding", None)
+        if grinding is not None and grinding.hold_started is not None:
+            if not self._tick_pillar_recovery():
+                return
         if not self._active_segments:
             self._rebuild_active_segments()
         if not self._active_segments:
@@ -6763,7 +6800,12 @@ class SchedulerNode(MapEditDraftMixin):
             0, min(int(self._active_segment_index), len(self._active_segments) - 1)
         )
         now = time.time()
-        projection = self._project_robot_to_active_segment()
+        if grinding is not None and grinding.plan and grinding.plan.repeats:
+            grinding_pose = self.ros_data_bridge.get_pose()
+            projection = self._project_robot_to_active_segment(grinding_pose)
+        else:
+            grinding_pose = None
+            projection = self._project_robot_to_active_segment()
         observed_progress_s = float(projection.get("progress_s", 0.0))
         progress_s = max(float(self._active_segment_last_progress_s), observed_progress_s)
         if progress_s > float(self._active_segment_stall_progress_s) + float(self._active_segment_progress_epsilon_m):
@@ -6776,6 +6818,8 @@ class SchedulerNode(MapEditDraftMixin):
             if not self._apply_region_process_for_path_point(point):
                 return
             self._apply_disc_state_for_path_point(point)
+        if grinding_pose is not None and not self._tick_pillar_grinding(projection, grinding_pose):
+            return
 
         path_s = self._ensure_path_arc_lengths()
         final_point = self.current_path.points[-1]
@@ -7071,6 +7115,8 @@ class SchedulerNode(MapEditDraftMixin):
             KeyValue(key="local_rtsp_mediamtx_available", value=str(mediamtx_available)),
             KeyValue(key="local_rtsp_server_running", value=str(self.local_stream_server.server_running())),
         ]
+        if getattr(self, "_pillar_grinding", None) is not None:
+            status.values.extend(KeyValue(key=key, value=value) for key, value in self._pillar_diagnostics().items())
         array = DiagnosticArray()
         array.header.stamp = rospy.Time.now()
         array.status = [status]

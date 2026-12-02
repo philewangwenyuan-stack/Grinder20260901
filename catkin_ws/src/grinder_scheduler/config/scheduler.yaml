@@ -322,6 +322,22 @@ path_corner_mid_parallel_threshold_deg: 35.0
 path_corner_mid_turn_min_angle_deg: 45.0
 # 是否启用磨盘运动保护：cmd_vel 长时间接近 0 时只停磨盘，不发抬盘命令
 disc_motion_guard_enabled: true
+# 绕柱重复磨削按最终路径弧长计划。现场先使用 observe，再标定并接入独立转速反馈。
+pillar_grinding:
+  mode: "off"
+  effective_width_m: 0.90
+  max_track_gap_m: 0.30
+  # disc_center_x_m: 0.0  # 显式设置实测值，正向为车头方向
+  # disc_center_y_m: 0.0  # 显式设置实测值，正向为车体左侧
+  low_rpm: 100
+  restore_seconds: 0.0
+  tracking_tolerance_m: 0.025
+  heading_tolerance_deg: 5.0
+  rpm_tolerance: 40
+  # joint_state 或用独立盘轴测速核验过的 verified_chassis_status。
+  actual_speed_source: joint_state
+  actual_speed_topic: ""
+  actual_speed_joint: grinding_disc
 # 无升降机型跨区域或非任务手动行走时是否保持磨盘低速旋转。
 # 默认 false，保持原机型原有逻辑；无升降机型设为 true。
 disc_travel_spin_enabled: false

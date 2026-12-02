@@ -83,7 +83,21 @@ class ExecutionTest(unittest.TestCase):
         for name in ('light_pub', 'move_base_cancel_pub', 'chassis_emergency_stop_pub', 'motion_safety_pub'):
             setattr(node, name, harness.Publisher())
         node._plan_current_task = lambda: True
+        node._current_map_id = lambda: 'map-a'
+        node._is_editing_draft = lambda _map: False
+        node._drawing_ensure_map = lambda: None
+        node._drawing_preflight = lambda: True
+        node._drawing_forget_task = lambda: None
         return node, ros
+
+    def test_rpm_recovery_hold_blocks_positive_task_enable(self):
+        node, _ = self.node()
+        node._pillar_grinding = SimpleNamespace(hold_started=(1.0, 1.0))
+        node._set_cmd_vel_forward_runtime_active(True)
+        self.assertFalse(node.task_enable_pub.messages)
+        node._pillar_grinding.hold_started = None
+        node._set_cmd_vel_forward_runtime_active(True)
+        self.assertTrue(node.task_enable_pub.messages[-1].data)
 
     def test_start_paused_at_localization_planning_and_output_never_revives(self):
         for stage in ('localization', 'planning', 'output'):

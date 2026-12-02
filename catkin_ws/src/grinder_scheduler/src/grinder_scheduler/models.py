@@ -93,6 +93,8 @@ class PlannerPath:
     points: List[Dict]
     nav_path: object
     length_m: float
+    pillar_grinding: Optional[Any] = None
+    work_axis_deg_by_region: Dict[str, float] = field(default_factory=dict)
 
 
 @dataclass

@@ -324,6 +324,25 @@ roslaunch grinder_scheduler scheduler.launch enable_metrics_node:=true metrics_e
 
 系统状态页面采用2秒刷新后，资源线程改为2秒采样/5秒缓存过期。SystemHealth字段9～11新增板端蜂窝信号百分比、连接状态、接入制式。ModemManager只读命令每条400ms超时，仅单个明确设备且SignalQuality标记recent时报告信号值；无工具、无设备、模糊多设备、缓存信号或外置路由器无接口时不填百分比。该诊断不会拨号、发AT命令或修改无线配置。数据含义见[官方SignalQuality说明](https://www.freedesktop.org/software/ModemManager/doc/latest/ModemManager/gdbus-org.freedesktop.ModemManager1.Modem.html)。APP链路RTT利用既有会话ACK测量，无新增设备控制请求。
 
+### 绕柱重复磨削
+
+路径压缩和起点处理完成后，调度按最终路径弧长识别孤立柱附近的重复作业。以同区同遍的前序工艺直段为参照，按两条盘心轨迹在作业方向同一位置的横向间距判定。默认磨宽 0.90 m，盘心间距不超过 0.30 m，相应重叠宽度至少 0.60 m。连接到重合直段的斜切绕入和回正也在间距边界截取，独立横穿保持工艺转速。动作表记录 A、B 位置及所需前序区间。导航路径和 APP 协议沿用原有接口。
+
+在 `scheduler.local.yaml` 的 `pillar_grinding` 下设置以下参数。默认模式为 `off`。`observe` 生成动作表并在 `/diagnostics` 报告候选长度、可降速长度及反馈状态。`active` 还需要以下标定和独立反馈。
+
+| 参数 | 用途 |
+| --- | --- |
+| `effective_width_m` | 默认 0.90 m。按实际地面、磨料和工艺校验有效磨宽 |
+| `max_track_gap_m` | 两条盘心轨迹的最大横向间距，默认 0.30 m，可设得更小 |
+| `disc_center_x_m`、`disc_center_y_m` | 相对定位运动中心的盘心偏移，前向和左向为正。零偏移也要显式配置 |
+| `low_rpm`、`restore_seconds` | 低速指令默认 100 RPM。带载升回工艺转速的实测上限用于反馈超时检测 |
+| `actual_speed_source` | 默认 `joint_state`。仅当本机实际带载测试确认 `0x4012` 的读值跟随盘轴实际 RPM 时，设为 `verified_chassis_status` |
+| `actual_speed_topic`、`actual_speed_joint` | 使用独立盘轴反馈时的 `sensor_msgs/JointState` 话题和关节名。使用 ROS 时间戳、实测角速度 rad/s |
+
+调度使用 `/chassis/status` 核对新鲜的连接和目标转速，磨盘作业使能沿用现有调度策略。前序区间须在定位有效、轨迹连续且正常 RPM 实测样本覆盖前后边界时才计入完成记录。后过时首帧有效位姿越过 A 就一次下发 100 RPM，越过 B 就一次下发当前工艺转速。B 后按带载实测上限和反馈容许时间确认实际 RPM。超时沿用任务安全暂停。若在低速或恢复期间暂停，续跑先恢复并确认工艺转速，再开放导航轮速。同一动作表、区域、遍次及工艺保留完成记录，重规划和工艺变更重新核验。
+
+现场在观察模式核对 A、B 和带载切换时间，并确认 100 RPM 可稳定带盘后再启用控制。规划调试 JSON 在原有调试保存开启时附带 `pillar_grinding` 动作表。离线回归见 `test/test_pillar_grinding.py`。
+
 ### 历史浏览与区域工艺参数（2026-11-02）
 
 历史轨迹页只查询记录、实际轨迹、底图和尺寸，不再通过 PathPointPlan 重新规划。没有归档规划路径时明确显示仅有实际轨迹；板端执行活动、RUNNING或PAUSED期间拒绝外部规划，避免改 task_id、切图或把状态改成READY。

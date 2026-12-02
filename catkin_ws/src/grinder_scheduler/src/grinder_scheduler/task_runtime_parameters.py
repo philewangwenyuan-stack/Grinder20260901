@@ -12,6 +12,13 @@ class TaskRuntimeParameters:
         self._task_id = None
         self._disc_speed = None
         self._restore_speed = None
+        # The motion timer must be able to notice a process change during a
+        # dynamic_reconfigure wait, even while this object's settings lock is held.
+        self._grinding_profile = (None, None, 0)
+
+    def grinding_profile(self, task_id, default_rpm):
+        owner, rpm, epoch = self._grinding_profile
+        return (rpm if owner == task_id and rpm is not None else default_rpm), epoch
 
     @staticmethod
     def _require_task(node, task_id):
@@ -38,6 +45,13 @@ class TaskRuntimeParameters:
                 raise ValueError("Run speed must be positive and within the navigation limit")
             if disc_speed is not None and not 0 <= disc_speed <= rpm_limit:
                 raise ValueError("Disc speed is outside the configured limit")
+            previous_speed = float(rpp["desired_linear_vel"])
+            previous_rpm = self.disc_speed(task_id, node._chassis_settings["disc_speed_rpm"])
+            epoch = self._grinding_profile[2]
+            if ((run_speed is not None and run_speed != previous_speed)
+                    or (disc_speed is not None and int(disc_speed) != previous_rpm)):
+                epoch += 1
+                self._grinding_profile = (self._task_id, self._disc_speed, epoch)
             if run_speed is not None:
                 original = float(rpp["desired_linear_vel"])
                 previous_restore = self._restore_speed
@@ -63,6 +77,8 @@ class TaskRuntimeParameters:
                 self._task_id = task_id
             if disc_speed is not None:
                 self._disc_speed = int(disc_speed)
+            self._grinding_profile = (self._task_id, self._disc_speed, epoch)
+            if disc_speed is not None:
                 # Cover setpoint changes must not replace transition-path RPM or re-enable the disc.
                 if node.state == SchedulerState.RUNNING and node._disc_auto_cover_desired:
                     node._publish_task_runtime_disc_speed(int(disc_speed))
@@ -75,6 +91,8 @@ class TaskRuntimeParameters:
 
     def clear(self, node):
         with self._lock:
+            changed = self._disc_speed is not None or self._restore_speed is not None
+            self._grinding_profile = (None, None, self._grinding_profile[2] + int(changed))
             self._task_id = None
             self._disc_speed = None
             if self._restore_speed is not None:

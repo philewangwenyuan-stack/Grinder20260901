@@ -211,6 +211,7 @@ class PlannerAdapter:
             inflated_for_connection = module.ObstacleProcessor.inflate_obstacles(grid_map, inflation_pixels)
         t2_inflate = time.perf_counter()
         path_points = []
+        work_axis_deg_by_region = {}
         current_pose = getattr(task_config, "current_pose", {}) or {}
         robot_x = float(current_pose.get("x", 0.0)) if isinstance(current_pose, dict) else 0.0
         robot_y = float(current_pose.get("y", 0.0)) if isinstance(current_pose, dict) else 0.0
@@ -347,8 +348,10 @@ class PlannerAdapter:
                 direction_cfg,
             )
             region_angle_deg = planning_angle_deg
-            if region_angle_deg is not None and planning_direction_axis(region_direction) == "y":
-                region_angle_deg += 90.0
+            axis_offset = 90.0 if planning_direction_axis(region_direction) == "y" else 0.0
+            if region_angle_deg is not None:
+                region_angle_deg += axis_offset
+            work_axis_deg_by_region[region_tag] = axis_offset if region_angle_deg is None else region_angle_deg
             single_stage = module.StageConfig(
                 stage_id=1,
                 boundary_polygon=boundary,
@@ -955,6 +958,7 @@ class PlannerAdapter:
             points=path_records,
             nav_path=ros_path,
             length_m=length_m,
+            work_axis_deg_by_region=work_axis_deg_by_region,
         )
 
     def _plan_region_connector_hybrid(self, module, map_info, task_config, conn_start, conn_goal):
