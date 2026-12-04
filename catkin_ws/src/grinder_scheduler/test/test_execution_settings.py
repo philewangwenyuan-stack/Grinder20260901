@@ -204,13 +204,22 @@ class TaskStartSpeedTest(unittest.TestCase):
         n._disc_uturn_corners = [(3., 3., 0.)]
         n._active_segment_last_progress_s = 3.
         self.report_corner(3., 0.)
+        n._field_log = object()
+        n._record_field_event = mock.Mock()
         request = pb.TaskRuntimeSettingsRequest(task_id="task-a", disc_uturn_speed_ratio=.75, pillar_low_speed_rpm=145)
-        payload, message_id, _ = n.handle_task_runtime_settings(request.SerializeToString())
+        payload, message_id, _ = n.handle_task_runtime_settings(request.SerializeToString(), request_seq=19)
         response = pb.TaskRuntimeSettingsResponse.FromString(payload)
         self.assertEqual(pb.MSG_ID_TASK_RUNTIME_SETTINGS_RESPONSE, message_id)
         self.assertEqual(pb.RESULT_SUCCESS, response.result)
         self.assertEqual((.75, 145), (response.disc_uturn_speed_ratio, response.pillar_low_speed_rpm))
         self.assertEqual(900, n.disc_speed_pub.publish.call_args.args[0].data)
+        self.assertEqual(19, n._record_field_event.call_args.kwargs["request_seq"])
+        self.assertEqual({"disc_uturn_speed_ratio": .75, "pillar_low_speed_rpm": 145},
+                         n._record_field_event.call_args.kwargs["applied"])
+        n._record_field_event.reset_mock()
+        query = pb.TaskRuntimeSettingsRequest(task_id="task-a")
+        n.handle_task_runtime_settings(query.SerializeToString(), request_seq=20)
+        n._record_field_event.assert_not_called()
 
     def test_uturn_rejects_unrelated_stale_or_wrong_frame_corner(self):
         n = self.node

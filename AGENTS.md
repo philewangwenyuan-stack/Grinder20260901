@@ -82,7 +82,7 @@ MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
 | 任务启动时下发工艺速度 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/scheduler_node.py` 中 `_execution_run_speed`、`_start_execution` | `test/test_execution_settings.py`；底盘使能前将工艺速度下发到导航控制器 |
 | APP 消息中心的设备/定位告警 | `scheduler_node.py` 中 `build_device_status_report` | `third_party/sl_linka/proto/sl_link.proto` 的 `DeviceStatusReport`；`test/test_chassis_connection_report.py`；APP 展示逻辑需到 APP 仓库定位 |
 | 平板单按钮急停/解除状态 | `scheduler_node.py` 中 `build_device_status_report` / `_reset_emergency_stop` | `DeviceStatusReport.emergency_stop_latched=22` 上报调度运动锁存；协议生成 Python/Android/nanopb SDK 同步 |
-| 板端日志采样与指标导出 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/metrics_registry.py` | `metrics_exporter.py`、`grinder_metrics_node.py`、`launch/scheduler.launch`；scheduler `main()` 默认WARN，导航 `robot_diff_drive.launch` 加载 `cfg/rosconsole_navigation.config` 默认ERROR |
+| 启动日志、归档保留、现场排障 | `catkin_ws/scripts/grinder_logs.sh`、`maintain_grinder_logs.py` | 最多 200 份已结束归档、16 MiB 单文件轮转、默认 10 GiB 总容量目标；scheduler `task_events.log`、`metrics_registry.py`；`scripts/test/test_grinder_logs.py` |
 | 协议定义与说明、地图请求结果/快照分片 | `third_party/sl_linka/proto/sl_link.proto` | `third_party/sl_linka/sl-link.md`、`third_party/sl_linka/scripts/generate_proto.sh` |
 | ROS 地图、位姿和图像接入 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/ros_data_bridge.py` | `image_inputs_enabled` 控制图像订阅，地图/里程计保留；无相机设备配合 `local_rtsp_enabled=false`；`test/test_optional_ros_inputs.py`；`launch/scheduler.launch`、`config/super_lio.yaml` |
 | 地图目录响应 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/map_catalog_response.py` | `scheduler_node.py` 中 `handle_map_catalog_request` |

@@ -1087,7 +1087,8 @@ class SlLinkAServer:
             return
         if frame.msg_id == pb.MSG_ID_TASK_RUNTIME_SETTINGS_REQUEST:
             payload, msg_id, comp_id = self._call_data_mutation(
-                request_handler, frame, self._handler.handle_task_runtime_settings, control_generation)
+                request_handler, frame, lambda data: self._handler.handle_task_runtime_settings(
+                    data, request_seq=frame.seq), control_generation)
             request_handler._send_payload(payload, msg_id, comp_id=comp_id, ack_seq=frame.seq)
             return
         if frame.msg_id == pb.MSG_ID_PATH_POINT_PLAN_REQUEST:

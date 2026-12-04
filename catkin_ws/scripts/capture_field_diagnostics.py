@@ -9,7 +9,9 @@ import time
 
 TOPICS = ['/diagnostics', '/scan', '/tf', '/tf_static', '/rpp/collision_detail', '/rpp/collision_imminent',
           '/super_lio/registration_diagnostics', '/super_lio/localization_status',
-          '/lio/odom', '/chassis/motion_safety', '/scheduler/motion_safety']
+          '/lio/odom', '/chassis/motion_safety', '/scheduler/motion_safety',
+          '/cmd_vel', '/chassis/task_enable', '/chassis/status', '/chassis/disc_speed_cmd',
+          '/chassis/disc_enable_cmd', '/rpp/line_corner_activity']
 
 
 def main():

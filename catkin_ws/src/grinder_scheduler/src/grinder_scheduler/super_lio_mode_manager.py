@@ -211,8 +211,10 @@ class SuperLioModeManager:
         os.makedirs(self._staging_dir(), exist_ok=True)
         self._metrics_exporter = None
         if bool(rospy.get_param("~metrics_export_enabled", True)):
+            ros_log_dir = os.environ.get("ROS_LOG_DIR")
             metrics_dir = rospy.get_param(
                 "~metrics_export_dir",
+                os.path.join(ros_log_dir, "metrics") if ros_log_dir else
                 os.path.join(os.path.dirname(self._map_root), "temp", "grinder_metrics"),
             )
             self._metrics_exporter = MetricsExporter(
@@ -865,7 +867,8 @@ class SuperLioModeManager:
         self._assert_no_unowned_nodes()
         uuid = roslaunch.rlutil.get_or_generate_uuid(None, False)
         roslaunch.configure_logging(uuid)
-        parent = roslaunch.parent.ROSLaunchParent(uuid, [(launch_file, list(arguments))])
+        parent = roslaunch.parent.ROSLaunchParent(
+            uuid, [(launch_file, list(arguments))], force_screen=bool(os.environ.get("ROS_LOG_DIR")))
         parent.start()
         self._launch_parent = parent
         self._owned_mode = owned_mode

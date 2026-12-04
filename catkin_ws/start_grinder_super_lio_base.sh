@@ -24,8 +24,8 @@ if ! flock -n 9; then
   echo "[ERROR] Super-LIO stack is already running in this workspace." >&2
   exit 1
 fi
-LOG_DIR="${WORKSPACE}/logs/super_lio_base_$(date +%Y%m%d_%H%M%S)"
-mkdir -p "${LOG_DIR}"
+source "${SCRIPT_DIR}/scripts/grinder_logs.sh"
+configure_grinder_logs "${WORKSPACE}" super_lio_base
 
 # Catkin/ROS setup files legitimately read unset environment variables in a
 # fresh systemd session. Keep strict checking for our code, not their setup.
@@ -96,7 +96,7 @@ launch_bg() {
   echo "[INFO] launch ${name}"
   # The environment is already sourced. Preserve each argument and release
   # the launcher lock in children; only the supervising shell owns it.
-  setsid "$@" 9>&- >"${logfile}" 2>&1 &
+  setsid "$@" 9>&- >>"${logfile}" 2>&1 &
   local pid=$!
   PIDS+=("${pid}")
   PGIDS+=("${pid}")
@@ -132,7 +132,7 @@ fi
 wait_for_master
 
 if [[ "${START_INDICATOR}" == "1" ]]; then
-  launch_bg "indicator" roslaunch grinder_scheduler status_indicator.launch \
+  launch_bg "indicator" roslaunch --screen grinder_scheduler status_indicator.launch \
     "backend:=${INDICATOR_BACKEND}" "usb_serial_number:=${INDICATOR_USB_SERIAL_NUMBER}" \
     "device:=${INDICATOR_DEVICE}"
 fi
@@ -156,18 +156,18 @@ if [[ "${START_LIVOX}" == "1" ]]; then
   fi
   echo "[INFO] Livox driver package: ${local_livox_package}"
   python3 "${SCRIPT_DIR}/scripts/check_livox_udp_ports.py" "${local_livox_package}" "${local_livox_launch}"
-  launch_bg "livox" "${livox_command[@]}" roslaunch livox_ros_driver2 msg_MID360s.launch
+  launch_bg "livox" "${livox_command[@]}" roslaunch --screen livox_ros_driver2 msg_MID360s.launch
 fi
 
 if [[ "${START_CHASSIS}" == "1" ]]; then
-  launch_bg "chassis" roslaunch grinder_chassis_driver chassis_driver.launch
+  launch_bg "chassis" roslaunch --screen grinder_chassis_driver chassis_driver.launch
 fi
 
 if [[ "${START_NAV}" == "1" ]]; then
-  launch_bg "move_base_rpp" roslaunch teb_local_planner_tutorials robot_diff_drive.launch local_planner:=rpp
+  launch_bg "move_base_rpp" roslaunch --screen teb_local_planner_tutorials robot_diff_drive.launch local_planner:=rpp
 fi
 
-launch_bg "scheduler" roslaunch grinder_scheduler scheduler.launch odom_topic:=/lio/odom map_topic:=/map \
+launch_bg "scheduler" roslaunch --screen grinder_scheduler scheduler.launch odom_topic:=/lio/odom map_topic:=/map \
   "navigation_map_yaml_path:=${NAV_MAP_YAML}" "super_lio_map_root:=${SUPER_LIO_MAP_ROOT}"
 
 echo

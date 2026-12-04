@@ -126,9 +126,10 @@ class ChassisDriverNode:
         self.safe_stop_on_error_interval = float(rospy.get_param("~safe_stop_on_error_interval", 1.0))
         self.enable_safe_stop_on_comm_error = bool(rospy.get_param("~enable_safe_stop_on_comm_error", True))
         self.rs485_raw_log_enabled = bool(rospy.get_param("~rs485_raw_log_enabled", False))
-        self.rs485_raw_log_file = rospy.get_param("~rs485_raw_log_file", "temp/chassis_rs485_raw.log")
+        self.rs485_raw_log_file = rospy.get_param("~rs485_raw_log_file", "")
         if self.rs485_raw_log_enabled:
-            base = str(self.rs485_raw_log_file or "temp/chassis_rs485_raw.log")
+            default_log_file = os.path.join(os.environ.get("ROS_LOG_DIR") or "temp", "chassis_rs485_raw.log")
+            base = str(self.rs485_raw_log_file or default_log_file)
             root, ext = os.path.splitext(base)
             if not ext:
                 ext = ".log"

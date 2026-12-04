@@ -13,7 +13,7 @@
   <arg name="super_lio_map_root" default="/home/neardi/work/Grinder/maps" />
   <arg name="enable_metrics_node" default="false" />
   <arg name="metrics_export_enabled" default="true" />
-  <arg name="metrics_export_dir" default="/tmp/grinder_metrics" />
+  <arg name="metrics_export_dir" default="$(eval optenv('ROS_LOG_DIR', '') + '/metrics' if optenv('ROS_LOG_DIR', '') else '/tmp/grinder_metrics')" />
   <arg name="metrics_export_interval_sec" default="10.0" />
   <arg name="sl_linka_rx_diagnostic_logging" default="false" />
   <arg name="disc_lift_supported" default="$(optenv GRINDER_DISC_LIFT_SUPPORTED)" />

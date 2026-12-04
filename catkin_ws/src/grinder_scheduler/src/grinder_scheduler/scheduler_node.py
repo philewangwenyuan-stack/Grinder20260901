@@ -38,6 +38,7 @@ from std_msgs.msg import Bool, Int16, UInt16, String
 from grinder_chassis_driver.indicator_emergency import EmergencyIndicatorSource
 from grinder_scheduler.region_process import base_region_id, point_region_id, capture_region_recipes
 from grinder_chassis_driver.motion_safety import MotionInterlock, MotionCancelled, GuardedPublisher, motion_action
+from grinder_chassis_driver.raw_log import RawLogWriter
 from std_srvs.srv import Empty, Trigger, TriggerResponse
 from grinder_scheduler.srv import (
     GetSuperLioStatus,
@@ -515,9 +516,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             else _detect_runtime_base_dir()
         )
         self._metrics_exporter = None
+        ros_log_dir = os.environ.get("ROS_LOG_DIR")
+        self._field_log = RawLogWriter(os.path.join(ros_log_dir, "task_events.log")) if ros_log_dir else None
+        self._last_disc_feedback_log = (None, 0.0)
         if bool(rospy.get_param("~metrics_export_enabled", True)):
             metrics_dir = rospy.get_param(
                 "~metrics_export_dir",
+                os.path.join(ros_log_dir, "metrics") if ros_log_dir else
                 os.path.join(self._runtime_base_dir, "temp", "grinder_metrics"),
             )
             self._metrics_exporter = MetricsExporter(
@@ -877,7 +882,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self._runtime_base_dir,
             ),
             log_dir=_resolve_runtime_path(
-                rospy.get_param("~local_rtsp_log_dir", "temp"),
+                rospy.get_param("~local_rtsp_log_dir", os.path.join(ros_log_dir, "rtsp") if ros_log_dir else "temp"),
                 self._runtime_base_dir,
             ),
         )
@@ -3858,10 +3863,25 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.media_streamer.close()
         self.local_stream_server.stop()
         self.sl_link_server.stop()
+        if self._field_log is not None:
+            self._field_log.close()
+
+    def _record_field_event(self, event, **details):
+        self._field_log.append(json.dumps(dict(event=event, task_id=self.task_config.task_id,
+                                               timestamp_ms=time.time_ns() // 1000000,
+                                               **details), ensure_ascii=True))
 
     def _chassis_status_callback(self, msg):
         self._chassis_status_received_monotonic = time.monotonic()
         self.last_chassis_status = msg
+        if getattr(self, "_field_log", None) is not None and self._exec_active:
+            key = (msg.connected, msg.disc_speed_target)
+            previous, recorded_at = self._last_disc_feedback_log
+            now = self._chassis_status_received_monotonic
+            if key != previous or now - recorded_at >= 1.0:
+                self._last_disc_feedback_log = (key, now)
+                self._record_field_event("disc_feedback", connected=msg.connected,
+                                         target_rpm=msg.disc_speed_target, actual_rpm=msg.disc_speed_feedback)
         if getattr(self, "_pillar_grinding", None) is not None:
             self._pillar_status = (msg.header.stamp.to_sec(), self._chassis_status_received_monotonic,
                                    msg.connected, msg.disc_speed_target, msg.disc_speed_feedback)
@@ -6255,6 +6275,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.disc_enable_pub.publish(Bool(data=False))
         self._indicator_pause_reason = pause_reason
         self.state = SchedulerState.STOPPED if self._motion.latched else SchedulerState.PAUSED
+        if getattr(self, "_field_log", None) is not None:
+            self._record_field_event("task_pause", reason=reason)
         return True, "Task paused"
 
     @localization_arming
@@ -6655,23 +6677,25 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         previous_mode = self._disc_last_mode
         if target_mode == previous_mode:
             return
+        rpm = None
         with self._motion.commit():
             if target_mode == "transition":
                 self._disc_auto_cover_desired = False
                 self._reset_disc_motion_guard()
                 self._publish_disc_travel_state(True, reason="connection_path")
             else:
-                self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm(uturn=target_mode == "uturn")))
+                rpm = self._task_cover_disc_speed_rpm(uturn=target_mode == "uturn")
+                self.disc_speed_pub.publish(Int16(data=rpm))
                 if previous_mode not in ("cover", "uturn"):
                     self._disc_auto_cover_desired = True
                     self._reset_disc_motion_guard()
                     self.disc_enable_pub.publish(Bool(data=True))
             self._disc_last_mode = target_mode
-        rospy.loginfo(
-            "Disc mode switched by path_type: mode=%s path_type=%s",
-            target_mode,
-            path_type or "<empty>",
-        )
+        if getattr(self, "_field_log", None) is not None:
+            self._record_field_event("disc_mode", mode=target_mode, path_type=path_type,
+                                     requested_rpm=rpm, path_index=self.current_path_index)
+        else:
+            rospy.loginfo("Disc mode: %s path_type=%s", target_mode, path_type)
 
     def _publish_current_position_goal_once(self):
         if self.current_path is None or not self.current_path.points:
@@ -7753,6 +7777,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     def _finalize_task_result(self, stop_reason=""):
         self._drawing_forget_task()
+        if getattr(self, "_field_log", None) is not None:
+            self._record_field_event("task_finish", reason=stop_reason)
         statistics = getattr(self, "_work_time_statistics", None)
         if statistics is not None:
             statistics.finish()
@@ -7958,6 +7984,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         started_at_ms = int(time.time() * 1000.0)
         started_at = started_at_ms // 1000
         execution_id = "{}_{}".format(task_id, started_at_ms)
+        if getattr(self, "_field_log", None) is not None:
+            self._record_field_event("task_start", map_id=map_id, execution_id=execution_id)
         statistics = getattr(self, "_work_time_statistics", None)
         if statistics is not None:
             statistics.start(execution_id)
@@ -8680,6 +8708,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._manual_last_left_cmd = self._manual_last_right_cmd = 0
         self._manual_travel_disc_active = False
         persisted = self._motion.persist()
+        if getattr(self, "_field_log", None) is not None:
+            self._record_field_event("emergency_stop", persisted=persisted)
         rospy.logwarn("Emergency stop latched; safety outputs requested, persistence=%s", persisted)
         return persisted, "Emergency latched; safe stop requested" if persisted else self._motion.error
 
@@ -9010,9 +9040,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if grinding is not None and self._pillar_control_enabled and grinding.recovery_needed:
                 return
             if self.state == SchedulerState.RUNNING and self._disc_auto_cover_desired:
-                self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm(rpm)))
+                target = self._task_cover_disc_speed_rpm(rpm)
+                self.disc_speed_pub.publish(Int16(data=target))
+                if getattr(self, "_field_log", None) is not None:
+                    self._record_field_event("disc_runtime_command", requested_rpm=target)
 
-    def handle_task_runtime_settings(self, payload):
+    def handle_task_runtime_settings(self, payload, request_seq=None):
         pb = self.sl_link_server.pb
         request = pb.TaskRuntimeSettingsRequest()
         request.ParseFromString(payload)
@@ -9037,7 +9070,19 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         except Exception as exc:
             response.result = pb.RESULT_FAILED
             response.message = str(exc)
-        rospy.loginfo("Task runtime settings: task=%s result=%s message=%s", request.task_id, response.result, response.message)
+        changes = {field: getattr(request, field) for field in (
+            "run_speed", "disc_speed_rpm", "disc_uturn_speed_ratio", "pillar_low_speed_rpm"
+        ) if request.HasField(field)}
+        if changes or response.result != pb.RESULT_SUCCESS:
+            if getattr(self, "_field_log", None) is not None:
+                requested = {key: (str(value) if isinstance(value, float) and not math.isfinite(value) else value)
+                             for key, value in changes.items()}
+                applied = {key: getattr(response, key) for key in changes if response.HasField(key)}
+                self._record_field_event("task_runtime_settings", request_seq=request_seq,
+                                         requested_task_id=request.task_id, requested=requested, applied=applied,
+                                         result=response.result, message=response.message)
+            else:
+                rospy.loginfo("Task runtime settings: task=%s result=%s", request.task_id, response.result)
         return response.SerializeToString(), pb.MSG_ID_TASK_RUNTIME_SETTINGS_RESPONSE, pb.COMP_SCHEDULER
 
     def handle_task_command(self, payload, connection_valid=None, control_generation=None):

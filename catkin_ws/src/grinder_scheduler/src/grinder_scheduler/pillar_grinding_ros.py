@@ -150,6 +150,9 @@ class PillarGrindingMixin:
             action = runtime.step(now, clock, sample, self._pillar_feedback(now, clock), profile, scope, low_rpm=low_rpm)
             if self._pillar_control_enabled and action.rpm is not None:
                 self.disc_speed_pub.publish(Int16(data=action.rpm))
+                if getattr(self, "_field_log", None) is not None:
+                    self._record_field_event("pillar_disc_command", requested_rpm=action.rpm,
+                                             reason=runtime.reason)
         if self._pillar_control_enabled and action.pause:
             self._pause_for_pillar_grinding()
             return False

@@ -112,4 +112,8 @@ echo "[INFO] Start mapping in the APP; keep stationary until Super-LIO initializ
 echo "[INFO] APP protocol: tcp://0.0.0.0:${SL_LINKA_PORT}"
 echo "[INFO] APP control: tcp://0.0.0.0:${SL_LINKA_CONTROL_PORT}"
 echo "[INFO] Local RTSP:  rtsp://<host>:8554/left and /right"
-exec roslaunch grinder_gazebo grinder_sim.launch "$@"
+source "${WORKSPACE}/scripts/grinder_logs.sh"
+configure_grinder_logs "${WORKSPACE}" sim
+echo "[INFO] logs: ${LOG_DIR}"
+exec > >(tee -a "${LOG_DIR}/roslaunch.log") 2>&1
+exec roslaunch --screen grinder_gazebo grinder_sim.launch "$@"

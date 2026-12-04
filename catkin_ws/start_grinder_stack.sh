@@ -5,9 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE="${WORKSPACE:-${SCRIPT_DIR}}"
 source "${SCRIPT_DIR}/scripts/scheduler_config.sh"
 configure_scheduler_config "${WORKSPACE}" device
-LOG_DIR="${WORKSPACE}/logs/startup_latest"
-rm -rf "${LOG_DIR}"
-mkdir -p "${LOG_DIR}"
+source "${SCRIPT_DIR}/scripts/grinder_logs.sh"
+configure_grinder_logs "${WORKSPACE}" startup
 
 # Runtime options (can be overridden by env before running this script)
 AURORA_IP="${AURORA_IP:-192.168.0.102}"
@@ -73,7 +72,7 @@ launch_bg() {
   echo "[INFO] launch ${name}"
   echo "       ${cmd}"
   setsid bash -lc "source /opt/ros/noetic/setup.bash && source ${WORKSPACE}/devel/setup.bash && ${cmd}" \
-    >"${logfile}" 2>&1 &
+    >>"${logfile}" 2>&1 &
   local pid=$!
   PIDS+=("${pid}")
   PGIDS+=("${pid}")
@@ -151,21 +150,21 @@ else
 fi
 
 if [[ "${START_NAV}" == "1" ]]; then
-  launch_bg "grinder_system" "roslaunch grinder_scheduler grinder_system.launch aurora_ip_address:=${AURORA_IP} ${CHASSIS_ARG} start_navigation:=true navigation_map_yaml_path:=${NAV_MAP_YAML} local_rtsp_mediamtx_path:=${SELECTED_MEDIAMTX}"
+  launch_bg "grinder_system" "roslaunch --screen grinder_scheduler grinder_system.launch aurora_ip_address:=${AURORA_IP} ${CHASSIS_ARG} start_navigation:=true navigation_map_yaml_path:=${NAV_MAP_YAML} local_rtsp_mediamtx_path:=${SELECTED_MEDIAMTX}"
 else
-  launch_bg "grinder_system" "roslaunch grinder_scheduler grinder_system.launch aurora_ip_address:=${AURORA_IP} ${CHASSIS_ARG} start_navigation:=false navigation_map_yaml_path:=${NAV_MAP_YAML} local_rtsp_mediamtx_path:=${SELECTED_MEDIAMTX}"
+  launch_bg "grinder_system" "roslaunch --screen grinder_scheduler grinder_system.launch aurora_ip_address:=${AURORA_IP} ${CHASSIS_ARG} start_navigation:=false navigation_map_yaml_path:=${NAV_MAP_YAML} local_rtsp_mediamtx_path:=${SELECTED_MEDIAMTX}"
 fi
 
 # 3) Parallel laser odometry and EKF test. Neither node publishes odom->base_link,
 # so the existing Aurora localization and navigation stack remain unchanged.
 if [[ "${START_RF2O}" == "1" ]]; then
-  launch_bg "rf2o_laser_odometry" "roslaunch rf2o_laser_odometry rf2o_laser_odometry.launch"
+  launch_bg "rf2o_laser_odometry" "roslaunch --screen rf2o_laser_odometry rf2o_laser_odometry.launch"
 else
   echo "[INFO] START_RF2O=0, skip RF2O laser odometry."
 fi
 
 if [[ "${START_EKF_TEST}" == "1" ]]; then
-  launch_bg "ekf_test" "roslaunch rf2o_laser_odometry ekf.launch"
+  launch_bg "ekf_test" "roslaunch --screen rf2o_laser_odometry ekf.launch"
 else
   echo "[INFO] START_EKF_TEST=0, skip EKF test."
 fi
