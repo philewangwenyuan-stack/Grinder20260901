@@ -139,7 +139,7 @@ class SchedulerContinuationTest(unittest.TestCase):
             setattr(n, name, mock.Mock())
         for name in ('work_mode_pub', 'disc_speed_pub', 'disc_enable_pub', 'light_pub'):
             setattr(n, name, types.SimpleNamespace(publish=mock.Mock()))
-        n._configured_disc_speed_rpm = lambda: 1200
+        n._task_cover_disc_speed_rpm = lambda: 1200
         n._apply_execution_speed_limit = mock.Mock(return_value=True)
         n._exec_mode = 'path'
         n._active_segments = [dict(start_s=0., end_s=10.), dict(start_s=10., end_s=21.)]

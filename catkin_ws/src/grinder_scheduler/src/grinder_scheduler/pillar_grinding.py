@@ -346,6 +346,7 @@ class GrindingExecution:
         self.restore_started = None
         self.restore_clock = None
         self.low_started = None
+        self.commanded_low_rpm = None
         self._break_trace()
 
     def _break_trace(self):
@@ -434,7 +435,7 @@ class GrindingExecution:
             return GrindingAction(pause=True)
         # A slow physical response to a valid low command does not move B.
         target_unconfirmed = (self.settings.mode == "active" and feedback is not None
-                              and feedback.target != self.settings.low_rpm
+                              and feedback.target != self.commanded_low_rpm
                               and clock - self.low_started > FEEDBACK_AGE_S)
         if sample.s >= self.row.restore_s - _EPS or feedback is None or target_unconfirmed:
             self.restore_started, self.restore_clock = now, clock
@@ -442,7 +443,7 @@ class GrindingExecution:
             return GrindingAction(rpm=rpm)
         return GrindingAction()
 
-    def step(self, now, clock, sample, feedback, profile, scope):
+    def step(self, now, clock, sample, feedback, profile, scope, *, low_rpm=None):
         rpm = profile[0]
         if self.profile != profile or (scope and self.scope != scope):
             if self.row is not None:
@@ -487,7 +488,9 @@ class GrindingExecution:
         row = self.plan.repeats[i]
         if sample.s >= row.end_s - _EPS or (row.region, row.lap) != scope:
             return GrindingAction()
-        if row.low_start_s is None or rpm - self.settings.low_rpm <= 2 * self.settings.rpm_tolerance:
+        if low_rpm is None:
+            low_rpm = self.settings.low_rpm
+        if row.low_start_s is None or rpm - low_rpm <= 2 * self.settings.rpm_tolerance:
             self.reason = "repeat_not_eligible_for_rpm"
         elif not all(index in self.completed for index in row.requires):
             self.reason = "prior_work_unconfirmed"
@@ -500,6 +503,7 @@ class GrindingExecution:
             self.recovery_needed = True
             self.restore_started = self.restore_clock = None
             self.low_started = clock
+            self.commanded_low_rpm = low_rpm
             self.reason = "reduced_rpm"
-            return GrindingAction(rpm=self.settings.low_rpm)
+            return GrindingAction(rpm=low_rpm)
         return GrindingAction()

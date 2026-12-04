@@ -612,6 +612,8 @@ message TaskRuntimeSettingsRequest {
   string task_id = 1;
   optional float run_speed = 2 [(unit) = "m/s", (scale) = 1];
   optional uint32 disc_speed_rpm = 3;
+  optional float disc_uturn_speed_ratio = 4;
+  optional uint32 pillar_low_speed_rpm = 5;
 }
 
 message TaskRuntimeSettingsResponse {
@@ -623,6 +625,9 @@ message TaskRuntimeSettingsResponse {
   float max_run_speed = 6 [(unit) = "m/s", (scale) = 1];
   uint32 max_disc_speed_rpm = 7;
   bool temporary = 8;
+  optional float disc_uturn_speed_ratio = 9;
+  optional uint32 pillar_low_speed_rpm = 10;
+  optional uint32 min_pillar_low_speed_rpm = 11;
 }
 
 message TaskStatusReport {

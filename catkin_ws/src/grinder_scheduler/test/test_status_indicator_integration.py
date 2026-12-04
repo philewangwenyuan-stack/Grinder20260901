@@ -312,7 +312,7 @@ class CollisionPauseLifecycleTest(unittest.TestCase):
             disc_enable_pub=Publisher(), disc_speed_pub=Publisher(), light_pub=Publisher(),
             _reset_disc_motion_guard=lambda: None, _safe_stop_motion=lambda: None,
             _set_cmd_vel_forward_runtime_active=lambda *a, **k: None,
-            _set_chassis_enabled=lambda *a: None, _configured_disc_speed_rpm=lambda: 1200,
+            _set_chassis_enabled=lambda *a: None, _task_cover_disc_speed_rpm=lambda: 1200,
             _init_segment_execution_cursor=lambda: None,
             _publish_path_to_navigation=lambda **k: None,
             _publish_active_segment_plan=lambda **k: None,

@@ -162,6 +162,8 @@ void RegulatedPurePursuitController::initialize(
     vector_pub_ = private_node_->advertise<geometry_msgs::PoseStamped>("lookahead_vector", 1);
     curvature_carrot_pub_ = private_node_->advertise<geometry_msgs::PointStamped>(
       "curvature_lookahead_point", 1);
+    line_corner_activity_pub_ = node_->advertise<geometry_msgs::PointStamped>(
+      "/rpp/line_corner_activity", 1);
     // Keep the last safety state available for a scheduler that starts after
     // RPP. Use an absolute topic name so it is stable across plugin names.
     collision_detail_pub_ = node_->advertise<std_msgs::String>("/rpp/collision_detail", 1, true);
@@ -558,6 +560,7 @@ uint32_t RegulatedPurePursuitController::computeVelocityCommands(const geometry_
 
   bool line_braking = false;
   double line_remaining = std::numeric_limits<double>::infinity();
+  const line_corner::XY* active_corner = nullptr;
   if (line_enabled && !global_plan_.empty()) {
     geometry_msgs::PoseStamped plan_pose;
     if (!path_handler_->transformPose(global_plan_.front().header.frame_id, pose, plan_pose)) {
@@ -573,6 +576,10 @@ uint32_t RegulatedPurePursuitController::computeVelocityCommands(const geometry_
       near_goal=false;
       const double yaw=tf2::getYaw(plan_pose.pose.orientation);
       line_remaining=line_route_.remaining(*corner,robot);
+      if (line_remaining <= params_->line_corner_approach_distance_m ||
+          line_route_.phase != line_corner::Phase::Approach) {
+        active_corner = &corner->point;
+      }
       const double incoming_error=line_corner::wrap(line_corner::angle(corner->incoming)-yaw);
       const double outgoing_error=line_corner::wrap(line_corner::angle(corner->outgoing)-yaw);
       // Keep the virtual target on the incoming line, even if the ordinary
@@ -605,6 +612,7 @@ uint32_t RegulatedPurePursuitController::computeVelocityCommands(const geometry_
           startRotateToHeading(pose,outgoing_error,params_->rotate_to_heading_exit_angle,false);
           line_route_.phase=line_corner::Phase::Rotate;
           line_corner_rotation_=true;
+          line_departure_corner_=corner->point;
           line_rotation_evidence_.reset();
         }
       }
@@ -718,6 +726,9 @@ uint32_t RegulatedPurePursuitController::computeVelocityCommands(const geometry_
     const bool corner_departure = line_enabled && line_departure_ramp_.useCommandReference(
       line_now, speed.linear.x, last_cmd_linear_vel_,
       params_->max_linear_accel * control_duration_, trans_stopped_vel_);
+    if (corner_departure && !active_corner) {
+      active_corner = &line_departure_corner_;
+    }
     applyConstraints(
       regulation_curvature,
       speed,
@@ -904,6 +915,14 @@ uint32_t RegulatedPurePursuitController::computeVelocityCommands(const geometry_
   cmd_vel.header = pose.header;
   cmd_vel.twist.linear.x = linear_vel;
   cmd_vel.twist.angular.z = angular_vel;
+  geometry_msgs::PointStamped corner_activity;
+  corner_activity.header.stamp = ros::Time::now();
+  if (active_corner) {
+    corner_activity.header.frame_id = global_plan_.front().header.frame_id;
+    corner_activity.point.x = active_corner->x;
+    corner_activity.point.y = active_corner->y;
+  }
+  line_corner_activity_pub_.publish(corner_activity);
   std_msgs::Bool collision_state;
   collision_state.data = false;
   collision_imminent_pub_.publish(collision_state);
@@ -1377,6 +1396,7 @@ bool RegulatedPurePursuitController::cancel()
   resetRotateToHeadingState(); line_route_.reacquire();
   line_stop_evidence_.reset(); line_rotation_evidence_.reset();
   line_corner_rotation_=false; line_last_compute_=ros::Time();
+  line_corner_activity_pub_.publish(geometry_msgs::PointStamped());
   last_cmd_linear_vel_=last_cmd_angular_vel_=0;
   return true;
 }

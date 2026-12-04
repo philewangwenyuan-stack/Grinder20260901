@@ -16,7 +16,7 @@ class TaskRuntimeParametersTest(unittest.TestCase):
         self.node = SimpleNamespace(
             task_config=SimpleNamespace(task_id="task-a"), state=SchedulerState.RUNNING,
             _navigation_speed_reconfigure_parameter="desired_linear_vel",
-            _max_chassis_run_speed=0.2, _task_runtime_max_disc_speed_rpm=1500,
+            _max_chassis_run_speed=0.2, _task_runtime_max_disc_speed_rpm=1500, _disc_uturn_speed_ratio=.80,
             _chassis_settings={"run_speed": 0.2, "disc_speed_rpm": 1200},
             _disc_auto_cover_desired=True, _read_rpp_settings=lambda: dict(self.rpp),
             _apply_rpp_settings=self.apply, _publish_task_runtime_disc_speed=self.rpm.append,
@@ -33,6 +33,30 @@ class TaskRuntimeParametersTest(unittest.TestCase):
         self.assertEqual(1200, result["disc_speed_rpm"])
         self.assertEqual(0.15, result["max_run_speed"])
         self.assertEqual([], self.writes)
+        self.assertEqual([], self.rpm)
+
+    def test_disc_adjustments_apply_to_current_task_and_clear_to_defaults(self):
+        node = self.node
+        node._pillar_control_enabled = True
+        node._pillar_grinding = SimpleNamespace(settings=SimpleNamespace(low_rpm=100, rpm_tolerance=40))
+        applied = self.runtime.execute(node, "task-a", disc_uturn_speed_ratio=.75, pillar_low_speed_rpm=145)
+        self.assertEqual((.75, 145), self.runtime.disc_adjustments("task-a", .80, 100))
+        self.assertEqual((.80, 100), self.runtime.disc_adjustments("next", .80, 100))
+        self.assertEqual(41, applied["min_pillar_low_speed_rpm"])
+        self.assertEqual([1200], self.rpm)
+        self.runtime.execute(node, "task-a", pillar_low_speed_rpm=150)
+        self.assertEqual([1200], self.rpm)
+        self.runtime.clear(node)
+        self.assertEqual((.80, 100), self.runtime.disc_adjustments("task-a", .80, 100))
+
+    def test_unavailable_or_invalid_disc_adjustments_are_rejected(self):
+        node = self.node
+        self.assertNotIn("pillar_low_speed_rpm", self.runtime.execute(node, "task-a"))
+        with self.assertRaises(ValueError):
+            self.runtime.execute(node, "task-a", pillar_low_speed_rpm=100)
+        for ratio in (0., 1.01, float("nan")):
+            with self.assertRaises(ValueError):
+                self.runtime.execute(node, "task-a", disc_uturn_speed_ratio=ratio)
         self.assertEqual([], self.rpm)
 
     def test_task_override_keeps_priority_and_restores_new_region_base(self):

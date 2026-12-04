@@ -183,8 +183,79 @@ public object TaskRuntimeSettingsResponseKt {
     public fun clearTemporary() {
       _builder.clearTemporary()
     }
+
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 9;</code>
+     */
+    public var discUturnSpeedRatio: kotlin.Float
+      @JvmName("getDiscUturnSpeedRatio")
+      get() = _builder.getDiscUturnSpeedRatio()
+      @JvmName("setDiscUturnSpeedRatio")
+      set(value) {
+        _builder.setDiscUturnSpeedRatio(value)
+      }
+    /**
+     * `optional float disc_uturn_speed_ratio = 9;`
+     */
+    public fun clearDiscUturnSpeedRatio() {
+      _builder.clearDiscUturnSpeedRatio()
+    }
+    /**
+     * `optional float disc_uturn_speed_ratio = 9;`
+     * @return Whether the discUturnSpeedRatio field is set.
+     */
+    public fun hasDiscUturnSpeedRatio(): kotlin.Boolean {
+      return _builder.hasDiscUturnSpeedRatio()
+    }
+
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+     */
+    public var pillarLowSpeedRpm: kotlin.Int
+      @JvmName("getPillarLowSpeedRpm")
+      get() = _builder.getPillarLowSpeedRpm()
+      @JvmName("setPillarLowSpeedRpm")
+      set(value) {
+        _builder.setPillarLowSpeedRpm(value)
+      }
+    /**
+     * `optional uint32 pillar_low_speed_rpm = 10;`
+     */
+    public fun clearPillarLowSpeedRpm() {
+      _builder.clearPillarLowSpeedRpm()
+    }
+    /**
+     * `optional uint32 pillar_low_speed_rpm = 10;`
+     * @return Whether the pillarLowSpeedRpm field is set.
+     */
+    public fun hasPillarLowSpeedRpm(): kotlin.Boolean {
+      return _builder.hasPillarLowSpeedRpm()
+    }
+
+    /**
+     * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+     */
+    public var minPillarLowSpeedRpm: kotlin.Int
+      @JvmName("getMinPillarLowSpeedRpm")
+      get() = _builder.getMinPillarLowSpeedRpm()
+      @JvmName("setMinPillarLowSpeedRpm")
+      set(value) {
+        _builder.setMinPillarLowSpeedRpm(value)
+      }
+    /**
+     * `optional uint32 min_pillar_low_speed_rpm = 11;`
+     */
+    public fun clearMinPillarLowSpeedRpm() {
+      _builder.clearMinPillarLowSpeedRpm()
+    }
+    /**
+     * `optional uint32 min_pillar_low_speed_rpm = 11;`
+     * @return Whether the minPillarLowSpeedRpm field is set.
+     */
+    public fun hasMinPillarLowSpeedRpm(): kotlin.Boolean {
+      return _builder.hasMinPillarLowSpeedRpm()
+    }
   }
 }
 public inline fun sl_link.SlLink.TaskRuntimeSettingsResponse.copy(block: `sl_link`.TaskRuntimeSettingsResponseKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.TaskRuntimeSettingsResponse =
   `sl_link`.TaskRuntimeSettingsResponseKt.Dsl._create(this.toBuilder()).apply { block() }._build()
-

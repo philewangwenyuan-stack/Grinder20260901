@@ -29948,6 +29948,28 @@ public final class SlLink {
      * @return The discSpeedRpm.
      */
     int getDiscSpeedRpm();
+
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 4;</code>
+     * @return Whether the discUturnSpeedRatio field is set.
+     */
+    boolean hasDiscUturnSpeedRatio();
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 4;</code>
+     * @return The discUturnSpeedRatio.
+     */
+    float getDiscUturnSpeedRatio();
+
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+     * @return Whether the pillarLowSpeedRpm field is set.
+     */
+    boolean hasPillarLowSpeedRpm();
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+     * @return The pillarLowSpeedRpm.
+     */
+    int getPillarLowSpeedRpm();
   }
   /**
    * <pre>
@@ -30079,6 +30101,74 @@ public final class SlLink {
     private void clearDiscSpeedRpm() {
       bitField0_ = (bitField0_ & ~0x00000002);
       discSpeedRpm_ = 0;
+    }
+
+    public static final int DISC_UTURN_SPEED_RATIO_FIELD_NUMBER = 4;
+    private float discUturnSpeedRatio_;
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 4;</code>
+     * @return Whether the discUturnSpeedRatio field is set.
+     */
+    @java.lang.Override
+    public boolean hasDiscUturnSpeedRatio() {
+      return ((bitField0_ & 0x00000004) != 0);
+    }
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 4;</code>
+     * @return The discUturnSpeedRatio.
+     */
+    @java.lang.Override
+    public float getDiscUturnSpeedRatio() {
+      return discUturnSpeedRatio_;
+    }
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 4;</code>
+     * @param value The discUturnSpeedRatio to set.
+     */
+    private void setDiscUturnSpeedRatio(float value) {
+      bitField0_ |= 0x00000004;
+      discUturnSpeedRatio_ = value;
+    }
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 4;</code>
+     */
+    private void clearDiscUturnSpeedRatio() {
+      bitField0_ = (bitField0_ & ~0x00000004);
+      discUturnSpeedRatio_ = 0F;
+    }
+
+    public static final int PILLAR_LOW_SPEED_RPM_FIELD_NUMBER = 5;
+    private int pillarLowSpeedRpm_;
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+     * @return Whether the pillarLowSpeedRpm field is set.
+     */
+    @java.lang.Override
+    public boolean hasPillarLowSpeedRpm() {
+      return ((bitField0_ & 0x00000008) != 0);
+    }
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+     * @return The pillarLowSpeedRpm.
+     */
+    @java.lang.Override
+    public int getPillarLowSpeedRpm() {
+      return pillarLowSpeedRpm_;
+    }
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+     * @param value The pillarLowSpeedRpm to set.
+     */
+    private void setPillarLowSpeedRpm(int value) {
+      bitField0_ |= 0x00000008;
+      pillarLowSpeedRpm_ = value;
+    }
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+     */
+    private void clearPillarLowSpeedRpm() {
+      bitField0_ = (bitField0_ & ~0x00000008);
+      pillarLowSpeedRpm_ = 0;
     }
 
     public static sl_link.SlLink.TaskRuntimeSettingsRequest parseFrom(
@@ -30304,6 +30394,78 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 4;</code>
+       * @return Whether the discUturnSpeedRatio field is set.
+       */
+      @java.lang.Override
+      public boolean hasDiscUturnSpeedRatio() {
+        return instance.hasDiscUturnSpeedRatio();
+      }
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 4;</code>
+       * @return The discUturnSpeedRatio.
+       */
+      @java.lang.Override
+      public float getDiscUturnSpeedRatio() {
+        return instance.getDiscUturnSpeedRatio();
+      }
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 4;</code>
+       * @param value The discUturnSpeedRatio to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscUturnSpeedRatio(float value) {
+        copyOnWrite();
+        instance.setDiscUturnSpeedRatio(value);
+        return this;
+      }
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDiscUturnSpeedRatio() {
+        copyOnWrite();
+        instance.clearDiscUturnSpeedRatio();
+        return this;
+      }
+
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+       * @return Whether the pillarLowSpeedRpm field is set.
+       */
+      @java.lang.Override
+      public boolean hasPillarLowSpeedRpm() {
+        return instance.hasPillarLowSpeedRpm();
+      }
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+       * @return The pillarLowSpeedRpm.
+       */
+      @java.lang.Override
+      public int getPillarLowSpeedRpm() {
+        return instance.getPillarLowSpeedRpm();
+      }
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+       * @param value The pillarLowSpeedRpm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPillarLowSpeedRpm(int value) {
+        copyOnWrite();
+        instance.setPillarLowSpeedRpm(value);
+        return this;
+      }
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPillarLowSpeedRpm() {
+        copyOnWrite();
+        instance.clearPillarLowSpeedRpm();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.TaskRuntimeSettingsRequest)
     }
     @java.lang.Override
@@ -30324,10 +30486,12 @@ public final class SlLink {
               "taskId_",
               "runSpeed_",
               "discSpeedRpm_",
+              "discUturnSpeedRatio_",
+              "pillarLowSpeedRpm_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u1001" +
-                "\u0000\u0003\u100b\u0001";
+                "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u1001" +
+                "\u0000\u0003\u100b\u0001\u0004\u1001\u0002\u0005\u100b\u0003";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -30460,6 +30624,39 @@ public final class SlLink {
      * @return The temporary.
      */
     boolean getTemporary();
+
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 9;</code>
+     * @return Whether the discUturnSpeedRatio field is set.
+     */
+    boolean hasDiscUturnSpeedRatio();
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 9;</code>
+     * @return The discUturnSpeedRatio.
+     */
+    float getDiscUturnSpeedRatio();
+
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+     * @return Whether the pillarLowSpeedRpm field is set.
+     */
+    boolean hasPillarLowSpeedRpm();
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+     * @return The pillarLowSpeedRpm.
+     */
+    int getPillarLowSpeedRpm();
+
+    /**
+     * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+     * @return Whether the minPillarLowSpeedRpm field is set.
+     */
+    boolean hasMinPillarLowSpeedRpm();
+    /**
+     * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+     * @return The minPillarLowSpeedRpm.
+     */
+    int getMinPillarLowSpeedRpm();
   }
   /**
    * Protobuf type {@code sl_link.TaskRuntimeSettingsResponse}
@@ -30754,6 +30951,108 @@ public final class SlLink {
     private void clearTemporary() {
 
       temporary_ = false;
+    }
+
+    public static final int DISC_UTURN_SPEED_RATIO_FIELD_NUMBER = 9;
+    private float discUturnSpeedRatio_;
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 9;</code>
+     * @return Whether the discUturnSpeedRatio field is set.
+     */
+    @java.lang.Override
+    public boolean hasDiscUturnSpeedRatio() {
+      return ((bitField0_ & 0x00000004) != 0);
+    }
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 9;</code>
+     * @return The discUturnSpeedRatio.
+     */
+    @java.lang.Override
+    public float getDiscUturnSpeedRatio() {
+      return discUturnSpeedRatio_;
+    }
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 9;</code>
+     * @param value The discUturnSpeedRatio to set.
+     */
+    private void setDiscUturnSpeedRatio(float value) {
+      bitField0_ |= 0x00000004;
+      discUturnSpeedRatio_ = value;
+    }
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 9;</code>
+     */
+    private void clearDiscUturnSpeedRatio() {
+      bitField0_ = (bitField0_ & ~0x00000004);
+      discUturnSpeedRatio_ = 0F;
+    }
+
+    public static final int PILLAR_LOW_SPEED_RPM_FIELD_NUMBER = 10;
+    private int pillarLowSpeedRpm_;
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+     * @return Whether the pillarLowSpeedRpm field is set.
+     */
+    @java.lang.Override
+    public boolean hasPillarLowSpeedRpm() {
+      return ((bitField0_ & 0x00000008) != 0);
+    }
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+     * @return The pillarLowSpeedRpm.
+     */
+    @java.lang.Override
+    public int getPillarLowSpeedRpm() {
+      return pillarLowSpeedRpm_;
+    }
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+     * @param value The pillarLowSpeedRpm to set.
+     */
+    private void setPillarLowSpeedRpm(int value) {
+      bitField0_ |= 0x00000008;
+      pillarLowSpeedRpm_ = value;
+    }
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+     */
+    private void clearPillarLowSpeedRpm() {
+      bitField0_ = (bitField0_ & ~0x00000008);
+      pillarLowSpeedRpm_ = 0;
+    }
+
+    public static final int MIN_PILLAR_LOW_SPEED_RPM_FIELD_NUMBER = 11;
+    private int minPillarLowSpeedRpm_;
+    /**
+     * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+     * @return Whether the minPillarLowSpeedRpm field is set.
+     */
+    @java.lang.Override
+    public boolean hasMinPillarLowSpeedRpm() {
+      return ((bitField0_ & 0x00000010) != 0);
+    }
+    /**
+     * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+     * @return The minPillarLowSpeedRpm.
+     */
+    @java.lang.Override
+    public int getMinPillarLowSpeedRpm() {
+      return minPillarLowSpeedRpm_;
+    }
+    /**
+     * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+     * @param value The minPillarLowSpeedRpm to set.
+     */
+    private void setMinPillarLowSpeedRpm(int value) {
+      bitField0_ |= 0x00000010;
+      minPillarLowSpeedRpm_ = value;
+    }
+    /**
+     * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+     */
+    private void clearMinPillarLowSpeedRpm() {
+      bitField0_ = (bitField0_ & ~0x00000010);
+      minPillarLowSpeedRpm_ = 0;
     }
 
     public static sl_link.SlLink.TaskRuntimeSettingsResponse parseFrom(
@@ -31153,6 +31452,114 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 9;</code>
+       * @return Whether the discUturnSpeedRatio field is set.
+       */
+      @java.lang.Override
+      public boolean hasDiscUturnSpeedRatio() {
+        return instance.hasDiscUturnSpeedRatio();
+      }
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 9;</code>
+       * @return The discUturnSpeedRatio.
+       */
+      @java.lang.Override
+      public float getDiscUturnSpeedRatio() {
+        return instance.getDiscUturnSpeedRatio();
+      }
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 9;</code>
+       * @param value The discUturnSpeedRatio to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscUturnSpeedRatio(float value) {
+        copyOnWrite();
+        instance.setDiscUturnSpeedRatio(value);
+        return this;
+      }
+      /**
+       * <code>optional float disc_uturn_speed_ratio = 9;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDiscUturnSpeedRatio() {
+        copyOnWrite();
+        instance.clearDiscUturnSpeedRatio();
+        return this;
+      }
+
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+       * @return Whether the pillarLowSpeedRpm field is set.
+       */
+      @java.lang.Override
+      public boolean hasPillarLowSpeedRpm() {
+        return instance.hasPillarLowSpeedRpm();
+      }
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+       * @return The pillarLowSpeedRpm.
+       */
+      @java.lang.Override
+      public int getPillarLowSpeedRpm() {
+        return instance.getPillarLowSpeedRpm();
+      }
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+       * @param value The pillarLowSpeedRpm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPillarLowSpeedRpm(int value) {
+        copyOnWrite();
+        instance.setPillarLowSpeedRpm(value);
+        return this;
+      }
+      /**
+       * <code>optional uint32 pillar_low_speed_rpm = 10;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPillarLowSpeedRpm() {
+        copyOnWrite();
+        instance.clearPillarLowSpeedRpm();
+        return this;
+      }
+
+      /**
+       * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+       * @return Whether the minPillarLowSpeedRpm field is set.
+       */
+      @java.lang.Override
+      public boolean hasMinPillarLowSpeedRpm() {
+        return instance.hasMinPillarLowSpeedRpm();
+      }
+      /**
+       * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+       * @return The minPillarLowSpeedRpm.
+       */
+      @java.lang.Override
+      public int getMinPillarLowSpeedRpm() {
+        return instance.getMinPillarLowSpeedRpm();
+      }
+      /**
+       * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+       * @param value The minPillarLowSpeedRpm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMinPillarLowSpeedRpm(int value) {
+        copyOnWrite();
+        instance.setMinPillarLowSpeedRpm(value);
+        return this;
+      }
+      /**
+       * <code>optional uint32 min_pillar_low_speed_rpm = 11;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMinPillarLowSpeedRpm() {
+        copyOnWrite();
+        instance.clearMinPillarLowSpeedRpm();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.TaskRuntimeSettingsResponse)
     }
     @java.lang.Override
@@ -31178,10 +31585,14 @@ public final class SlLink {
               "maxRunSpeed_",
               "maxDiscSpeedRpm_",
               "temporary_",
+              "discUturnSpeedRatio_",
+              "pillarLowSpeedRpm_",
+              "minPillarLowSpeedRpm_",
             };
             java.lang.String info =
-                "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\f\u0002\u0208\u0003\u0208" +
-                "\u0004\u1001\u0000\u0005\u100b\u0001\u0006\u0001\u0007\u000b\b\u0007";
+                "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+                "\u0003\u0208\u0004\u1001\u0000\u0005\u100b\u0001\u0006\u0001\u0007\u000b\b\u0007" +
+                "\t\u1001\u0002\n\u100b\u0003\u000b\u100b\u0004";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through

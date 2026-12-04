@@ -96,8 +96,55 @@ public object TaskRuntimeSettingsRequestKt {
     public fun hasDiscSpeedRpm(): kotlin.Boolean {
       return _builder.hasDiscSpeedRpm()
     }
+
+    /**
+     * <code>optional float disc_uturn_speed_ratio = 4;</code>
+     */
+    public var discUturnSpeedRatio: kotlin.Float
+      @JvmName("getDiscUturnSpeedRatio")
+      get() = _builder.getDiscUturnSpeedRatio()
+      @JvmName("setDiscUturnSpeedRatio")
+      set(value) {
+        _builder.setDiscUturnSpeedRatio(value)
+      }
+    /**
+     * `optional float disc_uturn_speed_ratio = 4;`
+     */
+    public fun clearDiscUturnSpeedRatio() {
+      _builder.clearDiscUturnSpeedRatio()
+    }
+    /**
+     * `optional float disc_uturn_speed_ratio = 4;`
+     * @return Whether the discUturnSpeedRatio field is set.
+     */
+    public fun hasDiscUturnSpeedRatio(): kotlin.Boolean {
+      return _builder.hasDiscUturnSpeedRatio()
+    }
+
+    /**
+     * <code>optional uint32 pillar_low_speed_rpm = 5;</code>
+     */
+    public var pillarLowSpeedRpm: kotlin.Int
+      @JvmName("getPillarLowSpeedRpm")
+      get() = _builder.getPillarLowSpeedRpm()
+      @JvmName("setPillarLowSpeedRpm")
+      set(value) {
+        _builder.setPillarLowSpeedRpm(value)
+      }
+    /**
+     * `optional uint32 pillar_low_speed_rpm = 5;`
+     */
+    public fun clearPillarLowSpeedRpm() {
+      _builder.clearPillarLowSpeedRpm()
+    }
+    /**
+     * `optional uint32 pillar_low_speed_rpm = 5;`
+     * @return Whether the pillarLowSpeedRpm field is set.
+     */
+    public fun hasPillarLowSpeedRpm(): kotlin.Boolean {
+      return _builder.hasPillarLowSpeedRpm()
+    }
   }
 }
 public inline fun sl_link.SlLink.TaskRuntimeSettingsRequest.copy(block: `sl_link`.TaskRuntimeSettingsRequestKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.TaskRuntimeSettingsRequest =
   `sl_link`.TaskRuntimeSettingsRequestKt.Dsl._create(this.toBuilder()).apply { block() }._build()
-

@@ -29,7 +29,7 @@ except Exception:
     DynamicReconfigureClient = None
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from actionlib_msgs.msg import GoalID
-from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist
+from geometry_msgs.msg import PointStamped, PoseStamped, PoseWithCovarianceStamped, Twist
 from grinder_chassis_driver.msg import ChassisStatus, WheelSpeedCommand, WheelSpeedState
 from grinder_chassis_driver.srv import EnableChassis
 from nav_msgs.msg import Odometry, Path
@@ -264,6 +264,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._continuation_checkpoint = None
         self.current_path_index = 0
         self._path_arc_lengths = []
+        self._disc_uturn_corners = []
+        self._rpp_line_corner = None
         self._active_segments = []
         self._active_segment_index = 0
         self._active_segment_start_s = 0.0
@@ -362,6 +364,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._exec_region_index = -1
         self._exec_region_repeat_done = {}
         self._disc_follow_path_type = bool(rospy.get_param("~disc_follow_path_type", True))
+        default_uturn_ratio = 0.80
+        uturn_ratio = rospy.get_param("~disc_uturn_speed_ratio", default_uturn_ratio)
+        if type(uturn_ratio) not in (int, float) or not 0 < uturn_ratio <= 1:
+            rospy.logwarn("Invalid disc_uturn_speed_ratio %r, using %.2f", uturn_ratio, default_uturn_ratio)
+            uturn_ratio = default_uturn_ratio
+        self._disc_uturn_speed_ratio = uturn_ratio
         self._disc_travel_spin_enabled = bool(
             rospy.get_param("~disc_travel_spin_enabled", False)
         )
@@ -371,7 +379,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         self._disc_lift_supported = bool(rospy.get_param("~disc_lift_supported", False))
         self._manual_travel_disc_active = False
-        self._disc_last_mode = ""  # "cover" | "transition" | ""
+        self._disc_last_mode = ""  # "cover" | "uturn" | "transition" | ""
         self._disc_auto_cover_desired = False
         self._init_pillar_grinding()
         self._disc_motion_guard_enabled = bool(rospy.get_param("~disc_motion_guard_enabled", True))
@@ -925,6 +933,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             tcp_nodelay=True,
         )
         rospy.Subscriber("/cmd_vel", Twist, self._cmd_vel_callback, queue_size=10)
+        rospy.Subscriber("/rpp/line_corner_activity", PointStamped,
+                         self._rpp_line_corner_callback, queue_size=1, tcp_nodelay=True)
         rospy.Subscriber(
             self._collision_imminent_topic,
             Bool,
@@ -1095,6 +1105,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _reset_active_segment_state(self):
         self._active_segment_plan_cache = None
         self._path_arc_lengths = []
+        self._disc_uturn_corners = []
         self._active_segments = []
         self._active_segment_index = 0
         self._active_segment_start_s = 0.0
@@ -1166,6 +1177,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _rebuild_active_segments(self):
         self._active_segment_plan_cache = None
         self._active_segments = []
+        self._disc_uturn_corners = []
         self._active_segment_index = 0
         self._active_segment_start_s = 0.0
         self._active_segment_last_progress_s = 0.0
@@ -1193,6 +1205,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return
 
         runs = self._build_path_direction_runs()
+        self._disc_uturn_corners = self._build_disc_uturn_corners(runs)
         if not runs:
             self._active_segments = [
                 {
@@ -3922,6 +3935,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._rpp_collision_detail = str(msg.data)[:1024]
         self._rpp_collision_detail_at = time.monotonic()
 
+    def _rpp_line_corner_callback(self, msg):
+        self._rpp_line_corner = msg if msg.header.frame_id else None
+
     def _collision_imminent_callback(self, msg):
         active = bool(msg.data)
         with self._collision_imminent_lock:
@@ -6113,8 +6129,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._begin_pillar_grinding(checkpoint.get("pillar_grinding") if checkpoint else None)
         self._set_chassis_enabled(True)
         self._manual_travel_disc_active = False
+        self._disc_last_mode = ""
         self.work_mode_pub.publish(UInt16(data=2))
-        self.disc_speed_pub.publish(Int16(data=self._configured_disc_speed_rpm()))
+        self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
         self.disc_enable_pub.publish(Bool(data=True))
         with self._motion.commit():
             self._disc_auto_cover_desired = True
@@ -6272,7 +6289,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._set_chassis_enabled(True)
         self._disc_last_mode = ""
         self._manual_travel_disc_active = False
-        self.disc_speed_pub.publish(Int16(data=self._configured_disc_speed_rpm()))
+        self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
         self.disc_enable_pub.publish(Bool(data=True))
         with self._motion.commit():
             self._disc_auto_cover_desired = True
@@ -6461,6 +6478,26 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         away_from_parallel = min(diff, abs(math.pi - diff))
         return away_from_parallel >= math.radians(float(self._corner_mid_turn_min_angle_deg))
 
+    def _build_disc_uturn_corners(self, runs):
+        corners = {}
+        points = self.current_path.points
+        for before, turn, after in zip(runs, runs[1:], runs[2:]):
+            tag = turn["path_type"].strip().lower()
+            if (not tag or tag in ("connection", "start_pose", "end_pose")
+                    or before["path_type"] != turn["path_type"] or after["path_type"] != turn["path_type"]):
+                continue
+            if any(run["yaw"] is None for run in (before, turn, after)):
+                continue
+            if math.pi - self._angle_abs_diff(before["yaw"], after["yaw"]) > math.radians(
+                    self._corner_mid_parallel_threshold_deg):
+                continue
+            if not all(self._segment_is_turn_between_rows(turn["yaw"], lane["yaw"]) for lane in (before, after)):
+                continue
+            for index, arc in ((turn["start"], turn["start_s"]), (turn["end"], turn["end_s"])):
+                point = points[index]
+                corners[arc] = (arc, float(point["x"]), float(point["y"]))
+        return sorted(corners.values())
+
     def _should_insert_corner_mid(self, segments, seg_pos):
         if not bool(self._corner_mid_enabled):
             return False
@@ -6611,23 +6648,25 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if not isinstance(path_point, dict):
             return
         path_type = str(path_point.get("path_type", "") or "").strip().lower()
-        # connection: transition path between regions -> optional low-speed disc rotation
-        # others: in-region coverage path -> disc on, with cmd_vel idle guard.
-        target_mode = "transition" if path_type == "connection" else "cover"
-        if target_mode == self._disc_last_mode:
-            return
-        if target_mode == "transition":
-            self._disc_auto_cover_desired = False
-            self._reset_disc_motion_guard()
-            self._publish_disc_travel_state(True, reason="connection_path")
+        if path_type == "connection":
+            target_mode = "transition"
         else:
-            with self._motion.commit():
-                self._disc_auto_cover_desired = True
-            self._reset_disc_motion_guard()
-            self.disc_speed_pub.publish(Int16(data=self._configured_disc_speed_rpm()))
-            if not self._disc_motion_guard_stopped:
-                self.disc_enable_pub.publish(Bool(data=True))
-        self._disc_last_mode = target_mode
+            target_mode = "uturn" if self._disc_uturn_active() else "cover"
+        previous_mode = self._disc_last_mode
+        if target_mode == previous_mode:
+            return
+        with self._motion.commit():
+            if target_mode == "transition":
+                self._disc_auto_cover_desired = False
+                self._reset_disc_motion_guard()
+                self._publish_disc_travel_state(True, reason="connection_path")
+            else:
+                self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm(uturn=target_mode == "uturn")))
+                if previous_mode not in ("cover", "uturn"):
+                    self._disc_auto_cover_desired = True
+                    self._reset_disc_motion_guard()
+                    self.disc_enable_pub.publish(Bool(data=True))
+            self._disc_last_mode = target_mode
         rospy.loginfo(
             "Disc mode switched by path_type: mode=%s path_type=%s",
             target_mode,
@@ -6691,6 +6730,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._set_error("Empty path for next work region: {}".format(next_region_id))
             return False
 
+        self._init_segment_execution_cursor()
         # Apply the next region's recipe before enabling its work tool.
         if not self._apply_region_process_for_path_point({"path_type": next_region_id}, restore_motion=False):
             return False
@@ -6698,7 +6738,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if getattr(self, "_pillar_grinding", None) is not None:
             self._begin_pillar_grinding()
         self._set_chassis_enabled(True)
-        self.disc_speed_pub.publish(Int16(data=self._configured_disc_speed_rpm()))
+        self._disc_last_mode = ""
+        self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
         self.disc_enable_pub.publish(Bool(data=True))
         with self._motion.commit():
             self._disc_auto_cover_desired = True
@@ -6706,7 +6747,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.light_pub.publish(Bool(data=True))
         self._exec_region_order = region_order
         self._exec_region_index = next_idx
-        self._init_segment_execution_cursor()
         with self._motion.commit():
             self._exec_active = True
         self._exec_last_send_time = 0.0
@@ -6857,7 +6897,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             applied = runtime.apply_region_base_speed(self) if runtime is not None else self._apply_execution_speed_limit()
             if not applied:
                 raise RuntimeError("Cannot apply region process speed")
-            self.disc_speed_pub.publish(Int16(data=self._configured_disc_speed_rpm()))
+            self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
             self._applied_process_region_id = region_id
             if restore_motion and self.state == SchedulerState.RUNNING and self._exec_active:
                 self._set_cmd_vel_forward_runtime_active(True)
@@ -6873,13 +6913,57 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _configured_disc_speed_rpm(self):
         runtime_parameters = getattr(self, "_task_runtime_parameters", None)
         if runtime_parameters is not None and self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED):
-            return runtime_parameters.disc_speed(
+            # The runtime request can hold its settings lock while publishing.
+            rpm, _ = runtime_parameters.grinding_profile(
                 self.task_config.task_id, int(self._chassis_settings.get("disc_speed_rpm", 1200))
             )
+            return rpm
         return max(
             0,
             min(32767, int(self._chassis_settings.get("disc_speed_rpm", 1200))),
         )
+
+    def _task_disc_adjustments(self, default_pillar_rpm=None):
+        runtime = getattr(self, "_task_runtime_parameters", None)
+        if runtime is not None:
+            return runtime.disc_adjustments(
+                self.task_config.task_id, self._disc_uturn_speed_ratio, default_pillar_rpm)
+        return self._disc_uturn_speed_ratio, default_pillar_rpm
+
+    def _disc_uturn_active(self):
+        corners = self._disc_uturn_corners
+        activity = self._rpp_line_corner
+        if (not self._disc_follow_path_type or self._task_disc_adjustments()[0] == 1.0
+                or not corners or activity is None):
+            return False
+        grinding = self._pillar_grinding
+        if grinding is not None and self._pillar_control_enabled and grinding.recovery_needed:
+            return False
+        path = self.current_path
+        if path is None:
+            return False
+        frame = (path.nav_path.header.frame_id if path.nav_path is not None else "") or self._live_map_source_frame
+        if (activity.header.frame_id != frame
+                or not 0 <= (rospy.Time.now() - activity.header.stamp).to_sec() <= 0.4):
+            return False
+        # Match the reported vertex on the current pass, including the short
+        # approach and departure.
+        progress = self._active_segment_last_progress_s
+        first = bisect.bisect_left(corners, (progress - 0.35,))
+        for index in range(first, len(corners)):
+            arc, x, y = corners[index]
+            if arc > progress + 0.35:
+                break
+            if math.hypot(x - activity.point.x, y - activity.point.y) <= 0.02:
+                return True
+        return False
+
+    def _task_cover_disc_speed_rpm(self, rpm=None, *, uturn=None):
+        if rpm is None:
+            rpm = self._configured_disc_speed_rpm()
+        if uturn is None:
+            uturn = self._disc_uturn_active()
+        return int(rpm * self._task_disc_adjustments()[0] + 0.5) if uturn else rpm
 
     @motion_action(cancel_result=None, replace=False)
     def _publish_disc_travel_state(self, moving, reason=""):
@@ -8921,7 +9005,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @motion_action(cancel_result=None, replace=False)
     def _publish_task_runtime_disc_speed(self, rpm):
-        self.disc_speed_pub.publish(Int16(data=int(rpm)))
+        with self._motion.commit():
+            grinding = self._pillar_grinding
+            if grinding is not None and self._pillar_control_enabled and grinding.recovery_needed:
+                return
+            if self.state == SchedulerState.RUNNING and self._disc_auto_cover_desired:
+                self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm(rpm)))
 
     def handle_task_runtime_settings(self, payload):
         pb = self.sl_link_server.pb
@@ -8933,6 +9022,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self, request.task_id,
                 float(request.run_speed) if request.HasField("run_speed") else None,
                 int(request.disc_speed_rpm) if request.HasField("disc_speed_rpm") else None,
+                disc_uturn_speed_ratio=(request.disc_uturn_speed_ratio
+                                       if request.HasField("disc_uturn_speed_ratio") else None),
+                pillar_low_speed_rpm=(request.pillar_low_speed_rpm
+                                      if request.HasField("pillar_low_speed_rpm") else None),
             )
             for name, value in values.items():
                 setattr(response, name, value)

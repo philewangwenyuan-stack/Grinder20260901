@@ -119,6 +119,8 @@ only requires Python's standard library plus the compiled classifier executable.
 里程计超时后按实际位置重新获取角点。保留原有碰撞、急停及定位保护。
 旧分支继续使用 `rotate_to_heading_corner_distance` 的径向语义，新分支使用上面的纵向容差。
 
+`/rpp/line_corner_activity` 在限速接近、制动、转向对齐及起步阶段发布当前角点的 `geometry_msgs/PointStamped`。正常直行时清空消息的坐标系。调度据此在 U 型换行的两个角点降低磨盘目标转速。
+
 ### 离线验证与闭环仿真
 
 Linux + ROS Noetic，使用独立测试构建目录，不连接生产板端：

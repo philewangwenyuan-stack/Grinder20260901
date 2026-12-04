@@ -651,6 +651,10 @@ typedef struct _sl_link_TaskRuntimeSettingsRequest {
     float run_speed;
     bool has_disc_speed_rpm;
     uint32_t disc_speed_rpm;
+    bool has_disc_uturn_speed_ratio;
+    float disc_uturn_speed_ratio;
+    bool has_pillar_low_speed_rpm;
+    uint32_t pillar_low_speed_rpm;
 } sl_link_TaskRuntimeSettingsRequest;
 
 typedef struct _sl_link_TaskRuntimeSettingsResponse {
@@ -664,6 +668,12 @@ typedef struct _sl_link_TaskRuntimeSettingsResponse {
     float max_run_speed;
     uint32_t max_disc_speed_rpm;
     bool temporary;
+    bool has_disc_uturn_speed_ratio;
+    float disc_uturn_speed_ratio;
+    bool has_pillar_low_speed_rpm;
+    uint32_t pillar_low_speed_rpm;
+    bool has_min_pillar_low_speed_rpm;
+    uint32_t min_pillar_low_speed_rpm;
 } sl_link_TaskRuntimeSettingsResponse;
 
 typedef struct _sl_link_TaskStatusReport {
@@ -1893,8 +1903,8 @@ extern "C" {
 #define sl_link_TaskConfigResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskCommand_init_default         {{{NULL}, NULL}, _sl_link_TaskCommandType_MIN}
 #define sl_link_TaskCommandResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
-#define sl_link_TaskRuntimeSettingsRequest_init_default {{{NULL}, NULL}, false, 0, false, 0}
-#define sl_link_TaskRuntimeSettingsResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0}
+#define sl_link_TaskRuntimeSettingsRequest_init_default {{{NULL}, NULL}, false, 0, false, 0, false, 0, false, 0}
+#define sl_link_TaskRuntimeSettingsResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskStatusReport_init_default    {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_default, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_default}
 #define sl_link_PathPointPlanRequest_init_default {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_default, false, sl_link_Pose2D_init_default, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_default, 0}
 #define sl_link_PathPointPlanResponse_init_default {{{NULL}, NULL}, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
@@ -2001,8 +2011,8 @@ extern "C" {
 #define sl_link_TaskConfigResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskCommand_init_zero            {{{NULL}, NULL}, _sl_link_TaskCommandType_MIN}
 #define sl_link_TaskCommandResponse_init_zero    {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
-#define sl_link_TaskRuntimeSettingsRequest_init_zero {{{NULL}, NULL}, false, 0, false, 0}
-#define sl_link_TaskRuntimeSettingsResponse_init_zero {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0}
+#define sl_link_TaskRuntimeSettingsRequest_init_zero {{{NULL}, NULL}, false, 0, false, 0, false, 0, false, 0}
+#define sl_link_TaskRuntimeSettingsResponse_init_zero {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskStatusReport_init_zero       {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_zero, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_zero}
 #define sl_link_PathPointPlanRequest_init_zero   {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_zero, false, sl_link_Pose2D_init_zero, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_zero, 0}
 #define sl_link_PathPointPlanResponse_init_zero  {{{NULL}, NULL}, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
@@ -2319,6 +2329,8 @@ extern "C" {
 #define sl_link_TaskRuntimeSettingsRequest_task_id_tag 1
 #define sl_link_TaskRuntimeSettingsRequest_run_speed_tag 2
 #define sl_link_TaskRuntimeSettingsRequest_disc_speed_rpm_tag 3
+#define sl_link_TaskRuntimeSettingsRequest_disc_uturn_speed_ratio_tag 4
+#define sl_link_TaskRuntimeSettingsRequest_pillar_low_speed_rpm_tag 5
 #define sl_link_TaskRuntimeSettingsResponse_result_tag 1
 #define sl_link_TaskRuntimeSettingsResponse_message_tag 2
 #define sl_link_TaskRuntimeSettingsResponse_task_id_tag 3
@@ -2327,6 +2339,9 @@ extern "C" {
 #define sl_link_TaskRuntimeSettingsResponse_max_run_speed_tag 6
 #define sl_link_TaskRuntimeSettingsResponse_max_disc_speed_rpm_tag 7
 #define sl_link_TaskRuntimeSettingsResponse_temporary_tag 8
+#define sl_link_TaskRuntimeSettingsResponse_disc_uturn_speed_ratio_tag 9
+#define sl_link_TaskRuntimeSettingsResponse_pillar_low_speed_rpm_tag 10
+#define sl_link_TaskRuntimeSettingsResponse_min_pillar_low_speed_rpm_tag 11
 #define sl_link_TaskStatusReport_task_id_tag     1
 #define sl_link_TaskStatusReport_state_tag       2
 #define sl_link_TaskStatusReport_progress_tag    3
@@ -3285,7 +3300,9 @@ X(a, CALLBACK, SINGULAR, STRING,   task_id,           3)
 #define sl_link_TaskRuntimeSettingsRequest_FIELDLIST(X, a) \
 X(a, CALLBACK, SINGULAR, STRING,   task_id,           1) \
 X(a, STATIC,   OPTIONAL, FLOAT,    run_speed,         2) \
-X(a, STATIC,   OPTIONAL, UINT32,   disc_speed_rpm,    3)
+X(a, STATIC,   OPTIONAL, UINT32,   disc_speed_rpm,    3) \
+X(a, STATIC,   OPTIONAL, FLOAT,    disc_uturn_speed_ratio,   4) \
+X(a, STATIC,   OPTIONAL, UINT32,   pillar_low_speed_rpm,   5)
 #define sl_link_TaskRuntimeSettingsRequest_CALLBACK pb_default_field_callback
 #define sl_link_TaskRuntimeSettingsRequest_DEFAULT NULL
 
@@ -3297,7 +3314,10 @@ X(a, STATIC,   OPTIONAL, FLOAT,    run_speed,         4) \
 X(a, STATIC,   OPTIONAL, UINT32,   disc_speed_rpm,    5) \
 X(a, STATIC,   SINGULAR, FLOAT,    max_run_speed,     6) \
 X(a, STATIC,   SINGULAR, UINT32,   max_disc_speed_rpm,   7) \
-X(a, STATIC,   SINGULAR, BOOL,     temporary,         8)
+X(a, STATIC,   SINGULAR, BOOL,     temporary,         8) \
+X(a, STATIC,   OPTIONAL, FLOAT,    disc_uturn_speed_ratio,   9) \
+X(a, STATIC,   OPTIONAL, UINT32,   pillar_low_speed_rpm,  10) \
+X(a, STATIC,   OPTIONAL, UINT32,   min_pillar_low_speed_rpm,  11)
 #define sl_link_TaskRuntimeSettingsResponse_CALLBACK pb_default_field_callback
 #define sl_link_TaskRuntimeSettingsResponse_DEFAULT NULL
 

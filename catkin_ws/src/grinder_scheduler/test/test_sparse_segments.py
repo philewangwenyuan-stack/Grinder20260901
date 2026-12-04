@@ -24,6 +24,7 @@ METHODS = {
     "_task_progress",
     "_should_insert_corner_mid", "_segments_parallel_or_opposite", "_angle_abs_diff",
     "_segment_is_turn_between_rows", "_init_segment_execution_cursor", "_activate_segment",
+    "_build_disc_uturn_corners",
     "_update_progress",
     "_tick_path_execution",
 }
@@ -54,6 +55,8 @@ def node(points, cls=None):
         nav_path=SimpleNamespace(header=SimpleNamespace(frame_id="map")))
     result._path_arc_lengths = []
     result._goal_segment_yaw_threshold_deg = 25.
+    result._corner_mid_parallel_threshold_deg = 35.
+    result._corner_mid_turn_min_angle_deg = 45.
     result._segment_next_lane_leadin_m = .7
     result._should_insert_corner_mid = lambda runs, pos: False
     result._live_map_source_frame = "map"
@@ -69,6 +72,20 @@ def points(coords, tag="A__lap_1"):
 
 
 class SparseSegmentsTest(unittest.TestCase):
+    def test_uturn_uses_two_distinct_corners_and_excludes_other_path_transitions(self):
+        coordinates = [(0, 0), (3, 0), (3, .5), (0, .5)]
+        n = node(points(coordinates))
+        n._rebuild_active_segments()
+        self.assertEqual([(3., 3., 0.), (3.5, 3., .5)], n._disc_uturn_corners)
+        for path in (
+            points(coordinates, tag="connection"),
+            points([(0, 0), (3, 0), (3, .5), (6, .5)]),
+            points(coordinates)[:2] + points(coordinates, tag="A__lap_2")[2:],
+        ):
+            n.current_path.points = path
+            n._rebuild_active_segments()
+            self.assertEqual([], n._disc_uturn_corners)
+
     def test_segment_handoff_accepts_11cm_but_not_13cm_and_keeps_final_precision(self):
         for progress, length, final, should_switch in (
                 (.89, 1., False, True), (.87, 1., False, False),

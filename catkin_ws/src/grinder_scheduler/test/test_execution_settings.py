@@ -1,5 +1,6 @@
 """Task start applies process speed before enabling motion; no ROS/hardware required."""
 import ast
+import bisect
 import math
 from pathlib import Path
 import sys
@@ -14,11 +15,17 @@ from unittest import mock
 SOURCE = Path(__file__).resolve().parents[1] / "src/grinder_scheduler/scheduler_node.py"
 sys.path.insert(0, str(SOURCE.parent.parent))
 from grinder_scheduler.models import SchedulerState, TaskConfigModel
+from grinder_scheduler.task_runtime_parameters import TaskRuntimeParameters
 from grinder_scheduler.region_process import base_region_id, point_region_id, capture_region_recipes
 sys.path.insert(0, str(SOURCE.parents[3] / 'grinder_chassis_driver/src'))
 from grinder_chassis_driver.motion_safety import MotionInterlock, MotionCancelled, motion_action
 sys.path.insert(0, str(SOURCE.parents[5] / 'third_party/sl_linka/sdk/python'))
 from sl_link.message_gen import sl_link_pb2 as pb
+
+
+class RosTime(float):
+    def __sub__(self, other):
+        return SimpleNamespace(to_sec=lambda: float(self) - float(other))
 
 
 def production_scheduler(params, writes):
@@ -27,6 +34,9 @@ def production_scheduler(params, writes):
         "_execution_run_speed", "_apply_execution_speed_limit", "_update_navigation_speed_limit",
         "_read_rpp_settings", "_start_execution", "_prepare_region_process_execution", "_apply_region_process_for_path_point",
         "_finish_path_execution", "_try_advance_to_next_region", "_set_error", "_resume_execution",
+        "_task_cover_disc_speed_rpm", "_disc_uturn_active", "_publish_task_runtime_disc_speed", "_task_disc_adjustments",
+        "_apply_disc_state_for_path_point", "_rpp_line_corner_callback",
+        "handle_task_runtime_settings",
         "_stop_execution", "handle_task_command", "handle_task_config", "_handle_settings_write_without_draft",
         "_rpp_values_from_message", "_fill_rpp_message", "handle_map_metrics_request",
         "handle_map_preview_request", "_map_service_for_preview", "_is_live_map_id",
@@ -50,10 +60,12 @@ def production_scheduler(params, writes):
     namespace = dict(
         base_region_id=base_region_id, point_region_id=point_region_id, capture_region_recipes=capture_region_recipes,
         TaskConfigModel=TaskConfigModel,
-        MotionCancelled=MotionCancelled, math=math, time=time, SchedulerState=SchedulerState, DynamicReconfigureClient=Client, motion_action=motion_action,
+        MotionCancelled=MotionCancelled, math=math, bisect=bisect, time=time, SchedulerState=SchedulerState,
+        DynamicReconfigureClient=Client, motion_action=motion_action,
         Bool=lambda **kw: SimpleNamespace(**kw), UInt16=lambda **kw: SimpleNamespace(**kw),
         Int16=lambda **kw: SimpleNamespace(**kw),
         rospy=SimpleNamespace(
+            Time=SimpleNamespace(now=lambda: RosTime(10.0)),
             get_param=lambda name, default=None: params.get(name, default),
             set_param=lambda name, value: params.__setitem__(name, value),
             logwarn=mock.Mock(), logerr=mock.Mock(), loginfo=mock.Mock(), logwarn_throttle=mock.Mock()),
@@ -92,7 +104,8 @@ class TaskStartSpeedTest(unittest.TestCase):
         n._navigation_speed_client = None
         n._navigation_speed_lock = threading.Lock()
         self.params[n._navigation_speed_reconfigure_namespace + "/desired_linear_vel"] = .05
-        n.current_path = SimpleNamespace(points=[dict(x=0., y=0.)])
+        n.current_path = SimpleNamespace(points=[dict(x=0., y=0.)],
+                                         nav_path=SimpleNamespace(header=SimpleNamespace(frame_id="map")))
         n._collision_imminent_lock = threading.Lock()
         n._collision_imminent_active = False
         n._super_lio_status_proxy = lambda: SimpleNamespace(
@@ -106,6 +119,11 @@ class TaskStartSpeedTest(unittest.TestCase):
         n._active_segments = [dict()]
         n._exec_mode = "path"
         n._configured_disc_speed_rpm = lambda: 1200
+        n._disc_uturn_corners = []
+        n._rpp_line_corner = None
+        n._disc_follow_path_type = True
+        n._disc_uturn_speed_ratio = .80
+        n._pillar_grinding = None
         n._safe_stop_motion = mock.Mock()
         for name in ("_ensure_super_lio_proxies", "_sync_task_regions_from_overlay",
                      "_prepare_task_continuation_start", "_set_chassis_enabled", "_reset_disc_motion_guard",
@@ -115,6 +133,93 @@ class TaskStartSpeedTest(unittest.TestCase):
             setattr(n, name, mock.Mock())
         for name in ("work_mode_pub", "disc_speed_pub", "disc_enable_pub", "light_pub"):
             setattr(n, name, SimpleNamespace(publish=mock.Mock()))
+
+    def report_corner(self, x, y, stamp=10.0, frame="map"):
+        self.node._rpp_line_corner_callback(SimpleNamespace(
+            header=SimpleNamespace(frame_id=frame, stamp=stamp),
+            point=SimpleNamespace(x=x, y=y)))
+
+    def test_uturn_scales_both_corner_phases_with_full_speed_across_the_lane(self):
+        n = self.node
+        n.state = SchedulerState.RUNNING
+        n._disc_auto_cover_desired = True
+        n._disc_last_mode = "cover"
+        n._disc_uturn_corners = [(3., 3., 0.), (3.6, 3., .6)]
+        n._active_segment_last_progress_s = 2.93
+        point = {"path_type": "region-a__lap_1"}
+        self.report_corner(3., 0.)
+        n._apply_disc_state_for_path_point(point)
+        n._apply_disc_state_for_path_point(point)
+        n._publish_task_runtime_disc_speed(1001)
+        n._configured_disc_speed_rpm = lambda: 1001
+        n._active_segment_last_progress_s = 3.1
+        self.report_corner(0., 0., frame="")
+        n._apply_disc_state_for_path_point(point)
+        n._active_segment_last_progress_s = 3.54
+        self.report_corner(3., .6)
+        n._apply_disc_state_for_path_point(point)
+        n._active_segment_last_progress_s = 3.63
+        self.report_corner(3., .6)
+        n._apply_disc_state_for_path_point(point)
+        self.report_corner(0., 0., frame="")
+        n._apply_disc_state_for_path_point(point)
+        self.assertEqual([960, 801, 1001, 801, 1001],
+                         [call.args[0].data for call in n.disc_speed_pub.publish.call_args_list])
+        n.disc_enable_pub.publish.assert_not_called()
+        n._reset_disc_motion_guard.assert_not_called()
+
+    def test_start_in_uturn_commands_reduced_rpm_and_pillar_recovery_takes_priority(self):
+        n = self.node
+        n._disc_uturn_corners = [(3., 3., 0.)]
+        n._active_segment_last_progress_s = 3.0
+        self.report_corner(3., 0.)
+        self.assertTrue(n._start_execution()[0])
+        self.assertEqual(960, n.disc_speed_pub.publish.call_args.args[0].data)
+        n._pillar_grinding = SimpleNamespace(recovery_needed=True)
+        n._pillar_control_enabled = True
+        self.assertEqual(1200, n._task_cover_disc_speed_rpm())
+
+    def test_uturn_uses_configured_ratio(self):
+        n = self.node
+        n._disc_uturn_speed_ratio = .75
+        self.assertEqual(900, n._task_cover_disc_speed_rpm(1200, uturn=True))
+        self.assertEqual(1200, n._task_cover_disc_speed_rpm(1200, uturn=False))
+        n._disc_uturn_speed_ratio = 1.0
+        self.assertEqual(1200, n._task_cover_disc_speed_rpm(1200, uturn=True))
+        n._disc_uturn_corners = [(3., 3., 0.)]
+        n._active_segment_last_progress_s = 3.
+        self.report_corner(3., 0.)
+        self.assertFalse(n._disc_uturn_active())
+
+    def test_protobuf_runtime_edit_changes_corner_ratio_and_returns_pillar_setpoint(self):
+        n = self.node
+        n.state = SchedulerState.RUNNING
+        n._disc_auto_cover_desired = True
+        n._chassis_settings["disc_speed_rpm"] = 1200
+        n._task_runtime_parameters = TaskRuntimeParameters()
+        n._task_runtime_max_disc_speed_rpm = 1500
+        n._pillar_grinding = SimpleNamespace(
+            recovery_needed=False, settings=SimpleNamespace(low_rpm=100, rpm_tolerance=40))
+        n._pillar_control_enabled = True
+        n._disc_uturn_corners = [(3., 3., 0.)]
+        n._active_segment_last_progress_s = 3.
+        self.report_corner(3., 0.)
+        request = pb.TaskRuntimeSettingsRequest(task_id="task-a", disc_uturn_speed_ratio=.75, pillar_low_speed_rpm=145)
+        payload, message_id, _ = n.handle_task_runtime_settings(request.SerializeToString())
+        response = pb.TaskRuntimeSettingsResponse.FromString(payload)
+        self.assertEqual(pb.MSG_ID_TASK_RUNTIME_SETTINGS_RESPONSE, message_id)
+        self.assertEqual(pb.RESULT_SUCCESS, response.result)
+        self.assertEqual((.75, 145), (response.disc_uturn_speed_ratio, response.pillar_low_speed_rpm))
+        self.assertEqual(900, n.disc_speed_pub.publish.call_args.args[0].data)
+
+    def test_uturn_rejects_unrelated_stale_or_wrong_frame_corner(self):
+        n = self.node
+        n._disc_uturn_corners = [(3., 3., 0.)]
+        n._active_segment_last_progress_s = 3.
+        for x, y, stamp, frame in ((3., .1, 10., "map"), (3., 0., 9., "map"),
+                                   (3., 0., 10.1, "map"), (3., 0., 10., "odom")):
+            self.report_corner(x, y, stamp, frame)
+            self.assertFalse(n._disc_uturn_active())
 
     def test_start_uses_point_03_process_speed_instead_of_point_05_rpp_setting(self):
         n = self.node

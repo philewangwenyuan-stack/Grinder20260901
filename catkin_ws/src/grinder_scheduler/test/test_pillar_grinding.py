@@ -165,10 +165,10 @@ class PillarPlanTest(unittest.TestCase):
         self.assertAlmostEqual(sample_path(points, row.end_s)[0], -.92)
 
     def test_each_lap_requires_its_own_normal_intervals(self):
-        first, _, _ = pillar_fixture()
-        second = [dict(p, path_type="floor__lap_2") for p in first]
-        table = make_plan(first + second)
-        self.assertEqual([row.lap for row in table.repeats], [1, 1, 2, 2])
+        route, _, _ = pillar_fixture()
+        points = [dict(p, path_type="floor__lap_{}".format(lap)) for lap in range(1, 5) for p in route]
+        table = make_plan(points)
+        self.assertEqual([row.lap for row in table.repeats], [1, 1, 2, 2, 3, 3, 4, 4])
         for row in table.repeats:
             self.assertTrue(all(table.normal[index].lap == row.lap for index in row.requires))
 
@@ -195,12 +195,12 @@ class RuntimeHarness:
         self.rpm = self.target = PROCESS[0]
         self.actions = []
 
-    def tick(self, s, feedback=True, pose=True, profile=PROCESS, scope=SCOPE, rpms=None):
+    def tick(self, s, feedback=True, pose=True, profile=PROCESS, scope=SCOPE, rpms=None, low_rpm=None):
         self.t += .20
         heading = sample_path(self.points, s)[2]
         sample = ProgressSample(s, self.t - .02, heading, .002) if pose else None
         speed = DiscFeedback(self.t - .04, self.rpm if rpms is None else rpms, self.target) if feedback else None
-        action = self.engine.step(self.t, self.t, sample, speed, profile, scope)
+        action = self.engine.step(self.t, self.t, sample, speed, profile, scope, low_rpm=low_rpm)
         if action.rpm is not None:
             self.target = self.rpm = action.rpm
         if action.rpm is not None or action.pause:
@@ -224,6 +224,15 @@ class RuntimeHarness:
 
 
 class PillarRuntimeTest(unittest.TestCase):
+    def test_runtime_low_rpm_is_latched_until_the_current_pass_restores(self):
+        run = RuntimeHarness()
+        run.first_pass()
+        run.drive(run.row.start_s - .07, run.row.start_s - .015)
+        self.assertEqual(run.tick(run.row.start_s, low_rpm=145).rpm, 145)
+        run.drive(run.row.start_s, run.row.end_s - .015, low_rpm=170)
+        self.assertEqual([145], [action.rpm for _, action in run.actions])
+        self.assertEqual(run.tick(run.row.end_s, low_rpm=170).rpm, PROCESS[0])
+
     def test_direct_change_on_ab_and_measured_confirmation_after_b(self):
         run = RuntimeHarness()
         run.first_pass()

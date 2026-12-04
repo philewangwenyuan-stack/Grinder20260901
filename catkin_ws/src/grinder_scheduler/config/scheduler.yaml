@@ -322,6 +322,8 @@ path_corner_mid_short_ratio: 0.6
 path_corner_mid_parallel_threshold_deg: 35.0
 # 短平段与长直段的最小转角（度）：大于该角度才认为是几字形转弯连接段
 path_corner_mid_turn_min_angle_deg: 45.0
+# U 型换行两个角点的磨盘目标转速比例，范围 (0, 1]，1.0 表示不降速。
+disc_uturn_speed_ratio: 0.80
 # 是否启用磨盘运动保护：cmd_vel 长时间接近 0 时只停磨盘，不发抬盘命令
 disc_motion_guard_enabled: true
 # 绕柱重复磨削按最终路径弧长计划。现场先使用 observe，再标定并接入独立转速反馈。

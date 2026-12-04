@@ -302,6 +302,8 @@ protected:
   line_corner::Route line_route_;
   line_corner::StopEvidence line_stop_evidence_, line_rotation_evidence_;
   line_corner::DepartureRamp line_departure_ramp_;
+  line_corner::XY line_departure_corner_;
+  ros::Publisher line_corner_activity_pub_;
   ros::Subscriber line_odom_sub_, line_task_enable_sub_;
   std::atomic<bool> line_reset_requested_{false};
   std::mutex line_odom_mutex_;

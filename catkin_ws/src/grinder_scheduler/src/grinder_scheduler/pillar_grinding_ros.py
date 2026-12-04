@@ -133,6 +133,7 @@ class PillarGrindingMixin:
         ready, _, localization = self._localization_motion_status()
         sample = None
         if (ready and self._disc_auto_cover_desired and not self._disc_motion_guard_stopped
+                and self._disc_last_mode != "uturn"
                 and pose.get("odom_available") and 0 <= now - stamp <= POSE_AGE_S
                 and 0 <= clock - pose.get("odom_received_monotonic", 0.0) <= POSE_AGE_S):
             s, heading, distance = projection["progress_s"], pose["heading_deg"], projection["distance"]
@@ -145,7 +146,8 @@ class PillarGrindingMixin:
         with self._motion.commit():
             rpm, epoch = self._pillar_process_profile()
             profile = (rpm, float(self._chassis_settings["run_speed"]), epoch, localization.get("map_revision"), recipe)
-            action = runtime.step(now, clock, sample, self._pillar_feedback(now, clock), profile, scope)
+            _, low_rpm = self._task_disc_adjustments(runtime.settings.low_rpm)
+            action = runtime.step(now, clock, sample, self._pillar_feedback(now, clock), profile, scope, low_rpm=low_rpm)
             if self._pillar_control_enabled and action.rpm is not None:
                 self.disc_speed_pub.publish(Int16(data=action.rpm))
         if self._pillar_control_enabled and action.pause:
@@ -167,7 +169,7 @@ class PillarGrindingMixin:
             "pillar_grinding_speed_source": self._pillar_speed_source,
             "pillar_grinding_reason": reason,
             "pillar_grinding_max_track_gap_m": "{:.3f}".format(runtime.settings.max_track_gap_m),
-            "pillar_grinding_low_rpm": str(runtime.settings.low_rpm),
+            "pillar_grinding_low_rpm": str(self._task_disc_adjustments(runtime.settings.low_rpm)[1]),
             "pillar_grinding_candidate_m": "{:.3f}".format(plan.candidate_m if plan else 0),
             "pillar_grinding_low_m": "{:.3f}".format(plan.low_m if plan else 0),
             "pillar_grinding_confirmed_intervals": str(len(runtime.completed)),

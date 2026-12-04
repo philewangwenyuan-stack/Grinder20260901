@@ -74,7 +74,7 @@ class ExecutionTest(unittest.TestCase):
                      '_capture_task_continuation', '_finalize_task_result', '_safe_stop_motion'):
             setattr(node, name, lambda *a, **k: None)
         node._sorted_work_region_ids = lambda: ['region']
-        node._configured_disc_speed_rpm = lambda: 1000
+        node._task_cover_disc_speed_rpm = lambda: 1000
         node._apply_execution_speed_limit = lambda: True
         for name in ('task_enable_pub', 'disc_speed_pub', 'disc_enable_pub', 'work_mode_pub', 'goal_pub', 'wheel_cmd_pub'):
             safe = (lambda msg: getattr(msg, 'left_wheel_speed', 0) == 0 and getattr(msg, 'right_wheel_speed', 0) == 0) if name == 'wheel_cmd_pub' else (lambda msg: not msg.data)
