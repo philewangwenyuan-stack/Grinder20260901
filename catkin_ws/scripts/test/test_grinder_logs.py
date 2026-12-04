@@ -52,6 +52,36 @@ class GrinderLogsTest(unittest.TestCase):
             maintain(self.root, current, max_total_size=40, max_file_size=32)
             self.assertFalse(archived.exists())
             self.assertEqual(log.stat().st_ino, original_inode)
-            self.assertLessEqual((current / "node.log.1").stat().st_size, 32)
+            volumes = sorted((current / "node.log.parts").glob("batch-*/*.log"))
+            self.assertEqual([32, 32, 32, 4], [part.stat().st_size for part in volumes])
+            self.assertEqual(b"x\n" * 50, b"".join(part.read_bytes() for part in volumes))
             writer.write(b"new\n")
         self.assertEqual(log.read_bytes(), b"new\n")
+
+    def test_preserves_multiple_rotations_and_task_events_when_only_active_run_remains(self):
+        current = self.run_directory(1, size=40)
+        log = current / "node.log"
+        events = current / "task_events.log"
+        events.write_bytes(b"first event\n" * 10)
+        with (current / MARKER).open("rb") as marker, log.open("ab") as writer:
+            fcntl.flock(marker, fcntl.LOCK_EX)
+            maintain(self.root, current, max_total_size=32, max_file_size=16)
+            writer.write(b"y\n" * 20)
+            writer.flush()
+            maintain(self.root, current, max_total_size=32, max_file_size=16)
+        volumes = sorted((current / "node.log.parts").glob("batch-*/*.log"))
+        self.assertEqual(6, len(volumes))
+        self.assertEqual(b"x\n" * 20 + b"y\n" * 20, b"".join(part.read_bytes() for part in volumes))
+        self.assertEqual(b"first event\n" * 10, events.read_bytes())
+        self.assertFalse((current / "task_events.log.parts").exists())
+
+    def test_disk_budget_removes_oldest_completed_as_a_whole(self):
+        oldest, latest, current = [self.run_directory(i, size=40) for i in range(3)]
+        for directory in (oldest, latest, current):
+            (directory / "task_events.log").write_bytes(b"important\n")
+        with (current / MARKER).open("rb") as marker:
+            fcntl.flock(marker, fcntl.LOCK_EX)
+            maintain(self.root, current, max_total_size=110)
+        self.assertFalse(oldest.exists())
+        self.assertTrue((latest / "task_events.log").is_file())
+        self.assertTrue((current / "task_events.log").is_file())

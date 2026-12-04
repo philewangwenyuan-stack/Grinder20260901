@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Rotate Grinder session logs and prune only directories managed by this tool."""
 
-import errno
 import fcntl
 import os
 from pathlib import Path
@@ -13,9 +12,10 @@ import time
 
 
 MIB = 1024 * 1024
-DEFAULT_TOTAL_MIB = 10 * 1024
+DEFAULT_TOTAL_MIB = 30 * 1024
 RUN_NAME = re.compile(r"(?:super_lio_base|startup|sim)_\d{8}_\d{6}_[A-Za-z0-9]{6}")
 MARKER = ".grinder-log-session"
+EVENT_LOG = "task_events.log"
 
 
 def files_in(directory):
@@ -46,35 +46,41 @@ def lock_ended(marker):
 
 def rotate_logs(directory, max_file_size):
     for path in list(files_in(directory)):
-        if path.suffix not in (".log", ".jsonl") or path.stat().st_size <= max_file_size:
+        if (path.name == EVENT_LOG or path.suffix not in (".log", ".jsonl")
+                or any(parent.endswith(".parts") for parent in path.relative_to(directory).parts[:-1])
+                or path.stat().st_size <= max_file_size):
             continue
-        # Active handles require a stable inode. Keep the latest bounded tail.
+        volumes = path.with_name(path.name + ".parts")
+        if volumes.is_symlink():
+            continue
+        volumes.mkdir(exist_ok=True)
+        batch_number = max((int(item.name[6:]) for item in volumes.iterdir()
+                            if re.fullmatch(r"batch-\d+", item.name)), default=0) + 1
+        batch = volumes / "batch-{:08d}".format(batch_number)
+        # Preserve the open writer's inode. Publish the full batch before
+        # truncating, so a partial copy or full disk leaves the source intact.
         with path.open("r+b") as stream:
-            stream.seek(-max_file_size, os.SEEK_END)
-            if stream.tell():
-                stream.readline(max_file_size)
-            backup = path.with_name(path.name + ".1")
-            temporary = None
+            remaining = os.fstat(stream.fileno()).st_size
+            temporary = Path(tempfile.mkdtemp(dir=volumes, prefix=".rotation-"))
             try:
-                with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".rotation-", delete=False) as target:
-                    temporary = Path(target.name)
-                    remaining = max_file_size
-                    while remaining:
-                        block = stream.read(min(remaining, 65536))
-                        if not block:
-                            break
-                        target.write(block)
-                        remaining -= len(block)
-                os.replace(temporary, backup)
-                stream.truncate(0)
-            except OSError as exc:
-                if exc.errno != errno.ENOSPC:
-                    raise
-                print("Grinder log maintenance: dropping {} because storage is full".format(path), file=sys.stderr)
+                part = 1
+                while remaining:
+                    size = min(remaining, max_file_size)
+                    with (temporary / "{:06d}.log".format(part)).open("wb") as target:
+                        to_copy = size
+                        while to_copy:
+                            block = stream.read(min(to_copy, 65536))
+                            if not block:
+                                raise OSError("log shortened during rotation: {}".format(path))
+                            target.write(block)
+                            to_copy -= len(block)
+                    remaining -= size
+                    part += 1
+                temporary.rename(batch)
                 stream.truncate(0)
             finally:
-                if temporary is not None and temporary.exists():
-                    temporary.unlink()
+                if temporary.exists():
+                    shutil.rmtree(temporary)
 
 
 def maintain(root, current, max_sessions=200, max_total_size=DEFAULT_TOTAL_MIB * MIB, max_file_size=16 * MIB):
@@ -100,31 +106,8 @@ def maintain(root, current, max_sessions=200, max_total_size=DEFAULT_TOTAL_MIB *
                     shutil.rmtree(marker.parent)
                 total -= size
                 ended_count -= 1
-        if not current.exists():
-            return
-        before_rotation = sum(path.stat().st_size for path in files_in(current))
-        rotate_logs(current, max_file_size)
-        total += sum(path.stat().st_size for path in files_in(current)) - before_rotation
-        if total <= max_total_size:
-            return
-        # Under sustained pressure, free backups first, then discard older
-        # contents of live files without unlinking their open handles.
-        candidates = sorted(
-            (path for path in files_in(current) if path.suffix in (".log", ".jsonl")
-             or path.name.endswith((".log.1", ".jsonl.1"))),
-            key=lambda path: (path.name.startswith("task_events.log"),
-                              path.suffix != ".1", path.stat().st_mtime_ns),
-        )
-        for path in candidates:
-            size = path.stat().st_size
-            if path.suffix == ".1":
-                path.unlink()
-            else:
-                with path.open("r+b") as stream:
-                    stream.truncate(0)
-            total -= size
-            if total <= max_total_size:
-                break
+        if current.exists():
+            rotate_logs(current, max_file_size)
 
 
 def positive_env(name, default, multiplier=1):
