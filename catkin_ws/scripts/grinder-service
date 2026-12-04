@@ -16,7 +16,8 @@ UNIT = Path('/etc/systemd/system/grinder.service')
 PROGRAM = Path('/usr/local/lib/grinder/grinder-service')
 COMMAND = Path('/usr/local/bin/grinder-service')
 KEYS = ('AUTOSTART', 'RUN_USER', 'WORKSPACE', 'LIVOX_SETUP', 'NAV_MAP_YAML',
-        'INDICATOR_USB_SERIAL_NUMBER', 'INDICATOR_DEVICE', 'START_INDICATOR')
+        'INDICATOR_USB_SERIAL_NUMBER', 'INDICATOR_DEVICE', 'START_INDICATOR',
+        'GRINDER_DISC_LIFT_SUPPORTED')
 
 
 def read_config():
@@ -35,6 +36,9 @@ def read_config():
         values[key] = tokens[0] if tokens else ''
     # Older installations always started the strip; preserve that default.
     values.setdefault('START_INDICATOR', '1')
+    values.setdefault('GRINDER_DISC_LIFT_SUPPORTED', '')
+    if values['GRINDER_DISC_LIFT_SUPPORTED'] not in ('', 'true', 'false'):
+        raise ValueError('GRINDER_DISC_LIFT_SUPPORTED must be true, false or empty')
     if set(values) != set(KEYS):
         raise ValueError('Config must contain: ' + ', '.join(KEYS))
     if values['AUTOSTART'] not in ('0', '1'):

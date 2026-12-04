@@ -318,6 +318,8 @@ class CollisionPauseLifecycleTest(unittest.TestCase):
             _publish_active_segment_plan=lambda **k: None,
             _send_active_segment_goal=lambda **k: None,
             _capture_task_continuation=lambda: None,
+            _drawing_preflight=lambda: True,
+            _drawing_forget_task=lambda: None,
             _finalize_task_result=lambda **k: None,
         )
         for name in ("_collision_imminent_callback", "_localization_watchdog_tick",

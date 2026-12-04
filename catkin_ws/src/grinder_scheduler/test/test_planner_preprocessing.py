@@ -123,8 +123,36 @@ class AdapterPreprocessingTest(unittest.TestCase):
         self.assertEqual('connection', path.points[0]['path_type'])
 
     def test_preview_refuses_approach_through_disconnected_wall(self):
-        with self.assertRaisesRegex(ValueError, 'collision-free approach'):
+        with self.assertRaisesRegex(ValueError, '区域 A.*无法规划连接路径'):
             self._plan_with_start(dict(x=12.,y=2.), {}, blocked=True)
+
+    def test_formal_task_refuses_disconnected_regions(self):
+        grid, info, config = fixture()
+        grid[:, 90] = 100
+        with self.assertRaisesRegex(ValueError, '区域 B.*无法规划连接路径'):
+            adapter().plan('task', grid, info, config)
+
+    def test_raster_obstacle_rejects_hybrid_connector_before_grid_search(self):
+        grid, info, config = fixture()
+        grid[1:83, 90] = 100
+        planner = adapter()
+        with mock.patch.object(planner, '_plan_region_connector_hybrid',
+                               side_effect=lambda **args: [args['conn_start'], args['conn_goal']]):
+            result = planner.plan('task', grid, info, config)
+        crossing = [point for point in result.points if point['path_type'] == 'connection']
+        self.assertTrue(crossing)
+        self.assertGreater(max(point['y'] for point in crossing), 8.2)
+
+    def test_selected_region_without_work_lines_fails_entire_plan(self):
+        grid, info, config = fixture()
+        config.endpoint_margin = 2.
+        config.work_regions[1]["points"] = [
+            dict(x=x, y=y) for x, y in [(10., 1.), (13., 1.), (13., 8.), (10., 8.)]
+        ]
+        with self.assertRaisesRegex(ValueError, '区域 B.*无法生成作业线'):
+            adapter().plan('task', grid, info, config)
+        config.selected_work_region_ids = ['A']
+        self.assertTrue(adapter().plan('task', grid, info, config).points)
 
     def test_multi_region_shared_context_matches_legacy_and_rebuilds_next_request(self):
         grid,info,config = fixture()

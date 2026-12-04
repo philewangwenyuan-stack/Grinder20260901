@@ -45,7 +45,7 @@ disc_speed_min: -32768
 # 磨盘速度寄存器最大值（驱动原始单位）
 disc_speed_max: 32767
 # 当前机型是否支持磨盘升降。false 时忽略升降命令且不写升降寄存器。
-disc_lift_supported: true
+disc_lift_supported: false
 
 # 相邻两次下发速度的最大变化量（rpm），用于抑制突变抖动
 max_cmd_step_rpm: 50

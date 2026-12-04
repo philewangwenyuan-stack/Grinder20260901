@@ -1,9 +1,11 @@
 <launch>
+  <arg name="disc_lift_supported" default="$(optenv GRINDER_DISC_LIFT_SUPPORTED)" />
   <node pkg="grinder_chassis_driver"
         type="chassis_driver_node.py"
         name="chassis_driver"
         output="screen">
     <param name="config_file" value="$(find grinder_chassis_driver)/config/chassis_driver.yaml" />
     <rosparam command="load" file="$(find grinder_chassis_driver)/config/chassis_driver.yaml" />
+    <param if="$(eval bool(arg('disc_lift_supported')))" name="disc_lift_supported" type="bool" value="$(arg disc_lift_supported)" />
   </node>
 </launch>

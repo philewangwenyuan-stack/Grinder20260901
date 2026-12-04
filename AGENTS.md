@@ -49,7 +49,7 @@ MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
 | --- | --- | --- |
 | Livox ROS1 构建依赖缺失、仅剩 package.xml | `catkin_ws/scripts/prepare_livox_sources.py`、`catkin_ws/scripts/build_livox_ros1.sh` | 固定版本和 SHA-256；仅补缺失文件，保留设备配置；`catkin_ws/build_grinder_platform.sh` 的 mapping/sim 共用；旧 `scripts/build_sim_livox.sh` 入口保留；`scripts/test/test_prepare_livox_sources.py`（scripts 均相对 catkin_ws） |
 | MID-360S `/scan` 粉尘 tag 过滤 | Super-LIO `include/lio/livox_scan_filter.h`、`src/lio/ROSWrapper.cpp: livox2pcl` | 仅扫描丢弃 bit 2～3 为 1/2 的点，LIO 不变；`super_lio_scan_filter_livox_dust` 默认开启；两模式 managed/direct launch 透传；`test_livox_scan_filter.cpp`、`test_livox_scan_ros.cpp`、调度 `test_super_lio_scan_filter_config.py`；参数/日志见 `UPSTREAM.md` |
-| 调度入口、任务状态机、协议处理函数 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/scheduler_node.py` | `models.py`、`scripts/scheduler_node.py` |
+| 调度入口、任务启停状态门控、地图只读查询与 RPP 字段掩码 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/scheduler_node.py` | `models.py`、`scripts/scheduler_node.py`；`test/test_execution_settings.py` |
 | 调度参数与设备覆盖 | `catkin_ws/src/grinder_scheduler/config/scheduler.yaml` | `config/scheduler.local.example.yaml`、被忽略的 `scheduler.local.yaml`；`config/super_lio.yaml`、`launch/scheduler.launch` |
 | 调度配置启动预检 | `catkin_ws/scripts/check_scheduler_config.py` | `scripts/scheduler_config.sh`、`start_grinder_stack.sh`、`start_grinder_super_lio_base.sh`、`start_grinder_sim.sh` |
 | Super-LIO 源码与上游版本 | `catkin_ws/src/localization/Super-LIO/UPSTREAM.md` | 同目录 `LICENSE`、`src/super_lio/`、`src/basic/`；普通源码，无子模块初始化步骤 |
@@ -65,7 +65,7 @@ MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
 | SL-LinkA 消息接收与分发 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/sl_linka_adapter.py` | `sl_link_loader.py`、`scheduler_node.py` 中 `handle_*` / `build_*` |
 | 原始取图LUT、NumPy地图接收与有界文件缓存 | scheduler `map_grid_utils.py`、`scheduler_node.py: build_map_chunks / _build_raw_map_snapshot` | `ros_data_bridge.py` 用 `numpy_msg(OccupancyGrid)`（同进程同话题须一致）；`map_service.py: set_raw_grid` 持有只读数组，修改前复制；`map_preview_grayscale`默认关闭；`test/test_map_request_payload.py`、`test/test_numpy_map_transport.py` |
 | TCP接收轮询与有界发送期限分离 | scheduler `socket_io.py`、`sl_linka_adapter.py` | 数据每帧默认2秒、控制默认1秒，接收轮询100ms；`test/test_socket_io.py`（背压Linux验证）；包README |
-| SL-LinkA 双端口、单平板连接组与亮屏恢复 | scheduler `channel_sessions.py`、`sl_linka_adapter.py` | 数据8002/控制8003；会话 `0x0403/0x0404`；控制心跳异步回复、`channel_close`关闭归因与分通道wire/socket指标；`test/test_dual_channel.py`，根README 7.7；APP 在独立APP仓库 `core:tcp` |
+| SL-LinkA 双端口、单平板连接组与亮屏恢复 | scheduler `channel_sessions.py`、`sl_linka_adapter.py` | 数据8002/控制8003；会话 `0x0403/0x0404`；可用 `sl_linka_tls` 为数据和控制两端启用双向 TLS；控制心跳异步回复、`channel_close`关闭归因与分通道wire/socket指标；`test/test_dual_channel.py`，根README 7.7；APP 在独立APP仓库 `core:tcp` |
 | 遥控指令跟手、忙时松手停车 | `sl_linka_adapter.py` 中手动最新指令队列、scheduler `capture_control_generation` | 排队绑定执行代号；底盘零速绕过斜坡；`test_manual_control_delivery.py`、`test_motion_safety.py`；部署与超时见根 README 7.3 |
 | APP建图后手控门禁、确认框失焦与磨盘误停 | 独立APP仓库 `core/model/.../state/ManualTaskGate.kt`、`feature/common/.../control/ManualTakeoverCoordinator.kt` | `RemoteSettingsViewModel`、`MapViewModel`、`ManualDriveLifecycle`；普通手控不发TASK_STOP；真正停任务仍由板端关盘；APP JVM/UI回归及说明见其根README |
 | 遥控有效期/连接会话/控制确认优先 | scheduler `manual_delivery.py`、`priority_wire.py`、`sl_linka_adapter.py` | `scheduler_node.py`提交校验；底盘`motion_safety.py`交付检查；`test_field_safety.py`，根README 7.4 |

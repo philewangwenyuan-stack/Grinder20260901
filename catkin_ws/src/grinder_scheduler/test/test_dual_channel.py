@@ -1,5 +1,8 @@
 """Real paired TCP admission and safety tests; never connects to ROS or hardware."""
 import socket
+import ssl
+import tempfile
+from datetime import datetime, timedelta, timezone
 import sys
 import threading
 import time
@@ -102,6 +105,74 @@ class PairedTcpTest(unittest.TestCase):
         self.pb = self.server.pb
         self.parsers = {}
         self.sequence = 0
+
+    def test_mutual_tls_requires_client_cert_on_both_channels(self):
+        try:
+            from cryptography import x509
+            from cryptography.hazmat.primitives import hashes, serialization
+            from cryptography.hazmat.primitives.asymmetric import ec
+            from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+        except ImportError:
+            self.skipTest("cryptography is required to issue temporary test certificates")
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            now = datetime.now(timezone.utc)
+
+            def issue(name, issuer=None, usage=None):
+                key = ec.generate_private_key(ec.SECP256R1())
+                subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
+                issuer_name, issuer_key = issuer if issuer else (subject, key)
+                certificate = (x509.CertificateBuilder().subject_name(subject).issuer_name(issuer_name)
+                               .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                               .not_valid_before(now - timedelta(minutes=1))
+                               .not_valid_after(now + timedelta(hours=1))
+                               .add_extension(x509.BasicConstraints(ca=issuer is None, path_length=None), critical=True))
+                if usage is not None:
+                    certificate = certificate.add_extension(x509.ExtendedKeyUsage([usage]), critical=False)
+                if usage == ExtendedKeyUsageOID.SERVER_AUTH:
+                    certificate = certificate.add_extension(
+                        x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
+                (root / (name + ".pem")).write_bytes(certificate.sign(issuer_key, hashes.SHA256()).public_bytes(
+                    serialization.Encoding.PEM))
+                (root / (name + ".key")).write_bytes(key.private_bytes(
+                    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+                return subject, key
+
+            ca = issue("ca")
+            issue("board", ca, ExtendedKeyUsageOID.SERVER_AUTH)
+            issue("tablet", ca, ExtendedKeyUsageOID.CLIENT_AUTH)
+
+            self.server.stop()
+            self.server = SlLinkAServer(str(ROOT/'third_party/sl_linka/sdk/python'), '127.0.0.1', 0,
+                self.server._handler, control_port=0, tls={
+                    'certfile': str(root/'board.pem'), 'keyfile': str(root/'board.key'), 'client_ca': str(root/'ca.pem'),
+                })
+            self.server.start()
+            self.addCleanup(self.server.stop)
+            anonymous = ssl.create_default_context(cafile=str(root/'ca.pem'))
+            authenticated = ssl.create_default_context(cafile=str(root/'ca.pem'))
+            authenticated.load_cert_chain(str(root/'tablet.pem'), str(root/'tablet.key'))
+
+            for control in (False, True):
+                address = self.server._listeners[int(control)].server_address
+                with socket.create_connection(address, timeout=2) as peer:
+                    try:
+                        with anonymous.wrap_socket(peer, server_hostname='localhost') as client:
+                            self.assertEqual(b'', client.recv(1))
+                    except ssl.SSLError:
+                        pass
+            with socket.create_connection(self.server._listeners[0].server_address, timeout=2) as raw_data:
+                with authenticated.wrap_socket(raw_data, server_hostname='localhost') as data:
+                    self.parsers[data] = self.server.SlFrameParser()
+                    opened = self.handshake(data)
+                    self.assertEqual(self.pb.RESULT_SUCCESS, opened.result)
+                    with socket.create_connection(self.server._listeners[1].server_address, timeout=2) as raw_control:
+                        with authenticated.wrap_socket(raw_control, server_hostname='localhost') as control:
+                            self.parsers[control] = self.server.SlFrameParser()
+                            bound = self.handshake(control, control=True, token=opened.token)
+                            self.assertEqual(self.pb.RESULT_SUCCESS, bound.result)
+                            self.assertTrue(bound.control_ready)
 
     def connect(self, control=False):
         peer = socket.create_connection(self.server._listeners[int(control)].server_address, timeout=1)
@@ -234,10 +305,10 @@ class PairedTcpTest(unittest.TestCase):
         entered, release = threading.Event(), threading.Event()
         self.addCleanup(release.set)
 
-        def slow_send(peer, payload, timeout, is_open):
+        def slow_send(peer, payload, timeout, is_open, **kwargs):
             entered.set()
             release.wait(1)
-            return send_with_deadline(peer, payload, timeout, is_open)
+            return send_with_deadline(peer, payload, timeout, is_open, **kwargs)
 
         with patch('grinder_scheduler.sl_linka_adapter.send_with_deadline', side_effect=slow_send):
             heartbeat = self.pb.ChannelSessionRequest(action=self.pb.CHANNEL_SESSION_HEARTBEAT,

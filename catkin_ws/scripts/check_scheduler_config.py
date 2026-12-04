@@ -39,6 +39,13 @@ def validate_channels(config):
             raise ValueError("{} must be an integer in 1..65535".format(key))
     if config.get("sl_linka_port", 8002) == config.get("sl_linka_control_port", 8003):
         raise ValueError("SL-LinkA data and control ports must differ")
+    tls = config.get("sl_linka_tls", {})
+    fields = ("certfile", "keyfile", "client_ca")
+    if not isinstance(tls, dict) or (tls and set(tls) != set(fields)):
+        raise ValueError("sl_linka_tls must be empty or contain certfile, keyfile and client_ca")
+    for key, value in tls.items():
+        if not isinstance(value, str) or not value.strip() or not Path(value).is_absolute() or not Path(value).is_file():
+            raise ValueError("sl_linka_tls.{} must name an existing absolute file".format(key))
     for key, default in (("sl_linka_session_timeout_sec", 3.0),
                          ("sl_linka_bulk_bytes_per_sec", 1048576),
                          ("sl_linka_bulk_manual_bytes_per_sec", 262144),

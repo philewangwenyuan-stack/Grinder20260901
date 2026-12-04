@@ -22,6 +22,12 @@ stream_enabled: false
 stream_url: ""
 stream_play_url: ""
 
+# Both SL-LinkA channels require a trusted client certificate when configured.
+# sl_linka_tls:
+#   certfile: /etc/grinder/tls/board.pem
+#   keyfile: /etc/grinder/tls/board.key
+#   client_ca: /etc/grinder/tls/tablet-ca.pem
+
 # Examples of non-secret device overrides:
 # image_inputs_enabled: false  # No camera: disable image subscriptions only.
 # local_rtsp_enabled: false    # No camera: do not start MediaMTX/RTSP publishing.

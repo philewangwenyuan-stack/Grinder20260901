@@ -27,6 +27,19 @@ class SchedulerConfigurationTest(unittest.TestCase):
                 local.write_text("sl_linka_port: " + value, encoding="utf-8")
                 with self.assertRaises(ValueError): module.validate_configs(public, local)
 
+    def test_tls_configuration_cannot_partially_enable_a_channel(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tls = {}
+            for key in ("certfile", "keyfile", "client_ca"):
+                path = root / (key + ".pem")
+                path.touch()
+                tls[key] = str(path)
+            self.assertEqual(tls, module.validate_channels({"sl_linka_tls": tls})["sl_linka_tls"])
+            for malformed in (None, {"certfile": tls["certfile"]}, dict(tls, client_ca="relative.pem")):
+                with self.subTest(tls=malformed), self.assertRaises(ValueError):
+                    module.validate_channels({"sl_linka_tls": malformed})
+
     def test_segment_sampling_defaults_and_invalid_values(self):
         public = ROOT / "catkin_ws/src/grinder_scheduler/config/scheduler.yaml"
         self.assertEqual(.3, module.validate_configs(public)["active_segment_point_spacing"])

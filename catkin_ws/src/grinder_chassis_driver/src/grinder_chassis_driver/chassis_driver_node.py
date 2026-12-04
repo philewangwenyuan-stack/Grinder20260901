@@ -120,7 +120,7 @@ class ChassisDriverNode:
         if (type(self.disc_speed_full_scale_rpm) is not int or
                 not 1 <= self.disc_speed_full_scale_rpm <= INT16_MAX):
             raise ValueError("disc_speed_full_scale_rpm must be an integer in 1..32767")
-        self.disc_lift_supported = bool(rospy.get_param("~disc_lift_supported", True))
+        self.disc_lift_supported = bool(rospy.get_param("~disc_lift_supported", False))
         self.max_cmd_step_rpm = int(rospy.get_param("~max_cmd_step_rpm", 50))
         self.enable_cmd_ramp_limit = bool(rospy.get_param("~enable_cmd_ramp_limit", True))
         self.safe_stop_on_error_interval = float(rospy.get_param("~safe_stop_on_error_interval", 1.0))

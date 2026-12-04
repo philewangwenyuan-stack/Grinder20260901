@@ -24,6 +24,7 @@ def scheduler_class():
     source = Path(__file__).resolve().parents[1] / "src/grinder_scheduler/scheduler_node.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     cls = next(x for x in tree.body if isinstance(x, ast.ClassDef) and x.name == "SchedulerNode")
+    cls.bases = [ast.Name(id="MapEditDraftMixin", ctx=ast.Load())]
     cls.body = [x for x in cls.body if isinstance(x, ast.FunctionDef) and x.name in (
         "handle_map_region_point_request", "_fill_polygon_region_message", "_fill_pose2d_message", "_handle_settings_write_without_draft", "handle_path_plan_request",
         "_copy_map_overlay_state")]

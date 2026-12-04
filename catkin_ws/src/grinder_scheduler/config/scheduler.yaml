@@ -232,6 +232,8 @@ task_trajectory_max_points: 14400
 sl_linka_python_sdk_dir: third_party/sl_linka/sdk/python
 # SL-LinkA 监听地址
 sl_linka_host: 0.0.0.0
+# Shared networks: configure mutual TLS in scheduler.local.yaml.
+sl_linka_tls: {}
 # SL-LinkA 监听端口
 sl_linka_port: 8002
 # 独立控制通道；同一平板通过令牌绑定两个端口。

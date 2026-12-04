@@ -955,12 +955,9 @@ roslaunch grinder_scheduler status_indicator.launch \
 MID-360 + Super-LIO 的整套开机启动使用下文统一服务；手动运行启动脚本默认不启动灯带，
 需要时设置 `START_INDICATOR=1` 并提供灯带 USB 身份。不要同时运行独立灯带 launch 和统一服务。
 
-不接底盘测试灯效时，可在 `catkin_ws/src/grinder_scheduler/config/status_indicator.yaml`
-设置 `ignore_chassis_status: true` 并重启灯带节点（整套服务可用
-`sudo grinder-service restart`）。此时跳过底盘断连、状态缺失和过期判断，
-已收到的急停提示仍保留；调度状态和 USB 通信仍需正常。
-接回底盘后恢复 `false`。该配置由 ROS 灯带节点读取，无需重新烧录 ESP32；
-ESP32 仅插在 Windows 电脑上时，修改此配置不会直接改变灯效。
+不接底盘测试灯效时，在独立的 `status_indicator.launch` 上传入 `ignore_chassis_status:=true`。
+该台架参数跳过底盘断连、状态缺失和过期判断，保留已收到的急停提示。调度状态和 USB 通信仍需正常。
+生产配置默认检查底盘状态，接回底盘后使用生产配置。该参数由 ROS 灯带节点读取，无需重新烧录 ESP32。
 
 状态指示灯对照表（5 颗灯珠同步显示，默认亮度 65%）：
 
@@ -1199,6 +1196,12 @@ APP 当前由独立后台发送器每 100ms 续发最新目标，最多一条未
 直接控制、遥控、任务 PAUSE/STOP、软件急停/解除和控制回执。两个端口须同时开放。
 只允许一台平板拥有连接组：数据端握手获取随机令牌，再用令牌绑定控制端；第二台返回占用。
 裸 TCP 探测不改变控制权；旧单端口客户端仅允许只读查询，运动操作须升级，不自动回退。
+
+共享网络上使用设备本地 `scheduler.local.yaml` 的 `sl_linka_tls` 启用双向 TLS。两个端口同时要求
+由 `client_ca` 签发的客户端证书，板端在 SL-LinkA 握手前验证证书。示例路径见
+`scheduler.local.example.yaml`，将板端私钥保存在设备文件系统。空配置仅供隔离网络兼容旧平板。
+现有 Android APP 使用普通 TCP。共享网部署须配套能验证板端证书的客户端 mTLS 转发，或先升级 APP 传输层。
+实际部署时核对防火墙和监听接口，同时检查 ROS1、RTSP/RTMP 与 MQTT 的网络边界。
 
 会话每秒心跳，通道连续 3 秒失效后清理，明确关闭立即处理。有效令牌可恢复对应旧通道，
 数据端重连不撤销正常控制端；令牌失效后重新准入，不能抢占另一台平板。
@@ -1845,8 +1848,10 @@ RTL8852BE 的 Wi-Fi 6 能力不等于当前热点已使用 Wi-Fi 6；当天电�
 配置调度的 `scheduler.local.yaml`，通过启动预检确认选用 Super-LIO 链路。
 当天未开启内部轮速融合，`super_lio_loop_closure=false`；不要因安装了工业依赖就宣称回环已启用。
 灯带设置 `START_INDICATOR=1`、USB 身份和 65% 亮度。
-当前 `status_indicator.yaml` 的 `ignore_chassis_status=true` 是无底盘台架配置，接真实底盘后需改为 false，
-恢复底盘状态参与就绪判断；不要通过忽略底盘状态或清除急停来掩盖硬件故障。
+当前 `status_indicator.yaml` 默认检查底盘状态，台架须在独立启动时显式传 `ignore_chassis_status:=true`。
+两端默认按无磨盘升降能力启动。确认机型支持升降寄存器后，手动启动可给两个 launch 共用
+`GRINDER_DISC_LIFT_SUPPORTED=true`，开机自启则在 `/etc/grinder/startup.conf` 中设置同名键。
+断链后的物理停车仍需按实际主控固件验收。
 
 所有 ROS 节点都在板端，使用 `ROS_IP=127.0.0.1`，避免管理网线拔掉后 ROS 仍向 `.2` 宣告。
 APP 使用板端热点地址 `.3` 的 SL-LinkA TCP 8002，视频入口为 RTSP 8554；

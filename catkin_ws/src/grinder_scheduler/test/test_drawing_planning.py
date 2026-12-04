@@ -1,6 +1,7 @@
 import types
 
 import numpy as np
+import pytest
 from test_planner_preprocessing import adapter,adapter_module,mst,TaskConfigModel
 from grinder_scheduler.drawing_obstacles import path_avoids_foundations
 
@@ -27,10 +28,11 @@ def test_real_planner_avoids_foundation_without_mutating_navigation_grid():
     assert path_avoids_foundations(result.points,mask,info,footprint=[[-.3,-.2],[.3,-.2],[.3,.2],[-.3,.2]])
 
 
-def test_ignored_foundation_does_not_change_legacy_fallback_behavior():
+def test_missing_planner_fails_even_with_ignored_foundation():
     grid,info,config=inputs();config.obstacle_regions[0]['drawing_action']=1
     planner=adapter();planner._planner_module=None;planner._planner_import_error=None
-    assert planner.plan('ignored',grid,info,config).points
+    with pytest.raises(RuntimeError, match='规划模块无法加载'):
+        planner.plan('ignored',grid,info,config)
 
 
 def test_preview_and_task_return_planner_result_with_drawing_raster_without_extra_guard():

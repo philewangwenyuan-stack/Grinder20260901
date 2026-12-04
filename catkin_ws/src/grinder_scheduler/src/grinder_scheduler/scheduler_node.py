@@ -105,6 +105,7 @@ def localization_arming(method):
 
 PREVIEW_MAX_EDGE_CAP = 640
 DEFAULT_LIVE_MAP_ID = "LIVE_MAP"
+PERSISTED_PATH_SCHEMA = 1
 DEFAULT_ROBOT_FOOTPRINT = [
     (-0.60, 0.47),
     (1.00, 0.47),
@@ -368,7 +369,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             0,
             min(32767, int(rospy.get_param("~disc_travel_speed_rpm", 300))),
         )
-        self._disc_lift_supported = bool(rospy.get_param("~disc_lift_supported", True))
+        self._disc_lift_supported = bool(rospy.get_param("~disc_lift_supported", False))
         self._manual_travel_disc_active = False
         self._disc_last_mode = ""  # "cover" | "transition" | ""
         self._disc_auto_cover_desired = False
@@ -957,6 +958,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             data_send_timeout_sec=rospy.get_param("~sl_linka_data_send_timeout_sec", 2.0),
             control_send_timeout_sec=rospy.get_param("~sl_linka_control_send_timeout_sec", 1.0),
             callback_handler=self,
+            tls=rospy.get_param("~sl_linka_tls", {}),
             rx_diagnostic_logging=rospy.get_param("~sl_linka_rx_diagnostic_logging", False),
             rx_sample_interval_sec=rospy.get_param("~sl_linka_rx_sample_interval_sec", 1.0),
             rx_stats_interval_sec=rospy.get_param("~sl_linka_rx_stats_interval_sec", 60.0),
@@ -1618,11 +1620,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @motion_action(cancel_result=None)
     def _finish_path_execution(self, stop_reason="completed"):
-        self._continuation_checkpoint = None
-        if self.current_path is None or not self.current_path.points:
+        if self.state != SchedulerState.RUNNING or self.current_path is None or not self.current_path.points:
             return
+        self._continuation_checkpoint = None
         self._mark_current_region_repeat_done()
-        if self._try_advance_to_next_region():
+        if self._try_advance_to_next_region() or self.state != SchedulerState.RUNNING:
             return
         self._exec_active = False
         self._disc_auto_cover_desired = False
@@ -2167,8 +2169,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         return values
 
     @staticmethod
-    def _rpp_values_from_message(message, baseline=None, field_mask=0):
-        values = dict(baseline or {})
+    def _rpp_values_from_message(message, field_mask=0):
+        values = {}
+        fields = message.DESCRIPTOR.fields_by_name
         integer_names = {
             "collision_confirm_scans",
             "collision_clear_confirm_scans",
@@ -2176,10 +2179,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "collision_min_valid_points",
             "rotate_to_heading_stable_cycles",
         }
-        for index, name in enumerate(RPP_PARAMETER_NAMES):
-            if field_mask and not (int(field_mask) & (1 << index)):
-                continue
-            if not hasattr(message, name):
+        for name in RPP_PARAMETER_NAMES:
+            field = fields.get(name)
+            if field is None or (field_mask and not (field_mask & (1 << (field.number - 1)))):
                 continue
             value = getattr(message, name)
             if name in integer_names:
@@ -2638,8 +2640,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _build_offline_map_service_for_map(self, map_id):
         target_map_id = str(map_id or "").strip()
         source = self._map_grid_source(target_map_id)
+        if source is None:
+            raise ValueError("Map grid is unavailable: {}".format(target_map_id))
         service = MapService()
-        service._grinder_map_source = "offline_raw_grid"
+        service._grinder_map_source = "live_raw_grid" if self._is_live_map_id(target_map_id) else "offline_raw_grid"
         service._grinder_map_id = target_map_id
         service.set_draw_region_id_on_preview(self._draw_region_id_on_preview)
         service.set_draw_region_label_on_preview(self._draw_region_label_on_preview)
@@ -2649,7 +2653,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._preview_rga_available,
         )
         if not service.set_raw_grid(source, self._get_map_payload_builder().grid(source)):
-            raise ValueError("invalid saved raw grid")
+            raise ValueError("Invalid raw grid: {}".format(target_map_id))
         service.load_local_state(self._map_state_dir(target_map_id))
         return service
 
@@ -2680,10 +2684,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _map_service_for_preview(self, map_id):
         target_map_id = str(map_id or "").strip()
         if self._is_live_map_id(target_map_id):
-            return self.map_service, False
-        service = self._build_offline_map_service_for_map(target_map_id)
-        rospy.loginfo("Using offline raw grid for preview: map_id=%s", target_map_id)
-        return service, True
+            service = self.map_service
+            if (self._is_live_map_id(self._current_map_id())
+                    and getattr(service, "_grinder_map_source", "") != "offline_raw_grid"):
+                return service, False
+            return self._build_offline_map_service_for_map(self._live_map_id), False
+        return self._build_offline_map_service_for_map(target_map_id), True
 
     def _lookup_live_map_alignment_yaw(self):
         if self._initial_pose_alignment_yaw is not None:
@@ -3372,6 +3378,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 payload["current_path"] = None
             if self._persist_runtime_task_state and self.current_path is not None:
                 payload["current_path"] = {
+                    "planning_schema": PERSISTED_PATH_SCHEMA,
                     "task_id": self.current_path.task_id,
                     "path_version": int(self.current_path.path_version),
                     "length_m": float(self.current_path.length_m),
@@ -3574,7 +3581,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self.replan_requested = bool(payload.get("replan_requested", False))
 
             path_payload = payload.get("current_path")
-            if self._persist_runtime_task_state and path_payload and path_payload.get("points"):
+            if (self._persist_runtime_task_state and isinstance(path_payload, dict)
+                    and path_payload.get("planning_schema") == PERSISTED_PATH_SCHEMA
+                    and path_payload.get("points")):
                 nav_path = self._build_nav_path_from_points(path_payload.get("points", []), path_payload.get("frame_id", "map"))
                 self.current_path = PlannerPath(
                     task_id=path_payload.get("task_id", self.task_config.task_id or "task"),
@@ -4627,9 +4636,14 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @motion_action(cancel_result=False)
     def _replan_execution(self):
+        self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="task_replan")
+        self.disc_enable_pub.publish(Bool(data=False))
         self._safe_stop_motion()
         if self._plan_current_task():
-            self.replan_requested = False
+            with self._motion.commit():
+                self.replan_requested = False
+                self._exec_active = False
+                self.state = SchedulerState.PAUSED
             success, message = self._resume_execution()
             if success:
                 try:
@@ -4872,6 +4886,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         except Exception as exc:
             self._motion.check()
             rospy.logerr("Planning failed with exception: %s", exc)
+            with self._motion.commit():
+                self.current_path = None
             self._set_error("Planning failed: {}".format(exc))
             return False
 
@@ -4880,19 +4896,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._set_error("Planning failed: empty path")
             return False
 
-        # Only prepend current pose when task context exists.
-        # For pure area preview planning (no task info), keep regions disconnected
-        # from robot pose to avoid a fake line from current position.
-        if has_task_info and not request_start_pose:
-            self._prepend_current_pose_as_start_point(map_info)
-        elif request_start_pose:
-            rospy.loginfo("Skip prepending current pose point because request_start_pose is provided")
-        else:
-            rospy.loginfo("Skip prepending current pose point because has_task_info=false")
-        t_plan_prepend = time.perf_counter()
         if getattr(self, "_pillar_grinding", None) is not None:
             self._build_pillar_grinding(planning_map, planning_map_info, planning_task_config,
-                                        bool(has_task_info and not request_start_pose))
+                                        skip_first_edge=False)
         self._rebuild_active_segments()
         if plan_task_config.continuation:
             checkpoint = self._continuation_checkpoint
@@ -4925,7 +4931,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         with self._motion.commit():
             self.state = SchedulerState.READY
         rospy.loginfo(
-            "Plan current task perf: total=%.1fms sync=%.1fms nav_refresh=%.1fms map_ready=%.1fms pose=%.1fms align=%.1fms algorithm=%.1fms path_transform=%.1fms assign=%.1fms prepend=%.1fms segments=%.1fms publish=%.1fms metadata=%.1fms preview_save=%.1fms debug=%.1fms state_save=%.1fms path_points=%d",
+            "Plan current task perf: total=%.1fms sync=%.1fms nav_refresh=%.1fms map_ready=%.1fms pose=%.1fms align=%.1fms algorithm=%.1fms path_transform=%.1fms assign=%.1fms segments=%.1fms publish=%.1fms metadata=%.1fms preview_save=%.1fms debug=%.1fms state_save=%.1fms path_points=%d",
             (t_plan_state - t_plan_total) * 1000.0,
             (t_plan_sync - t_plan_total) * 1000.0,
             (t_plan_nav_refresh - t_plan_sync) * 1000.0,
@@ -4935,8 +4941,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             (t_plan_algorithm - t_plan_align) * 1000.0,
             (t_plan_path_transform - t_plan_algorithm) * 1000.0,
             (t_plan_assign - t_plan_path_transform) * 1000.0,
-            (t_plan_prepend - t_plan_assign) * 1000.0,
-            (t_plan_segments - t_plan_prepend) * 1000.0,
+            (t_plan_segments - t_plan_assign) * 1000.0,
             (t_plan_publish - t_plan_segments) * 1000.0,
             (t_plan_metadata - t_plan_publish) * 1000.0,
             (t_plan_preview_save - t_plan_metadata) * 1000.0,
@@ -6006,17 +6011,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     @localization_arming
     @motion_action(cancel_result=(False, "Task start cancelled by stop/emergency"), replace=True)
     def _start_execution(self):
+        if getattr(self, "_exec_active", False) or self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED):
+            return False, "Task active; stop or resume the current task"
         if self._is_editing_draft(self._current_map_id()):
             return False, "地图草稿未发布，不能启动任务"
         self._drawing_ensure_map()
         if not self._drawing_preflight():
             return False, self.last_error
-        runtime_parameters = getattr(self, "_task_runtime_parameters", None)
-        if runtime_parameters is not None:
-            try:
-                runtime_parameters.clear(self)
-            except Exception as exc:
-                return False, "Cannot restore previous task runtime settings: {}".format(exc)
         with self._collision_imminent_lock:
             collision_imminent = self._collision_imminent_active
         if collision_imminent:
@@ -6064,9 +6065,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._merge_task_obstacle_regions_for_planning(self._current_map_id(), self.task_config.task_id)
         if self._prepare_task_continuation_start() is False:
             return False, "续跑条件已变化，请重新预览后启动"
-        if self.current_path is None and not self._plan_current_task():
-            mark("plan_current_task_failed")
-            return False, "Failed to plan task"
+        if (self.current_path is None or self.state == SchedulerState.ERROR) and not self._plan_current_task():
+            return False, self.last_error or "Failed to plan task"
         mark("ensure_current_path")
         if self.current_path is None or not self.current_path.points:
             mark("validate_path_failed")
@@ -6096,6 +6096,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if float(self._chassis_settings.get("run_speed", 0.0)) <= 0.0:
             self._safe_stop_motion()
             return False, "Cannot start task while run_speed is zero"
+        runtime_parameters = getattr(self, "_task_runtime_parameters", None)
+        if runtime_parameters is not None:
+            try:
+                runtime_parameters.clear(self)
+            except Exception as exc:
+                return False, "Cannot restore previous task runtime settings: {}".format(exc)
         if not self._apply_execution_speed_limit():
             self._safe_stop_motion()
             return False, "Cannot apply task process speed to navigation"
@@ -6237,6 +6243,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     @localization_arming
     @motion_action(cancel_result=(False, "Task resume cancelled by stop/emergency"), replace=True)
     def _resume_execution(self):
+        if self.state != SchedulerState.PAUSED:
+            return False, "Only the current paused task can resume"
         heartbeat_ready, heartbeat_reason, _ = self._localization_motion_status()
         if not heartbeat_ready:
             return False, "Super-LIO localization is not ready: {}".format(heartbeat_reason)
@@ -6311,8 +6319,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 rospy.logwarn("Could not capture task continuation: %s", exc)
         self._exec_region_order = []
         self._exec_region_index = -1
-        self._task_stop_reason = "stopped_by_command"
-        self._finalize_task_result(stop_reason=self._task_stop_reason)
+        if was_active:
+            self._task_stop_reason = "stopped_by_command"
+            self._finalize_task_result(stop_reason=self._task_stop_reason)
         return True, "Task stopped"
 
     def _safe_stop_motion(self):
@@ -6330,76 +6339,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "z": math.sin(half),
             "w": math.cos(half),
         }
-
-    def _prepend_current_pose_as_start_point(self, map_info=None):
-        if self.current_path is None or not self.current_path.points:
-            return
-        pose = self.ros_data_bridge.get_pose() or {}
-        start_x = float(pose.get("x", 0.0))
-        start_y = float(pose.get("y", 0.0))
-        heading_deg = float(pose.get("heading_deg", 0.0))
-        orientation = pose.get("orientation") if isinstance(pose, dict) else None
-        if isinstance(orientation, dict):
-            try:
-                quat = {
-                    "x": float(orientation.get("x", 0.0)),
-                    "y": float(orientation.get("y", 0.0)),
-                    "z": float(orientation.get("z", 0.0)),
-                    "w": float(orientation.get("w", 1.0)),
-                }
-            except Exception:
-                quat = self._yaw_to_quaternion(math.radians(heading_deg))
-        else:
-            quat = self._yaw_to_quaternion(math.radians(heading_deg))
-
-        if map_info is not None:
-            resolution = max(1e-9, float(map_info.get("resolution", 0.05)))
-            origin_x = float(map_info.get("origin_x", 0.0))
-            origin_y = float(map_info.get("origin_y", 0.0))
-            start_col = (start_x - origin_x) / resolution
-            start_row = (start_y - origin_y) / resolution
-        else:
-            start_col = 0.0
-            start_row = 0.0
-
-        first = self.current_path.points[0]
-        prepend_point = {
-            "index": 0,
-            "row": float(start_row),
-            "col": float(start_col),
-            "x": float(start_x),
-            "y": float(start_y),
-            "path_type": str(first.get("path_type", "start_pose") or "start_pose"),
-            "point_type": "start",
-            "timestamp": float(time.time()),
-            "orientation": quat,
-        }
-        self.current_path.points.insert(0, prepend_point)
-        for idx, item in enumerate(self.current_path.points):
-            item["index"] = int(idx)
-
-        first_x = float(first.get("x", start_x))
-        first_y = float(first.get("y", start_y))
-        self.current_path.length_m = float(self.current_path.length_m) + math.hypot(first_x - start_x, first_y - start_y)
-
-        if self.current_path.nav_path is not None:
-            nav_pose = PoseStamped()
-            nav_pose.header.frame_id = self.current_path.nav_path.header.frame_id or (map_info or {}).get("frame_id", "map")
-            nav_pose.pose.position.x = float(start_x)
-            nav_pose.pose.position.y = float(start_y)
-            nav_pose.pose.orientation.x = float(quat["x"])
-            nav_pose.pose.orientation.y = float(quat["y"])
-            nav_pose.pose.orientation.z = float(quat["z"])
-            nav_pose.pose.orientation.w = float(quat["w"])
-            self.current_path.nav_path.poses.insert(0, nav_pose)
-
-        rospy.loginfo(
-            "Prepended start pose point: x=%.3f y=%.3f heading=%.1fdeg path_points=%d",
-            start_x,
-            start_y,
-            heading_deg,
-            len(self.current_path.points),
-        )
 
     def _resolve_point_orientation(self, point, index, cached_xy):
         ori = point.get("orientation") if isinstance(point, dict) else None
@@ -6744,7 +6683,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         if not self._plan_current_task():
             rospy.logerr("Failed to plan next work region: %s", next_region_id)
-            self._set_error("Planning failed for next work region: {}".format(next_region_id))
+            if self.state == SchedulerState.RUNNING:
+                self._set_error("Planning failed for next work region: {}".format(next_region_id))
             return False
         if self.current_path is None or not self.current_path.points:
             rospy.logerr("Planned path is empty for next work region: %s", next_region_id)
@@ -8112,7 +8052,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         response.message = "Settings applied"
         response.geometry_requires_restart = False
         try:
-            if (request.HasField("chassis") or request.HasField("process")) and (
+            if (request.HasField("chassis") or request.HasField("process") or request.HasField("rpp")) and (
                 getattr(self, "_exec_active", False) or self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED)
             ):
                 response.result = pb.RESULT_BUSY
@@ -8339,12 +8279,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
             if request.HasField("rpp"):
                 rpp_field_mask = int(request.rpp_field_mask)
-                current_rpp = self._read_rpp_settings() if rpp_field_mask else None
-                requested_rpp = self._rpp_values_from_message(
-                    request.rpp,
-                    baseline=current_rpp,
-                    field_mask=rpp_field_mask,
-                )
+                current_rpp = self._read_rpp_settings() if rpp_field_mask else {}
+                requested_rpp = self._rpp_values_from_message(request.rpp, field_mask=rpp_field_mask)
+                if not requested_rpp:
+                    raise ValueError("RPP field mask does not select a supported field")
                 effective_rpp = requested_rpp
                 if request.apply_rpp_temporarily or not request.save_rpp_default:
                     effective_rpp = self._apply_rpp_settings(requested_rpp)
@@ -8352,7 +8290,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 if request.save_rpp_default:
                     self._save_rpp_settings_to_yaml(effective_rpp)
                     response.rpp_saved = True
-                self._fill_rpp_message(response.rpp, effective_rpp)
+                current_rpp.update(effective_rpp)
+                self._fill_rpp_message(response.rpp, current_rpp)
 
             message_parts = []
             if response.geometry_requires_restart:
@@ -8830,11 +8769,15 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         request = pb.TaskConfig()
         request.ParseFromString(payload)
         task_id = str(request.task_id or "").strip()
+        if getattr(self, "_exec_active", False) or self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED):
+            response = pb.TaskConfigResponse(result=pb.RESULT_BUSY, message="Task active", task_id=task_id)
+            return response.SerializeToString(), pb.MSG_ID_TASK_CONFIG_RESPONSE, pb.COMP_SCHEDULER
         if not task_id:
             response = pb.TaskConfigResponse()
             response.result = pb.RESULT_INVALID_PARAM
             response.message = "task_id is required"
             return response.SerializeToString(), pb.MSG_ID_TASK_CONFIG_RESPONSE, pb.COMP_SCHEDULER
+        previous_plan_identity = self._continuation_identity() if self.current_path is not None else None
         map_id_ok, current_map_id = self._validate_requested_map_id(getattr(request, "map_id", ""), "TaskConfig")
         if not map_id_ok:
             response = pb.TaskConfigResponse()
@@ -8948,6 +8891,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._sync_task_regions_from_overlay()
         self._merge_task_obstacle_regions_for_planning(current_map_id, task_id)
         self._sync_task_map_binding(update_binding=True)
+        # The APP resends the task configuration after preview, just before START.
+        if self.current_path is not None and (
+                self.current_path.task_id != task_id or previous_plan_identity != self._continuation_identity()):
+            self.current_path = None
         self._path_plan_request_cache_key = None
         self._path_plan_request_cache_path_version = 0
         self._invalidate_path_preview_payload_cache()
@@ -8959,17 +8906,17 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             task_id,
             len(task_obstacle_regions),
         )
+        response = pb.TaskConfigResponse(result=pb.RESULT_SUCCESS, message="Task config accepted",
+                                         task_id=self.task_config.task_id)
         if self._task_config_auto_plan_enabled:
             rospy.loginfo("TaskConfig auto planning enabled, start planning immediately.")
-            self._plan_current_task()
+            if not self._plan_current_task():
+                response.result = pb.RESULT_FAILED
+                response.message = self.last_error or "Failed to plan task"
         else:
             rospy.loginfo(
                 "TaskConfig accepted without auto planning; waiting for PathPlanRequest to avoid duplicate planning."
             )
-        response = pb.TaskConfigResponse()
-        response.result = pb.RESULT_SUCCESS
-        response.message = "Task config accepted"
-        response.task_id = self.task_config.task_id
         return response.SerializeToString(), pb.MSG_ID_TASK_CONFIG_RESPONSE, pb.COMP_SCHEDULER
 
     @motion_action(cancel_result=None, replace=False)
@@ -9011,6 +8958,22 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.result = pb.RESULT_FAILED
             response.message = "Task command session expired or superseded"
             return response.SerializeToString(), pb.MSG_ID_TASK_COMMAND_RESPONSE, pb.COMP_SCHEDULER
+        rejection = None
+        active = getattr(self, "_exec_active", False) or self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED)
+        if not payload or request.command not in (pb.TASK_CMD_START, pb.TASK_CMD_PAUSE, pb.TASK_CMD_RESUME, pb.TASK_CMD_STOP):
+            rejection = pb.RESULT_INVALID_PARAM, "Invalid task command"
+        elif request.command == pb.TASK_CMD_START and active:
+            rejection = pb.RESULT_BUSY, "Task active; stop or resume the current task"
+        elif request.command == pb.TASK_CMD_START and (not request.task_id or request.task_id != self.task_config.task_id):
+            rejection = pb.RESULT_INVALID_PARAM, "Start command does not match the configured task"
+        elif request.command in (pb.TASK_CMD_PAUSE, pb.TASK_CMD_RESUME):
+            allowed_state = (self.state == SchedulerState.PAUSED
+                             or (request.command == pb.TASK_CMD_PAUSE and active))
+            if not allowed_state or (request.task_id and request.task_id != self.task_config.task_id):
+                rejection = pb.RESULT_INVALID_PARAM, "Command does not match the active or paused task"
+        if rejection is not None:
+            response.result, response.message = rejection
+            return response.SerializeToString(), pb.MSG_ID_TASK_COMMAND_RESPONSE, pb.COMP_SCHEDULER
         previous_validator = getattr(self._motion.local, 'delivery_validator', None)
         if connection_valid is not None:
             self._motion.local.delivery_validator = lambda: (
@@ -9019,6 +8982,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if request.command == pb.TASK_CMD_START:
                 with self._motion.action(replace=True, generation=control_generation):
                     success, message = self._start_execution()
+                if not success and self.state == SchedulerState.ERROR:
+                    message = self.last_error or message
                 if success:
                     try:
                         self._publish_task_path_to_mqtt()
@@ -9846,9 +9811,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         try:
             if not requested_map_id:
                 raise RuntimeError("map_id is empty")
-            map_id_ok, current_map_id = self._validate_requested_map_id(requested_map_id, "MapMetricsRequest")
-            if not map_id_ok:
-                raise RuntimeError("map_id mismatch with current map")
+            current_map_id = self._current_map_id()
             record = self._find_recorded_map_by_id(requested_map_id)
             if record is None:
                 raise RuntimeError("map_id not found: {}".format(requested_map_id))
@@ -11559,16 +11522,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             has_saved_maps = any(isinstance(item, dict) for item in (self._map_registry or {}).values())
             # If there is no saved map at all, always fallback to LIVE_MAP preview.
             # This avoids UI preview failure when APP still carries an old/non-live map_id.
-            if has_saved_maps:
-                map_id_ok, _ = self._validate_requested_map_id(requested_map_id, "MapPreviewRequest")
-                if not map_id_ok:
-                    raise RuntimeError("map_id mismatch with current map")
-            else:
-                if requested_map_id and requested_map_id not in (self._live_map_id, DEFAULT_LIVE_MAP_ID):
-                    rospy.loginfo(
-                        "MapPreviewRequest fallback to LIVE_MAP: no saved map available, requested_map_id=%s",
-                        requested_map_id,
-                    )
+            if not has_saved_maps or self._is_live_map_id(requested_map_id):
+                requested_map_id = self._live_map_id
+            elif self._find_recorded_map_by_id(requested_map_id) is None:
+                raise RuntimeError("map_id not found: {}".format(requested_map_id))
             requested_edge = request.max_edge if request.max_edge > 0 else PREVIEW_MAX_EDGE_CAP
             max_edge = self._sanitize_preview_edge(requested_edge, cap_edge=self._preview_max_edge_cap)
             preview_service, offline_preview = self._map_service_for_preview(requested_map_id)
@@ -11601,11 +11558,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.preview_scale_x = float(preview_w) / float(max(1, snapshot.width))
             response.preview_scale_y = float(preview_h) / float(max(1, snapshot.height))
             self._apply_localization_covariance(response)
-            response_map_id = (
-                requested_map_id
-                if offline_preview
-                else self._current_map_id()
-            )
+            response_map_id = requested_map_id
             if hasattr(response, "map_id"):
                 response.map_id = str(response_map_id or "")
             if hasattr(response, "map_revision"):

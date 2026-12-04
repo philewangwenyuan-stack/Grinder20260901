@@ -147,6 +147,7 @@ class SchedulerContinuationTest(unittest.TestCase):
         n._activate_segment = mock.Mock()
         n._plan_current_task = mock.Mock(side_effect=AssertionError('unchanged map should reuse path'))
         n._prepare_region_process_execution = lambda: None
+        n.state = SchedulerState.STOPPED
         success, _ = n._start_execution()
         self.assertTrue(success)
         self.assertEqual('new_task', n.current_path.task_id)

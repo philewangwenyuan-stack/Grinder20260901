@@ -35,7 +35,7 @@ class PlannerAdapter:
             self._planner_module = self._load_planner_module(self._planner_script_path)
         except Exception as exc:
             self._planner_import_error = exc
-            rospy.logwarn("Planner module import failed, using fallback planner: %s", exc)
+            rospy.logwarn("Planner module import failed: %s", exc)
         try:
             hybrid_candidates = [
                 self._planner_script_path.parent / "hybrid_planner_adaptive.py",
@@ -124,9 +124,7 @@ class PlannerAdapter:
     def _plan_without_drawing(self, task_id, composed_grid, map_info, task_config):
         t0_total = time.perf_counter()
         if self._planner_module is None:
-            if self._planner_import_error is not None:
-                rospy.logwarn_throttle(5.0, "Using fallback planner due to import error: %s", self._planner_import_error)
-            return self._fallback_plan(task_id, composed_grid, map_info, task_config)
+            raise RuntimeError("规划模块无法加载") from self._planner_import_error
 
         module = self._planner_module
         resolution = map_info["resolution"]
@@ -217,9 +215,15 @@ class PlannerAdapter:
         robot_y = float(current_pose.get("y", 0.0)) if isinstance(current_pose, dict) else 0.0
         request_start_pose = getattr(task_config, "start_pose", {}) or {}
         request_end_pose = getattr(task_config, "end_pose", {}) or {}
-        has_task_info = bool(list(getattr(task_config, "selected_work_region_ids", []) or [])) or bool(
+        selected_ids = [
+            str(region_id).strip()
+            for region_id in (getattr(task_config, "selected_work_region_ids", []) or [])
+            if str(region_id).strip()
+        ]
+        has_task_info = bool(selected_ids) or bool(
             dict(getattr(task_config, "region_repeat_config", {}) or {})
         )
+        connector_grid = grid_map if has_task_info else inflated_for_connection
         start_x = float(request_start_pose.get("x", 0.0)) if isinstance(request_start_pose, dict) else 0.0
         start_y = float(request_start_pose.get("y", 0.0)) if isinstance(request_start_pose, dict) else 0.0
         end_x = float(request_end_pose.get("x", 0.0)) if isinstance(request_end_pose, dict) else 0.0
@@ -259,9 +263,11 @@ class PlannerAdapter:
         for index, region in enumerate(work_regions, start=1):
             region_id = str(region.get("region_id", "")).strip() if isinstance(region, dict) else ""
             region_tag = region_id if region_id else "region_{}".format(index)
+            if selected_ids and region_id not in selected_ids:
+                continue
             boundary = [self._world_to_point(module, point["x"], point["y"], map_info, ratio) for point in region["points"]]
             if len(boundary) < 3:
-                continue
+                raise ValueError("区域 {}：作业边界少于三个点".format(region_tag))
             region_start_pose = explicit_region_start(region) if isinstance(region, dict) else {}
             region_end_pose = dict(region.get("end_pose", {}) or {}) if isinstance(region, dict) else {}
             start_point = None
@@ -467,8 +473,8 @@ class PlannerAdapter:
                 len(region_points),
                 (t_region_filter - t_region_plan_end) * 1000.0,
             )
-            if not region_points:
-                continue
+            if len(region_points) < 2:
+                raise ValueError("区域 {}：无法生成作业线，请检查区域尺寸、留边和障碍物".format(region_tag))
             partial_points = None
             if region_id == continuation_region:
                 partial_stage = copy.deepcopy(single_stage)
@@ -527,26 +533,15 @@ class PlannerAdapter:
         # A region start remains the coverage entry; the approach starts at the
         # requested position, or at the current robot pose when omitted.
         if has_task_info or has_request_start or has_current_pose:
-            selected_ids = [str(x).strip() for x in list(getattr(task_config, "selected_work_region_ids", []) or []) if str(x).strip()]
             repeat_cfg = dict(getattr(task_config, "region_repeat_config", {}) or {})
             segment_by_id = {str(item.get("region_id", "")).strip(): item for item in planned_region_segments if str(item.get("region_id", "")).strip()}
             ordered_segments = []
             for region_id in selected_ids:
                 segment = segment_by_id.get(region_id)
                 if segment is None:
-                    rospy.logwarn("Selected region not found in prepared segments: region_id=%s", region_id)
-                    continue
+                    raise ValueError("区域 {}：找不到选定的作业区域".format(region_id))
                 ordered_segments.append(segment)
-            # With explicit selected_work_region_ids, execute only those regions in order.
-            # Fallback to all prepared segments only when selection list is empty.
             if not selected_ids:
-                ordered_segments = list(planned_region_segments)
-            elif (not ordered_segments) and planned_region_segments:
-                rospy.logwarn(
-                    "No selected regions matched prepared segments; fallback to all prepared segments: selected=%s prepared=%d",
-                    ",".join(selected_ids),
-                    len(planned_region_segments),
-                )
                 ordered_segments = list(planned_region_segments)
             rospy.loginfo(
                 "Compose global path by task order: selected_regions=%s prepared_regions=%d",
@@ -582,16 +577,19 @@ class PlannerAdapter:
                         col=int(round(float(lap_points[0].col))),
                     )
                     conn_start = None
+                    approach_start = None
                     if last_end is not None:
                         conn_start = module.Point(
                             row=int(round(float(last_end.row))),
                             col=int(round(float(last_end.col))),
                         )
-                    elif seg_idx == 1 and lap == first_lap:
-                        if has_request_start:
-                            robot_start = self._world_to_point(module, start_x, start_y, map_info, ratio)
-                        else:
-                            robot_start = self._world_to_point(module, robot_x, robot_y, map_info, ratio)
+                    elif seg_idx == 1 and lap == first_lap and (has_request_start or has_current_pose):
+                        x, y = (start_x, start_y) if has_request_start else (robot_x, robot_y)
+                        approach_start = module.Point(
+                            row=(y - map_info["origin_y"]) * ratio,
+                            col=(x - map_info["origin_x"]) * ratio,
+                        )
+                        robot_start = self._world_to_point(module, x, y, map_info, ratio)
                         conn_start = module.Point(
                             row=int(round(float(robot_start.row))),
                             col=int(round(float(robot_start.col))),
@@ -621,9 +619,17 @@ class PlannerAdapter:
                                 int(conn_goal.row),
                                 int(conn_goal.col),
                             )
+                        actual_start = approach_start if approach_start is not None else last_end
+                        actual_goal = lap_points[0]
                         # Skip zero-length / near-zero connector to avoid drawing
                         # fake start-end links between adjacent laps in same region.
-                        if abs(int(conn_start.row) - int(conn_goal.row)) <= 1 and abs(int(conn_start.col) - int(conn_goal.col)) <= 1:
+                        if (abs(raw_conn_start.row - raw_conn_goal.row) <= 1
+                                and abs(raw_conn_start.col - raw_conn_goal.col) <= 1
+                                and planner._path_collision_free([actual_start, actual_goal], connector_grid)):
+                            if approach_start is not None and (
+                                    approach_start.row != actual_goal.row or approach_start.col != actual_goal.col):
+                                path_points.append(module.PathPoint(row=approach_start.row, col=approach_start.col,
+                                                                   time=0.0, point_type="start", path_type="connection"))
                             rospy.loginfo(
                                 "Region connector skipped (near same point): region_id=%s lap=%d from=(%d,%d) to=(%d,%d)",
                                 region_id,
@@ -650,6 +656,9 @@ class PlannerAdapter:
                             conn_start=conn_start,
                             conn_goal=conn_goal,
                         )
+                        if connector and not planner._path_collision_free(
+                                [conn_start, *connector, conn_goal], connector_grid):
+                            connector = []
                         if not connector:
                             try:
                                 connector = planner.planner_core.plan_connection_path(inflated_for_connection, conn_start, conn_goal)
@@ -686,17 +695,7 @@ class PlannerAdapter:
                                 )
                                 connector = []
                         if not connector:
-                            connector = self._build_straight_connector(module, conn_start, conn_goal)
-                            rospy.logwarn(
-                                "Region connector straight fallback used: region_id=%s lap=%d from=(%d,%d) to=(%d,%d) points=%d",
-                                region_id,
-                                lap,
-                                int(conn_start.row),
-                                int(conn_start.col),
-                                int(conn_goal.row),
-                                int(conn_goal.col),
-                                len(connector),
-                            )
+                            raise ValueError("区域 {} 第 {} 遍：无法规划连接路径".format(region_id, lap))
                         # Snapping on the inflated grid can move both connector ends
                         # away from the actual region path endpoints. Close the head
                         # gap from the previous region before handling the tail gap.
@@ -733,21 +732,7 @@ class PlannerAdapter:
                                         exc,
                                     )
                                 if not connector_head:
-                                    connector_head = self._build_straight_connector(
-                                        module,
-                                        raw_start,
-                                        connector_begin,
-                                    )
-                                    rospy.logwarn(
-                                        "Region connector head straight fallback used: region_id=%s lap=%d from=(%d,%d) to=(%d,%d) points=%d",
-                                        region_id,
-                                        lap,
-                                        int(raw_start.row),
-                                        int(raw_start.col),
-                                        int(connector_begin.row),
-                                        int(connector_begin.col),
-                                        len(connector_head),
-                                    )
+                                    raise ValueError("区域 {} 第 {} 遍：无法连接路径起点".format(region_id, lap))
                                 merged_connector = []
                                 for point in list(connector_head) + list(connector):
                                     if (
@@ -798,21 +783,7 @@ class PlannerAdapter:
                                         exc,
                                     )
                                 if not connector_tail:
-                                    connector_tail = self._build_straight_connector(
-                                        module,
-                                        connector_end,
-                                        raw_goal,
-                                    )
-                                    rospy.logwarn(
-                                        "Region connector tail straight fallback used: region_id=%s lap=%d from=(%d,%d) to=(%d,%d) points=%d",
-                                        region_id,
-                                        lap,
-                                        int(connector_end.row),
-                                        int(connector_end.col),
-                                        int(raw_goal.row),
-                                        int(raw_goal.col),
-                                        len(connector_tail),
-                                    )
+                                    raise ValueError("区域 {} 第 {} 遍：无法连接路径终点".format(region_id, lap))
                                 tail_added = 0
                                 for point in connector_tail:
                                     if (
@@ -831,23 +802,19 @@ class PlannerAdapter:
                                     col_gap,
                                     tail_added,
                                 )
-                        # Ad-hoc previews now include an approach too. Never
-                        # expose a straight fallback through an obstacle as a
-                        # usable approach when the free-space search failed.
-                        if (not has_task_info and connector
-                                and not planner._path_collision_free(connector, inflated_for_connection)):
-                            raise ValueError("No collision-free approach from start pose to work region")
-                        if connector and len(connector) >= 2:
-                            for point in connector:
-                                path_points.append(
-                                    module.PathPoint(
-                                        row=float(point.row),
-                                        col=float(point.col),
-                                        time=float(getattr(point, "time", 0.0)),
-                                        point_type="intermediate",
-                                        path_type="connection",
-                                    )
-                                )
+                        # Check the joins to the actual work points as well as the connector.
+                        route = [actual_start, *connector, actual_goal]
+                        if not planner._path_collision_free(route, connector_grid):
+                            raise ValueError("区域 {} 第 {} 遍：连接路径经过障碍物".format(region_id, lap))
+                        connection_points = [approach_start, *connector] if approach_start is not None else connector
+                        for point in connection_points:
+                            if path_points and path_points[-1].row == point.row and path_points[-1].col == point.col:
+                                continue
+                            path_points.append(module.PathPoint(
+                                row=float(point.row), col=float(point.col),
+                                time=float(getattr(point, "time", 0.0)),
+                                point_type="intermediate", path_type="connection",
+                            ))
                         rospy.loginfo(
                             "Region connector: region_id=%s lap=%d from=(%d,%d) to=(%d,%d) connector_points=%d",
                             region_id,
@@ -1068,25 +1035,6 @@ class PlannerAdapter:
         except Exception:
             return point
 
-    def _build_straight_connector(self, module, start, goal):
-        try:
-            r0 = int(round(float(start.row)))
-            c0 = int(round(float(start.col)))
-            r1 = int(round(float(goal.row)))
-            c1 = int(round(float(goal.col)))
-            steps = max(abs(r1 - r0), abs(c1 - c0), 1)
-            points = []
-            for idx in range(0, steps + 1):
-                t = float(idx) / float(steps)
-                row = int(round(float(r0) + (float(r1) - float(r0)) * t))
-                col = int(round(float(c0) + (float(c1) - float(c0)) * t))
-                if points and int(points[-1].row) == row and int(points[-1].col) == col:
-                    continue
-                points.append(module.Point(row=row, col=col))
-            return points
-        except Exception:
-            return []
-
     def _world_point_in_region(self, x, y, region):
         points = region.get("points", []) if isinstance(region, dict) else []
         if len(points) < 3:
@@ -1096,67 +1044,6 @@ class PlannerAdapter:
             dtype=np.float32,
         )
         return cv2.pointPolygonTest(poly, (float(x), float(y)), False) >= 0
-
-    def _fallback_plan(self, task_id, composed_grid, map_info, task_config):
-        resolution = map_info["resolution"]
-        self._path_version += 1
-        ros_path = NavPath()
-        ros_path.header.frame_id = map_info["frame_id"] or "map"
-        work_regions = task_config.work_regions
-        if not work_regions:
-            auto_regions = self._build_free_space_regions(composed_grid, map_info)
-            if auto_regions:
-                work_regions = auto_regions
-                rospy.logwarn(
-                    "Fallback planner: auto-derived %d work region(s) from free space contours.",
-                    len(auto_regions),
-                )
-            else:
-                work_regions = [self._build_full_map_region(composed_grid.shape, resolution, map_info)]
-                rospy.logwarn("Fallback planner: free-space contour extraction failed, using full-map region.")
-        points = []
-        for region in work_regions:
-            xs = [p["x"] for p in region["points"]]
-            ys = [p["y"] for p in region["points"]]
-            if not xs or not ys:
-                continue
-            min_x, max_x = min(xs), max(xs)
-            min_y, max_y = min(ys), max(ys)
-            spacing = max(task_config.default_path_spacing, resolution * 2.0)
-            y = min_y
-            reverse = False
-            while y <= max_y + 1e-6:
-                x_pair = (max_x, min_x) if reverse else (min_x, max_x)
-                for x in x_pair:
-                    pose = PoseStamped()
-                    pose.header.frame_id = ros_path.header.frame_id
-                    pose.pose.position.x = x
-                    pose.pose.position.y = y
-                    pose.pose.orientation.w = 1.0
-                    ros_path.poses.append(pose)
-                    points.append({"x": x, "y": y, "path_type": region.get("name", "fallback")})
-                reverse = not reverse
-                y += spacing
-        length_m = 0.0
-        for index in range(len(points) - 1):
-            length_m += math.hypot(points[index + 1]["x"] - points[index]["x"], points[index + 1]["y"] - points[index]["y"])
-        for idx, item in enumerate(points):
-            if idx + 1 < len(points):
-                nxt = points[idx + 1]
-                yaw = math.atan2(float(nxt["y"]) - float(item["y"]), float(nxt["x"]) - float(item["x"]))
-            elif idx > 0:
-                prv = points[idx - 1]
-                yaw = math.atan2(float(item["y"]) - float(prv["y"]), float(item["x"]) - float(prv["x"]))
-            else:
-                yaw = 0.0
-            item["orientation"] = self._yaw_to_quaternion(yaw)
-        return PlannerPath(
-            task_id=task_id,
-            path_version=self._path_version,
-            points=points,
-            nav_path=ros_path,
-            length_m=length_m,
-        )
 
     def _build_full_map_region(self, shape, resolution, map_info):
         height, width = shape

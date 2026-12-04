@@ -17,6 +17,8 @@ from grinder_scheduler.models import SchedulerState, TaskConfigModel
 from grinder_scheduler.region_process import base_region_id, point_region_id, capture_region_recipes
 sys.path.insert(0, str(SOURCE.parents[3] / 'grinder_chassis_driver/src'))
 from grinder_chassis_driver.motion_safety import MotionInterlock, MotionCancelled, motion_action
+sys.path.insert(0, str(SOURCE.parents[5] / 'third_party/sl_linka/sdk/python'))
+from sl_link.message_gen import sl_link_pb2 as pb
 
 
 def production_scheduler(params, writes):
@@ -24,6 +26,10 @@ def production_scheduler(params, writes):
     names = {
         "_execution_run_speed", "_apply_execution_speed_limit", "_update_navigation_speed_limit",
         "_read_rpp_settings", "_start_execution", "_prepare_region_process_execution", "_apply_region_process_for_path_point",
+        "_finish_path_execution", "_try_advance_to_next_region", "_set_error", "_resume_execution",
+        "_stop_execution", "handle_task_command", "handle_task_config", "_handle_settings_write_without_draft",
+        "_rpp_values_from_message", "_fill_rpp_message", "handle_map_metrics_request",
+        "handle_map_preview_request", "_map_service_for_preview", "_is_live_map_id",
     }
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SchedulerNode")
     # This harness extracts execution methods only; map-edit mixins are not used.
@@ -43,6 +49,7 @@ def production_scheduler(params, writes):
 
     namespace = dict(
         base_region_id=base_region_id, point_region_id=point_region_id, capture_region_recipes=capture_region_recipes,
+        TaskConfigModel=TaskConfigModel,
         MotionCancelled=MotionCancelled, math=math, time=time, SchedulerState=SchedulerState, DynamicReconfigureClient=Client, motion_action=motion_action,
         Bool=lambda **kw: SimpleNamespace(**kw), UInt16=lambda **kw: SimpleNamespace(**kw),
         Int16=lambda **kw: SimpleNamespace(**kw),
@@ -52,8 +59,9 @@ def production_scheduler(params, writes):
             logwarn=mock.Mock(), logerr=mock.Mock(), loginfo=mock.Mock(), logwarn_throttle=mock.Mock()),
     )
     decorator = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "localization_arming")
-    namespace["wraps"] = wraps
-    exec(compile(ast.Module(body=[defaults, decorator, cls], type_ignores=[]), str(SOURCE), "exec"), namespace)
+    names = ast.parse("RPP_PARAMETER_NAMES = tuple(RPP_PARAMETER_DEFAULTS)").body[0]
+    namespace.update(wraps=wraps, DEFAULT_LIVE_MAP_ID="LIVE_MAP", PREVIEW_MAX_EDGE_CAP=640)
+    exec(compile(ast.Module(body=[defaults, names, decorator, cls], type_ignores=[]), str(SOURCE), "exec"), namespace)
     return namespace["SchedulerNode"]
 
 
@@ -73,7 +81,9 @@ class TaskStartSpeedTest(unittest.TestCase):
         n._localization_arm_count = 0
         n._localization_arming_cancelled = False
         n.state = SchedulerState.READY
+        n._exec_active = False
         n.task_config = TaskConfigModel(task_id="task-a")
+        n.sl_link_server = SimpleNamespace(pb=pb)
         n._chassis_settings = dict(run_speed=.03)
         n._max_chassis_run_speed = .2
         n._navigation_speed_reconfigure_namespace = "/move_base/RegulatedPurePursuitController"
@@ -114,6 +124,169 @@ class TaskStartSpeedTest(unittest.TestCase):
         self.assertEqual([{"desired_linear_vel": .03}], self.writes)
         self.assertEqual(SchedulerState.RUNNING, n.state)
 
+    def command(self, command, task_id="task-a"):
+        request = pb.TaskCommand(command=command, task_id=task_id)
+        return pb.TaskCommandResponse.FromString(self.node.handle_task_command(request.SerializeToString())[0])
+
+    def test_resume_requires_the_current_paused_task(self):
+        n = self.node
+        for state in (SchedulerState.COMPLETED, SchedulerState.STOPPED, SchedulerState.READY):
+            n.state = state
+            self.assertNotEqual(pb.RESULT_SUCCESS, self.command(pb.TASK_CMD_RESUME).result)
+            self.assertFalse(n._resume_execution()[0])
+        n.state = SchedulerState.PAUSED
+        self.assertNotEqual(pb.RESULT_SUCCESS, self.command(pb.TASK_CMD_RESUME, "old").result)
+        n._send_active_segment_goal.assert_not_called()
+        n.disc_enable_pub.publish.assert_not_called()
+        n._set_cmd_vel_forward_runtime_active.assert_not_called()
+
+    def test_empty_and_unknown_task_commands_have_no_output(self):
+        n = self.node
+        empty = pb.TaskCommandResponse.FromString(n.handle_task_command(b"")[0])
+        self.assertEqual(pb.RESULT_INVALID_PARAM, empty.result)
+        self.assertEqual(pb.RESULT_INVALID_PARAM, self.command(999).result)
+        n._safe_stop_motion.assert_not_called()
+        n.disc_enable_pub.publish.assert_not_called()
+
+    def test_duplicate_start_and_task_config_leave_running_task_intact(self):
+        n = self.node
+        self.assertTrue(n._start_execution()[0])
+        generation = n._motion.generation
+        self.assertEqual(pb.RESULT_BUSY, self.command(pb.TASK_CMD_START).result)
+        config = pb.TaskConfig(task_id="new", map_id="other")
+        n._validate_requested_map_id = mock.Mock()
+        reply = pb.TaskConfigResponse.FromString(n.handle_task_config(config.SerializeToString())[0])
+        self.assertEqual(pb.RESULT_BUSY, reply.result)
+        self.assertEqual(generation, n._motion.generation)
+        self.assertEqual("task-a", n.task_config.task_id)
+        n._validate_requested_map_id.assert_not_called()
+        n._begin_task_execution_record.assert_called_once()
+
+    def test_task_config_resend_retains_matching_preview(self):
+        n = self.node
+        n.task_config.map_id = "map-a"
+        n.task_config.selected_work_region_ids = ["a"]
+        n.current_path.task_id = "task-a"
+        n._continuation_identity = lambda: (n.task_config.map_id, tuple(n.task_config.selected_work_region_ids))
+        n._validate_requested_map_id = lambda *args: (True, "map-a")
+        n._drawings = lambda: mock.Mock()
+        n._drawing_binding = lambda map_id: {}
+        n._task_obstacle_regions_lock = threading.Lock()
+        n._task_obstacle_regions = {}
+        n._task_obstacle_binding_key = lambda map_id, task_id: (map_id, task_id)
+        n._task_config_auto_plan_enabled = False
+        for name in ("_merge_task_obstacle_regions_for_planning", "_sync_task_map_binding",
+                     "_invalidate_path_preview_payload_cache", "_invalidate_path_preview_overlay_base_cache",
+                     "_save_local_state"):
+            setattr(n, name, mock.Mock())
+        approved = n.current_path
+        for region, expected in (("a", approved), ("b", None)):
+            request = pb.TaskConfig(task_id="task-a", map_id="map-a", selected_work_region_ids=[region])
+            reply = pb.TaskConfigResponse.FromString(n.handle_task_config(request.SerializeToString())[0])
+            self.assertEqual(pb.RESULT_SUCCESS, reply.result, reply.message)
+            self.assertIs(expected, n.current_path)
+
+    def test_idle_stop_sends_safe_outputs_without_overwriting_result(self):
+        n = self.node
+        n.state = SchedulerState.COMPLETED
+        n._drawing_forget_task = mock.Mock()
+        n._finalize_task_result = mock.Mock()
+        self.assertEqual(pb.RESULT_SUCCESS, self.command(pb.TASK_CMD_STOP).result)
+        n._safe_stop_motion.assert_called_once()
+        self.assertFalse(n.disc_enable_pub.publish.call_args[0][0].data)
+        n._finalize_task_result.assert_not_called()
+
+    def test_failed_next_region_keeps_error_and_finalizes_once(self):
+        n = self.node
+        n.state = SchedulerState.RUNNING
+        n._exec_active = True
+        n._current_plan_scope = "single"
+        n.task_config.active_work_region_id = "a"
+        n._sorted_work_region_ids = lambda: ["a", "b"]
+        n._publish_disc_travel_state = mock.Mock()
+        n._mark_current_region_repeat_done = mock.Mock()
+        n._finalize_task_result = mock.Mock()
+
+        def fail_plan():
+            n._set_error("区域 b：无法生成作业线")
+            return False
+
+        n._plan_current_task = fail_plan
+        n._finish_path_execution()
+        self.assertEqual(SchedulerState.ERROR, n.state)
+        n._finalize_task_result.assert_called_once_with(stop_reason="区域 b：无法生成作业线")
+        self.assertFalse(n.disc_enable_pub.publish.call_args[0][0].data)
+
+    def test_app_rpp_mask_applies_and_saves_only_selected_fields(self):
+        n = self.node
+        fields = pb.RppSettings.DESCRIPTOR.fields
+        omitted = {31, 33, 34, 43}  # RobotSettingsViewModel.RPP_FIELD_MASK
+        mask = sum(1 << (field.number - 1) for field in fields if field.number not in omitted)
+        message = pb.RppSettings()
+        baseline = {}
+        for field in fields:
+            is_bool = field.type == field.TYPE_BOOL
+            setattr(message, field.name, True if is_bool else field.number)
+            baseline[field.name] = False if is_bool else 0
+
+        expected = {field.name: getattr(message, field.name) for field in fields if field.number not in omitted}
+        n._read_rpp_settings = lambda: dict(baseline)
+        n._apply_rpp_settings = mock.Mock(side_effect=dict)
+        n._save_rpp_settings_to_yaml = mock.Mock()
+        request = pb.SettingsWriteRequest(rpp=message, rpp_field_mask=mask, save_rpp_default=True,
+                                          apply_rpp_temporarily=True)
+        payload = request.SerializeToString()
+        response = pb.SettingsWriteResponse.FromString(n._handle_settings_write_without_draft(payload)[0])
+        self.assertEqual(pb.RESULT_SUCCESS, response.result, response.message)
+        n._apply_rpp_settings.assert_called_once_with(expected)
+        n._save_rpp_settings_to_yaml.assert_called_once_with(expected)
+        for field in fields:
+            self.assertEqual(expected.get(field.name, baseline[field.name]), getattr(response.rpp, field.name))
+        self.assertEqual(len(fields), len(n._rpp_values_from_message(message)))
+
+        n.state = SchedulerState.RUNNING
+        n._apply_rpp_settings.reset_mock()
+        n._save_rpp_settings_to_yaml.reset_mock()
+        response = pb.SettingsWriteResponse.FromString(n._handle_settings_write_without_draft(payload)[0])
+        self.assertEqual(pb.RESULT_BUSY, response.result)
+        n._apply_rpp_settings.assert_not_called()
+        n._save_rpp_settings_to_yaml.assert_not_called()
+
+    def test_preview_and_metrics_read_other_maps_without_switching(self):
+        n = self.node
+        n.state = SchedulerState.RUNNING
+        n._live_map_id = "LIVE_MAP"
+        n._map_registry = {"map-b": {"name": "Other map", "map_revision": "revision-b"}}
+        n._find_recorded_map_by_id = n._map_registry.get
+        n._validate_requested_map_id = mock.Mock()
+        n._set_active_map_id = mock.Mock()
+        n._preview_max_edge_cap = 640
+        n._sanitize_preview_edge = lambda edge, **kwargs: edge
+        n.ros_data_bridge = SimpleNamespace(get_pose=lambda: {})
+        n._apply_localization_covariance = mock.Mock()
+        n._apply_alignment_yaw_to_response = mock.Mock()
+        n._preview_meta = lambda *args: (8, 8, 1)
+        active_service = n.map_service = mock.Mock()
+        snapshot = SimpleNamespace(map_version=1, width=8, height=8, origin_x=0, origin_y=0,
+                                   frame_id="map", resolution=.05, preview_data=b"bytes", overlay_json="")
+        other_service = SimpleNamespace(create_preview=mock.Mock(return_value=snapshot))
+        n._build_offline_map_service_for_map = mock.Mock(return_value=other_service)
+        for target, expected in (("map-b", "map-b"), ("", "LIVE_MAP")):
+            payload = pb.MapPreviewRequest(map_id=target).SerializeToString()
+            response = pb.MapPreviewResponse.FromString(n.handle_map_preview_request(payload)[0])
+            self.assertEqual(pb.RESULT_SUCCESS, response.result, response.message)
+            self.assertEqual(expected, response.map_id)
+            n._build_offline_map_service_for_map.assert_called_with(expected)
+        payload = pb.MapMetricsRequest(map_id="map-b").SerializeToString()
+        response = pb.MapMetricsResponse.FromString(n.handle_map_metrics_request(payload)[0])
+        self.assertEqual(pb.RESULT_SUCCESS, response.result)
+        self.assertEqual("Other map", response.map_name)
+        n._validate_requested_map_id.assert_not_called()
+        n._set_active_map_id.assert_not_called()
+        active_service.create_preview.assert_not_called()
+        self.assertEqual("map-a", n._current_map_id())
+        self.assertEqual(SchedulerState.RUNNING, n.state)
+
     def test_start_can_increase_previous_rpp_target_within_safety_limit(self):
         self.node._chassis_settings["run_speed"] = .1
         self.assertTrue(self.node._start_execution()[0])
@@ -142,7 +315,8 @@ class TaskStartSpeedTest(unittest.TestCase):
         n.current_path.points[0]["path_type"] = "region-a"
         n._configured_disc_speed_rpm = lambda: n._chassis_settings["disc_speed_rpm"]
         for manual_speed, manual_rpm in ((.15, 500), (.1, 1200)):
-            n.state = SchedulerState.READY
+            n.state = SchedulerState.STOPPED
+            n._exec_active = False
             n._chassis_settings.update(run_speed=manual_speed, disc_speed_rpm=manual_rpm)
             self.assertTrue(n._start_execution()[0])
             self.assertEqual({"desired_linear_vel": .03}, self.writes[-1])

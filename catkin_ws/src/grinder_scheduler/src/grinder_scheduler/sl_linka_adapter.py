@@ -1,5 +1,6 @@
 import socket
 import socketserver
+import ssl
 import threading
 import time
 from collections import deque
@@ -94,6 +95,7 @@ class SlLinkAServer:
         bulk_burst_bytes=8192,
         data_send_timeout_sec=2.0,
         control_send_timeout_sec=1.0,
+        tls=None,
     ):
         ensure_sl_linka_sdk_on_path(sdk_dir)
         from sl_link.frame import SL_PROTOCOL_VERSION, SlFrame, SlFrameParser
@@ -106,6 +108,18 @@ class SlLinkAServer:
         self.host = host
         self.port = port
         self.control_port = control_port
+        self._tls_context = None
+        if tls is not None and tls != {}:
+            fields = ("certfile", "keyfile", "client_ca")
+            if (not isinstance(tls, dict) or set(tls) != set(fields)
+                    or not all(isinstance(tls[key], str) and tls[key].strip() for key in fields)):
+                raise ValueError("sl_linka_tls requires certfile, keyfile and client_ca")
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.verify_mode = ssl.CERT_REQUIRED
+            context.load_cert_chain(tls["certfile"], tls["keyfile"], password="")
+            context.load_verify_locations(cafile=tls["client_ca"])
+            self._tls_context = context
         self.sessions = ChannelSessions(timeout=session_timeout_sec)
         self.bulk_budget = BulkBudget(bulk_bytes_per_sec, bulk_manual_bytes_per_sec, bulk_burst_bytes)
         self.data_send_timeout_sec = max(0.1, min(5.0, float(data_send_timeout_sec)))
@@ -232,6 +246,7 @@ class SlLinkAServer:
                 self.parser = outer.SlFrameParser()
                 self.running = True
                 self.send_lock = PriorityWire()
+                self.tls_io_lock = threading.Lock() if outer._tls_context is not None else None
                 self.session = object()
                 self.role = self.server.channel_role
                 self.admitted = False
@@ -316,7 +331,7 @@ class SlLinkAServer:
             def handle(self):
                 while self.running:
                     try:
-                        data = recv_poll(self.request, 32 * 1024)
+                        data = recv_poll(self.request, 32 * 1024, tls_lock=self.tls_io_lock)
                         if data is None:
                             continue
                     except socket.timeout:
@@ -886,7 +901,8 @@ class SlLinkAServer:
                     timeout = (outer.control_send_timeout_sec if self.role == "control"
                                else outer.data_send_timeout_sec)
                     send_with_deadline(self.request, payload, timeout,
-                                       lambda: self.running and (not self.admitted or self._valid()))
+                                       lambda: self.running and (not self.admitted or self._valid()),
+                                       tls_lock=self.tls_io_lock)
                 except OSError as exc:
                     self._close("send_deadline" if isinstance(exc, socket.timeout) else "send_error", exc)
                     raise
@@ -949,6 +965,22 @@ class SlLinkAServer:
             allow_reuse_address = True
             daemon_threads = True
             request_queue_size = 16
+            handshake_slots = threading.BoundedSemaphore(16)
+
+            def process_request_thread(self, request, client_address):
+                if outer._tls_context is not None:
+                    if not self.handshake_slots.acquire(blocking=False):
+                        self.shutdown_request(request)
+                        return
+                    try:
+                        request.settimeout(2.0)
+                        request = outer._tls_context.wrap_socket(request, server_side=True)
+                    except OSError:
+                        self.shutdown_request(request)
+                        return
+                    finally:
+                        self.handshake_slots.release()
+                super().process_request_thread(request, client_address)
 
         self._bulk_message_ids = {int(getattr(self.pb, "MSG_ID_" + name)) for name in (
             "MAP_CHUNK", "PATH_PLAN_RESPONSE", "PATH_POINT_PLAN_RESPONSE", "TASK_EXECUTION_HISTORY_CHUNK",
@@ -973,7 +1005,8 @@ class SlLinkAServer:
             self._server = None
             raise
         if rospy is not None:
-            rospy.loginfo("SL-LinkA data/control listening on %s:%s/%s", self.host, self.port, self.control_port)
+            rospy.loginfo("SL-LinkA data/control listening on %s:%s/%s (mTLS=%s)",
+                          self.host, self.port, self.control_port, self._tls_context is not None)
 
     def stop(self):
         self._stopping.set()
