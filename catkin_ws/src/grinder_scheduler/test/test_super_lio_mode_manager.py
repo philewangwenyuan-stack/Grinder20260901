@@ -516,6 +516,22 @@ class FreezeMappingInputsTest(unittest.TestCase):
         manager._wait_service = Mock()
         return manager
 
+    def test_save_without_mapping_preserves_localization_state(self):
+        from types import SimpleNamespace
+        manager = self.manager()
+        manager._lock = threading.RLock()
+        manager._state = manager.READY
+        manager._owned_mode = "localization"
+        manager._message = "localization ready"
+        manager._residual_nodes = []
+        reply = manager._handle_save_map(SimpleNamespace(map_id="map-a"))
+        self.assertFalse(reply.success)
+        self.assertEqual(reply.state, manager.READY)
+        self.assertIn("草稿", reply.message)
+        self.assertEqual(manager._state, manager.READY)
+        self.assertEqual(manager._message, "localization ready")
+        manager._wait_service.assert_not_called()
+
     def test_waits_for_final_cloud_before_snapshot(self):
         from unittest.mock import Mock
         from types import SimpleNamespace

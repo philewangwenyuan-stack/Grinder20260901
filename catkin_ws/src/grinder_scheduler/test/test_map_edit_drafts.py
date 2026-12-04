@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from grinder_scheduler.map_edit_drafts import MapEditDraftMixin, MapEditDraftStore
+from grinder_scheduler.models import SchedulerState
 from sl_link.message_gen import sl_link_pb2 as pb
 
 
@@ -210,6 +211,21 @@ class MapEditDraftTests(unittest.TestCase):
         self.assertEqual(self.node.save_calls, 2)
         self.assertEqual(self.node.uploads, 1)
 
+    def test_wrong_save_target_keeps_frozen_draft_open_for_retry(self):
+        binding = self.freeze()
+        for map_id in ("", "LIVE_MAP", "map_generated_by_client"):
+            with self.subTest(map_id=map_id):
+                request = pb.MapSaveRequest(map_id=map_id, request_id="publish")
+                result = pb.MapSaveResponse.FromString(self.node.handle_map_save_request(request.SerializeToString())[0])
+                self.assertEqual(result.result, pb.RESULT_INVALID_PARAM)
+                self.assertIn(binding.map_id, result.message)
+                self.assertEqual(self.node.map_id, binding.map_id)
+                self.assertEqual(self.node.save_calls, 1)
+        request = pb.MapSaveRequest(map_id=binding.map_id, request_id="publish", edit_binding=binding)
+        result = pb.MapSaveResponse.FromString(self.node.handle_map_save_request(request.SerializeToString())[0])
+        self.assertEqual(result.result, pb.RESULT_SUCCESS, result.message)
+        self.assertEqual(self.node.uploads, 1)
+
     def test_crash_after_bundle_commit_can_recover_before_reply(self):
         store = self.node._edit_drafts()
         store.data.update(active="draft_interrupted", items={"draft_interrupted": {"state": "capturing"}})
@@ -295,7 +311,8 @@ class MapEditDraftTests(unittest.TestCase):
         cls = next(item for item in tree.body if isinstance(item, ast.ClassDef) and item.name == "SchedulerNode")
         methods = [item for item in cls.body if isinstance(item, ast.FunctionDef) and item.name in ("_iter_recorded_maps", "_start_execution")]
         for method in methods: method.decorator_list = []
-        namespace = dict(os=os)
+        self.node.state = SchedulerState.READY
+        namespace = dict(os=os, SchedulerState=SchedulerState)
         exec(compile(ast.fix_missing_locations(ast.Module(body=methods, type_ignores=[])), str(path), "exec"), namespace)
         record = self.node._map_registry[binding.map_id]
         record.update(bundle_dir=self.node._super_lio_bundle_paths(binding.map_id)["bundle_dir"], size_bytes=1)

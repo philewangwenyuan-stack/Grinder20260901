@@ -1294,12 +1294,21 @@ class SuperLioModeManager:
         metrics.counter("super_lio_save_map_attempts").inc()
         response = SaveSuperLioMapResponse()
         with self._lock:
+            if self._state != self.MAPPING or self._owned_mode != "mapping":
+                message = "无法采集新地图，当前建图状态为 {}。若已固定草稿，请重新打开草稿后保存".format(self._state)
+                _record_operation_failure("save_map", RuntimeError(message))
+                rospy.logwarn("Super-LIO map capture rejected: state=%s owned_mode=%s map_id=%s",
+                              self._state, self._owned_mode, request.map_id)
+                response.success = False
+                response.message = message
+                response.state = self._state
+                response.mapping_stopped = False
+                response.residual_nodes = list(self._residual_nodes)
+                return response
             temp_dir = ""
             bundle_saved = False
             map_revision = ""
             try:
-                if self._state != self.MAPPING or self._owned_mode != "mapping":
-                    raise RuntimeError("map save requires active MAPPING state")
                 map_id = self._safe_map_id(request.map_id)
                 if not map_id:
                     raise RuntimeError("map_id is empty or invalid")

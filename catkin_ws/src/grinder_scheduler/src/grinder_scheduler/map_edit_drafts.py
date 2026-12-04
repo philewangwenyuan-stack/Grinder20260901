@@ -325,8 +325,15 @@ class MapEditDraftMixin(DrawingObstacleMixin):
     def handle_map_save_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapSaveRequest.FromString(payload)
-        # Legacy/new-map saves retain their existing behavior; draft publishing is explicit.
+        # An editor must publish the frozen map, even after the mapper has stopped.
         if not str(request.map_id).startswith("draft_"):
+            current_map_id = self._current_map_id()
+            if self._is_editing_draft(current_map_id) and not self._find_recorded_map_by_id(request.map_id):
+                response = pb.MapSaveResponse(
+                    result=pb.RESULT_INVALID_PARAM, request_id=request.request_id,
+                    message="当前地图已固定为草稿，请重新打开草稿 {} 后保存".format(current_map_id),
+                )
+                return response.SerializeToString(), pb.MSG_ID_MAP_SAVE_RESPONSE, pb.COMP_SCHEDULER
             data, message_id, component = super().handle_map_save_request(payload)
             response = pb.MapSaveResponse.FromString(data)
             response.request_id = request.request_id
