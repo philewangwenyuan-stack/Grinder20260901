@@ -13,6 +13,7 @@ import time
 
 MIB = 1024 * 1024
 DEFAULT_TOTAL_MIB = 30 * 1024
+MAX_COMPLETED_RUNS = 400
 RUN_NAME = re.compile(r"(?:super_lio_base|startup|sim)_\d{8}_\d{6}_[A-Za-z0-9]{6}")
 MARKER = ".grinder-log-session"
 EVENT_LOG = "task_events.log"
@@ -83,7 +84,8 @@ def rotate_logs(directory, max_file_size):
                     shutil.rmtree(temporary)
 
 
-def maintain(root, current, max_sessions=200, max_total_size=DEFAULT_TOTAL_MIB * MIB, max_file_size=16 * MIB):
+def maintain(root, current, max_sessions=MAX_COMPLETED_RUNS, max_total_size=DEFAULT_TOTAL_MIB * MIB,
+             max_file_size=16 * MIB):
     with (root / ".grinder-log-maintenance.lock").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
         ended = []
@@ -123,7 +125,7 @@ def positive_env(name, default, multiplier=1):
 
 def main():
     directory = Path(sys.argv[1]).resolve()
-    limits = (min(200, positive_env("GRINDER_LOG_KEEP_RUNS", 200)),
+    limits = (min(MAX_COMPLETED_RUNS, positive_env("GRINDER_LOG_KEEP_RUNS", MAX_COMPLETED_RUNS)),
               positive_env("GRINDER_LOG_TOTAL_MIB", DEFAULT_TOTAL_MIB, MIB),
               positive_env("GRINDER_LOG_FILE_MIB", 16, MIB))
     while True:
