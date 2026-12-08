@@ -96,6 +96,10 @@ class PairedTcpTest(unittest.TestCase):
                 owner.release.wait(2)
                 pb = owner.server.pb
                 return b'', pb.MSG_ID_SETTINGS_READ_RESPONSE, pb.COMP_SYSTEM
+            def handle_log_archive_request(self, payload):
+                pb = owner.server.pb
+                request = pb.LogArchiveRequest.FromString(payload)
+                return pb.LogArchiveResponse(request_id=request.request_id)
             def build_device_status_report(self): raise RuntimeError('No periodic status in fixture')
         self.metrics = MetricsRegistry()
         self.server = SlLinkAServer(str(ROOT/'third_party/sl_linka/sdk/python'), '127.0.0.1', 0,
@@ -340,6 +344,22 @@ class PairedTcpTest(unittest.TestCase):
         response = self.pb.ChannelSessionResponse.FromString(self.receive(control, ack).payload)
         self.assertEqual(self.pb.RESULT_UNSUPPORTED, response.result)
         self.assertNotIn(.5, self.outputs)
+
+    def test_log_export_routes_only_on_paired_data_and_has_its_own_queue(self):
+        data, control, _ = self.pair()
+        pb = self.pb
+        self.send(data, pb.MSG_ID_SETTINGS_READ_REQUEST, pb.SettingsReadRequest())
+        self.assertTrue(self.entered.wait(1))
+        request = pb.LogArchiveRequest(request_id="download-test")
+        data_ack = self.send(data, pb.MSG_ID_LOG_ARCHIVE_REQUEST, request)
+        control_ack = self.send(control, pb.MSG_ID_LOG_ARCHIVE_REQUEST, request)
+        allowed = self.receive(data, data_ack)
+        self.assertEqual(allowed.msg_id, pb.MSG_ID_LOG_ARCHIVE_RESPONSE)
+        self.assertEqual(pb.LogArchiveResponse.FromString(allowed.payload).request_id, request.request_id)
+        denied = pb.LogArchiveResponse.FromString(self.receive(control, control_ack).payload)
+        self.assertEqual(denied.result, pb.RESULT_UNSUPPORTED)
+        self.assertEqual(denied.request_id, request.request_id)
+        self.release.set()
 
     def test_stop_cancels_start_already_waiting_in_data_queue(self):
         data, control, _ = self.pair()

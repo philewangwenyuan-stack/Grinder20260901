@@ -83,6 +83,7 @@ MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
 | APP 消息中心的设备/定位告警 | `scheduler_node.py` 中 `build_device_status_report` | `third_party/sl_linka/proto/sl_link.proto` 的 `DeviceStatusReport`；`test/test_chassis_connection_report.py`；APP 展示逻辑需到 APP 仓库定位 |
 | 平板单按钮急停/解除状态 | `scheduler_node.py` 中 `build_device_status_report` / `_reset_emergency_stop` | `DeviceStatusReport.emergency_stop_latched=22` 上报调度运动锁存；协议生成 Python/Android/nanopb SDK 同步 |
 | 启动日志、归档保留、现场排障 | `catkin_ws/scripts/grinder_logs.sh`、`maintain_grinder_logs.py` | 高频日志按 16 MiB 分卷，`task_events.log` 保留整次任务；400 份或默认 30 GiB 超限时按启动时间清理最早的已结束归档；`scripts/test/test_grinder_logs.py` |
+| APP 日志管理、分块 ZIP 导出 | scheduler `log_archive.py`、`sl_linka_adapter.py` | SL-LinkA 数据口 0x053E/0x053F；已结束归档与运行快照、缓存配额和 SHA-256；`test/test_log_archive.py`、`test/test_dual_channel.py`；APP 独立仓库 `LogArchiveScreen.kt` |
 | 协议定义与说明、地图请求结果/快照分片 | `third_party/sl_linka/proto/sl_link.proto` | `third_party/sl_linka/sl-link.md`、`third_party/sl_linka/scripts/generate_proto.sh` |
 | ROS 地图、位姿和图像接入 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/ros_data_bridge.py` | `image_inputs_enabled` 控制图像订阅，地图/里程计保留；无相机设备配合 `local_rtsp_enabled=false`；`test/test_optional_ros_inputs.py`；`launch/scheduler.launch`、`config/super_lio.yaml` |
 | 地图目录响应 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/map_catalog_response.py` | `scheduler_node.py` 中 `handle_map_catalog_request` |

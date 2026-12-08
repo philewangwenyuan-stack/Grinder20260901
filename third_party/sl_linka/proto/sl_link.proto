@@ -93,6 +93,8 @@ enum MessageId {
   MSG_ID_DRAWING_DRAFT_RESPONSE = 0x053B;
   MSG_ID_MAP_DRAFT_REQUEST = 0x053C;
   MSG_ID_MAP_DRAFT_RESPONSE = 0x053D;
+  MSG_ID_LOG_ARCHIVE_REQUEST = 0x053E;
+  MSG_ID_LOG_ARCHIVE_RESPONSE = 0x053F;
 }
 
 enum DeviceId {
@@ -1487,4 +1489,51 @@ message MapDraftResponse {
   bool exists = 5;
   bool mapping_stopped = 6;
   uint32 feature_version = 7;
+}
+
+// Log exports are read-only requests on the authenticated data channel.
+// All offsets and sizes are bytes. Start is inclusive and end is exclusive.
+enum LogArchiveOperation {
+  LOG_ARCHIVE_LIST = 0;
+  LOG_ARCHIVE_PREPARE = 1;
+  LOG_ARCHIVE_READ = 2;
+  LOG_ARCHIVE_RELEASE = 3;
+}
+
+message LogArchiveRequest {
+  LogArchiveOperation operation = 1;
+  uint64 start_ms = 2;
+  uint64 end_ms = 3;
+  string archive_id = 4;
+  string export_id = 5;
+  uint64 offset = 6;
+  uint32 page_offset = 7;
+  string request_id = 8;
+}
+
+message LogArchiveEntry {
+  string archive_id = 1;
+  string name = 2;
+  uint64 started_at_ms = 3;
+  bool active = 4;
+  uint64 original_bytes = 5;
+}
+
+message LogArchiveResponse {
+  ResultCode result = 1;
+  string message = 2;
+  repeated LogArchiveEntry entries = 3;
+  uint32 next_page_offset = 4;
+  uint32 archive_count = 5;
+  uint64 used_bytes = 6;
+  uint32 retention_count = 7;
+  uint64 retention_bytes = 8;
+  string export_id = 9;
+  string file_name = 10;
+  uint64 size_bytes = 11;
+  string sha256 = 12;
+  uint64 offset = 13;
+  bytes data = 14;
+  string request_id = 15;
+  repeated LogArchiveEntry active_entries = 16;
 }

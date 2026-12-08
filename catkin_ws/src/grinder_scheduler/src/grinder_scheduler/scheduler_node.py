@@ -56,6 +56,8 @@ except Exception:
 
 from grinder_scheduler.ros_data_bridge import RosDataBridge
 from grinder_scheduler.system_health import SystemHealthSampler, fill_system_status
+from grinder_scheduler.log_archive import LogArchives, managed_run
+from pathlib import Path as FsPath
 from grinder_scheduler.path_geometry import sample_segment, segment_point_spacing
 from grinder_scheduler.pillar_grinding_ros import PillarGrindingMixin
 from grinder_scheduler.local_rtsp_server import LocalRtspStreamServer
@@ -516,6 +518,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         self._metrics_exporter = None
         ros_log_dir = os.environ.get("ROS_LOG_DIR")
+        managed_logs = FsPath(ros_log_dir) if ros_log_dir else None
+        self._log_archives = LogArchives(
+            managed_logs.parent if managed_logs and managed_run(managed_logs)
+            else FsPath(self._runtime_base_dir) / "catkin_ws" / "logs",
+            current=managed_logs,
+        )
         self._field_log = RawLogWriter(os.path.join(ros_log_dir, "task_events.log")) if ros_log_dir else None
         self._last_disc_feedback_log = (None, 0.0)
         if bool(rospy.get_param("~metrics_export_enabled", True)):
@@ -3862,6 +3870,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.media_streamer.close()
         self.local_stream_server.stop()
         self.sl_link_server.stop()
+        log_archives = getattr(self, "_log_archives", None)
+        if log_archives is not None:
+            log_archives.close()
         if self._field_log is not None:
             self._field_log.close()
 
@@ -11213,7 +11224,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         return cleared_files, released_bytes, failed_items
 
     @staticmethod
-    def _clear_log_tree(root_dir, active_dir=""):
+    def _clear_log_tree(root_dir, active_dir="", excluded=()):
         root_dir = os.path.abspath(os.path.expanduser(str(root_dir or "")))
         active_dir = os.path.abspath(os.path.expanduser(str(active_dir or ""))) if active_dir else ""
         if root_dir in (os.path.abspath(os.sep), os.path.abspath(os.path.expanduser("~"))):
@@ -11224,9 +11235,19 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         cleared_files = 0
         released_bytes = 0
         failed_items = 0
-        for root, dirs, files in os.walk(root_dir, topdown=False):
+        if any(SchedulerNode._path_is_within(root_dir, path) for path in excluded):
+            return 0, 0, 0
+        directories = []
+        for root, dirs, files in os.walk(root_dir):
+            dirs[:] = [name for name in dirs
+                       if not any(SchedulerNode._path_is_within(os.path.join(root, name), path)
+                                  for path in excluded)]
+            directories.append((root, dirs, files))
+        for root, dirs, files in reversed(directories):
             for filename in files:
                 full_path = os.path.join(root, filename)
+                if full_path in excluded:
+                    continue
                 try:
                     size = int(os.lstat(full_path).st_size)
                     if active_dir and SchedulerNode._path_is_within(full_path, active_dir):
@@ -11257,6 +11278,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     # A concurrent logger may recreate a file while cleanup runs.
                     pass
         return cleared_files, released_bytes, failed_items
+
+    def handle_log_archive_request(self, payload):
+        return self._log_archives.respond(self.sl_link_server.pb, payload)
 
     def handle_system_cache_clear_request(self, payload):
         pb = self.sl_link_server.pb
@@ -11298,15 +11322,24 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if clear_logs:
             startup_logs = os.path.join(self._runtime_base_dir, "catkin_ws", "logs")
             startup_active = os.path.join(startup_logs, "startup_latest")
-            log_count, log_bytes, log_failed = self._clear_log_tree(
+            archive_service = getattr(self, "_log_archives", None)
+            excluded = ()
+            log_count, log_bytes = 0, 0
+            if archive_service is not None:
+                log_count, log_bytes, log_failed, excluded = archive_service.clear_managed()
+            count, size, failed = self._clear_log_tree(
                 startup_logs,
                 startup_active,
+                excluded,
             )
+            log_count += count
+            log_bytes += size
+            log_failed += failed
 
             ros_log_root = os.path.expanduser(os.environ.get("ROS_LOG_DIR", "~/.ros/log"))
             run_id = str(rospy.get_param("/run_id", "") or "").strip()
             ros_active = os.path.join(ros_log_root, run_id) if run_id else ""
-            count, size, failed = self._clear_log_tree(ros_log_root, ros_active)
+            count, size, failed = self._clear_log_tree(ros_log_root, ros_active, excluded)
             log_count += count
             log_bytes += size
             log_failed += failed

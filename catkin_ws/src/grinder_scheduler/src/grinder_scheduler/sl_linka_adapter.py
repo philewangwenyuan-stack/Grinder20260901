@@ -296,6 +296,7 @@ class SlLinkAServer:
                     max_pending=4,
                     name="sl_linka_map",
                 )
+                self.log_dispatch_executor = None
                 self.manual_control_executor = _BoundedLatestWorker(
                     max_pending=1,
                     name="sl_linka_manual",
@@ -439,6 +440,14 @@ class SlLinkAServer:
                                         self._queue_control_response(
                                             response.SerializeToString(), outer.pb.MSG_ID_CONTROL_COMMAND_RESPONSE,
                                             outer.pb.COMP_CONTROL, int(frame.seq))
+                            elif frame.msg_id == getattr(outer.pb, "MSG_ID_LOG_ARCHIVE_REQUEST", -1):
+                                if self.role != "data" or self.legacy:
+                                    self._reject(frame, "Paired data channel required", outer.pb.RESULT_UNSUPPORTED)
+                                    continue
+                                if self.log_dispatch_executor is None:
+                                    self.log_dispatch_executor = _BoundedFifoWorker(1, "sl_linka_logs")
+                                if not self.log_dispatch_executor.submit(self._dispatch_log_archive, frame):
+                                    self._reject(frame, "Log request queue full", outer.pb.RESULT_BUSY)
                             elif self._is_map_background_request(frame.msg_id):
                                 dropped = self.map_dispatch_executor.submit(
                                     self._dispatch_ordered,
@@ -484,6 +493,8 @@ class SlLinkAServer:
                 self.dispatch_executor.shutdown(wait=False)
                 self.map_delete_executor.shutdown(wait=False)
                 self.map_dispatch_executor.shutdown(wait=False)
+                if self.log_dispatch_executor is not None:
+                    self.log_dispatch_executor.shutdown(wait=False)
                 self.manual_control_executor.shutdown(wait=False)
                 self.control_response_executor.shutdown(wait=False)
                 self.bulk_response_executor.shutdown(wait=False)
@@ -656,6 +667,20 @@ class SlLinkAServer:
                     self._send_payload(response.SerializeToString(), response_id,
                                        comp_id=pb.COMP_SETTINGS if settings else pb.COMP_SCHEDULER,
                                        ack_seq=frame.seq, control=True)
+                elif int(frame.msg_id) == getattr(pb, "MSG_ID_LOG_ARCHIVE_REQUEST", -1):
+                    request = pb.LogArchiveRequest()
+                    try:
+                        request.ParseFromString(frame.payload)
+                    except Exception:
+                        pass
+                    response = pb.LogArchiveResponse(result=result, message=message,
+                                                     request_id=request.request_id[:64])
+                    if self.role == "control":
+                        self._queue_control_response(response.SerializeToString(),
+                                                     pb.MSG_ID_LOG_ARCHIVE_RESPONSE, pb.COMP_SYSTEM, int(frame.seq))
+                    else:
+                        self._send_payload(response.SerializeToString(), pb.MSG_ID_LOG_ARCHIVE_RESPONSE,
+                                           comp_id=pb.COMP_SYSTEM, ack_seq=frame.seq)
                 else:
                     self._session_response(frame, result, message)
 
@@ -677,6 +702,17 @@ class SlLinkAServer:
                     return request
                 except Exception:
                     return None
+
+            def _dispatch_log_archive(self, frame):
+                if not self._valid():
+                    return
+                pb = outer.pb
+                response = outer._handler.handle_log_archive_request(frame.payload)
+                if response.data:
+                    outer.bulk_budget.consume(len(response.data) + 128, self._valid)
+                if self._valid():
+                    self._send_payload(response.SerializeToString(), pb.MSG_ID_LOG_ARCHIVE_RESPONSE,
+                                       comp_id=pb.COMP_SYSTEM, ack_seq=frame.seq)
 
             def _is_map_background_request(self, msg_id):
                 names = (

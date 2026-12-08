@@ -330,6 +330,17 @@ PB_BIND(sl_link_MapDraftRequest, sl_link_MapDraftRequest, AUTO)
 PB_BIND(sl_link_MapDraftResponse, sl_link_MapDraftResponse, AUTO)
 
 
+PB_BIND(sl_link_LogArchiveRequest, sl_link_LogArchiveRequest, AUTO)
+
+
+PB_BIND(sl_link_LogArchiveEntry, sl_link_LogArchiveEntry, AUTO)
+
+
+PB_BIND(sl_link_LogArchiveResponse, sl_link_LogArchiveResponse, AUTO)
+
+
+
+
 
 
 

@@ -89,7 +89,9 @@ typedef enum _sl_link_MessageId {
     sl_link_MessageId_MSG_ID_DRAWING_DRAFT_REQUEST = 1338,
     sl_link_MessageId_MSG_ID_DRAWING_DRAFT_RESPONSE = 1339,
     sl_link_MessageId_MSG_ID_MAP_DRAFT_REQUEST = 1340,
-    sl_link_MessageId_MSG_ID_MAP_DRAFT_RESPONSE = 1341
+    sl_link_MessageId_MSG_ID_MAP_DRAFT_RESPONSE = 1341,
+    sl_link_MessageId_MSG_ID_LOG_ARCHIVE_REQUEST = 1342,
+    sl_link_MessageId_MSG_ID_LOG_ARCHIVE_RESPONSE = 1343
 } sl_link_MessageId;
 
 typedef enum _sl_link_DeviceId {
@@ -272,6 +274,15 @@ typedef enum _sl_link_MapDraftOperation {
     sl_link_MapDraftOperation_MAP_DRAFT_RESTART = 3,
     sl_link_MapDraftOperation_MAP_DRAFT_DISCARD = 4
 } sl_link_MapDraftOperation;
+
+/* Log exports are read-only requests on the authenticated data channel.
+ All offsets and sizes are bytes. Start is inclusive and end is exclusive. */
+typedef enum _sl_link_LogArchiveOperation {
+    sl_link_LogArchiveOperation_LOG_ARCHIVE_LIST = 0,
+    sl_link_LogArchiveOperation_LOG_ARCHIVE_PREPARE = 1,
+    sl_link_LogArchiveOperation_LOG_ARCHIVE_READ = 2,
+    sl_link_LogArchiveOperation_LOG_ARCHIVE_RELEASE = 3
+} sl_link_LogArchiveOperation;
 
 /* Struct definitions */
 typedef struct _sl_link_WifiConfig {
@@ -1590,6 +1601,44 @@ typedef struct _sl_link_MapDraftResponse {
     uint32_t feature_version;
 } sl_link_MapDraftResponse;
 
+typedef struct _sl_link_LogArchiveRequest {
+    sl_link_LogArchiveOperation operation;
+    uint64_t start_ms;
+    uint64_t end_ms;
+    pb_callback_t archive_id;
+    pb_callback_t export_id;
+    uint64_t offset;
+    uint32_t page_offset;
+    pb_callback_t request_id;
+} sl_link_LogArchiveRequest;
+
+typedef struct _sl_link_LogArchiveEntry {
+    pb_callback_t archive_id;
+    pb_callback_t name;
+    uint64_t started_at_ms;
+    bool active;
+    uint64_t original_bytes;
+} sl_link_LogArchiveEntry;
+
+typedef struct _sl_link_LogArchiveResponse {
+    sl_link_ResultCode result;
+    pb_callback_t message;
+    pb_callback_t entries;
+    uint32_t next_page_offset;
+    uint32_t archive_count;
+    uint64_t used_bytes;
+    uint32_t retention_count;
+    uint64_t retention_bytes;
+    pb_callback_t export_id;
+    pb_callback_t file_name;
+    uint64_t size_bytes;
+    pb_callback_t sha256;
+    uint64_t offset;
+    pb_callback_t data;
+    pb_callback_t request_id;
+    pb_callback_t active_entries;
+} sl_link_LogArchiveResponse;
+
 
 /* Extensions */
 /* Extension field sl_link_unit was skipped because only "optional"
@@ -1603,8 +1652,8 @@ extern "C" {
 
 /* Helper constants for enums */
 #define _sl_link_MessageId_MIN sl_link_MessageId_MSG_ID_UNKNOWN
-#define _sl_link_MessageId_MAX sl_link_MessageId_MSG_ID_MAP_DRAFT_RESPONSE
-#define _sl_link_MessageId_ARRAYSIZE ((sl_link_MessageId)(sl_link_MessageId_MSG_ID_MAP_DRAFT_RESPONSE+1))
+#define _sl_link_MessageId_MAX sl_link_MessageId_MSG_ID_LOG_ARCHIVE_RESPONSE
+#define _sl_link_MessageId_ARRAYSIZE ((sl_link_MessageId)(sl_link_MessageId_MSG_ID_LOG_ARCHIVE_RESPONSE+1))
 
 #define _sl_link_DeviceId_MIN sl_link_DeviceId_DEVICE_RESERVED
 #define _sl_link_DeviceId_MAX sl_link_DeviceId_DEVICE_BROADCAST
@@ -1701,6 +1750,10 @@ extern "C" {
 #define _sl_link_MapDraftOperation_MIN sl_link_MapDraftOperation_MAP_DRAFT_QUERY
 #define _sl_link_MapDraftOperation_MAX sl_link_MapDraftOperation_MAP_DRAFT_DISCARD
 #define _sl_link_MapDraftOperation_ARRAYSIZE ((sl_link_MapDraftOperation)(sl_link_MapDraftOperation_MAP_DRAFT_DISCARD+1))
+
+#define _sl_link_LogArchiveOperation_MIN sl_link_LogArchiveOperation_LOG_ARCHIVE_LIST
+#define _sl_link_LogArchiveOperation_MAX sl_link_LogArchiveOperation_LOG_ARCHIVE_RELEASE
+#define _sl_link_LogArchiveOperation_ARRAYSIZE ((sl_link_LogArchiveOperation)(sl_link_LogArchiveOperation_LOG_ARCHIVE_RELEASE+1))
 
 
 #define sl_link_WifiStatusReport_result_ENUMTYPE sl_link_WifiResult
@@ -1874,6 +1927,11 @@ extern "C" {
 
 #define sl_link_MapDraftResponse_result_ENUMTYPE sl_link_ResultCode
 
+#define sl_link_LogArchiveRequest_operation_ENUMTYPE sl_link_LogArchiveOperation
+
+
+#define sl_link_LogArchiveResponse_result_ENUMTYPE sl_link_ResultCode
+
 
 /* Initializer values for message structs */
 #define sl_link_WifiConfig_init_default          {{{NULL}, NULL}, {{NULL}, NULL}}
@@ -1984,6 +2042,9 @@ extern "C" {
 #define sl_link_MapDraftBinding_init_default     {{{NULL}, NULL}, {{NULL}, NULL}, 0}
 #define sl_link_MapDraftRequest_init_default     {{{NULL}, NULL}, _sl_link_MapDraftOperation_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default}
 #define sl_link_MapDraftResponse_init_default    {{{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default, 0, 0, 0}
+#define sl_link_LogArchiveRequest_init_default   {_sl_link_LogArchiveOperation_MIN, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}}
+#define sl_link_LogArchiveEntry_init_default     {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0}
+#define sl_link_LogArchiveResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_WifiConfig_init_zero             {{{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_WifiStatusReport_init_zero       {_sl_link_WifiResult_MIN, {{NULL}, NULL}}
 #define sl_link_PolygonPoint_init_zero           {0, 0}
@@ -2092,6 +2153,9 @@ extern "C" {
 #define sl_link_MapDraftBinding_init_zero        {{{NULL}, NULL}, {{NULL}, NULL}, 0}
 #define sl_link_MapDraftRequest_init_zero        {{{NULL}, NULL}, _sl_link_MapDraftOperation_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero}
 #define sl_link_MapDraftResponse_init_zero       {{{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero, 0, 0, 0}
+#define sl_link_LogArchiveRequest_init_zero      {_sl_link_LogArchiveOperation_MIN, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}}
+#define sl_link_LogArchiveEntry_init_zero        {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0}
+#define sl_link_LogArchiveResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define sl_link_WifiConfig_ssid_tag              1
@@ -2905,6 +2969,35 @@ extern "C" {
 #define sl_link_MapDraftResponse_exists_tag      5
 #define sl_link_MapDraftResponse_mapping_stopped_tag 6
 #define sl_link_MapDraftResponse_feature_version_tag 7
+#define sl_link_LogArchiveRequest_operation_tag  1
+#define sl_link_LogArchiveRequest_start_ms_tag   2
+#define sl_link_LogArchiveRequest_end_ms_tag     3
+#define sl_link_LogArchiveRequest_archive_id_tag 4
+#define sl_link_LogArchiveRequest_export_id_tag  5
+#define sl_link_LogArchiveRequest_offset_tag     6
+#define sl_link_LogArchiveRequest_page_offset_tag 7
+#define sl_link_LogArchiveRequest_request_id_tag 8
+#define sl_link_LogArchiveEntry_archive_id_tag   1
+#define sl_link_LogArchiveEntry_name_tag         2
+#define sl_link_LogArchiveEntry_started_at_ms_tag 3
+#define sl_link_LogArchiveEntry_active_tag       4
+#define sl_link_LogArchiveEntry_original_bytes_tag 5
+#define sl_link_LogArchiveResponse_result_tag    1
+#define sl_link_LogArchiveResponse_message_tag   2
+#define sl_link_LogArchiveResponse_entries_tag   3
+#define sl_link_LogArchiveResponse_next_page_offset_tag 4
+#define sl_link_LogArchiveResponse_archive_count_tag 5
+#define sl_link_LogArchiveResponse_used_bytes_tag 6
+#define sl_link_LogArchiveResponse_retention_count_tag 7
+#define sl_link_LogArchiveResponse_retention_bytes_tag 8
+#define sl_link_LogArchiveResponse_export_id_tag 9
+#define sl_link_LogArchiveResponse_file_name_tag 10
+#define sl_link_LogArchiveResponse_size_bytes_tag 11
+#define sl_link_LogArchiveResponse_sha256_tag    12
+#define sl_link_LogArchiveResponse_offset_tag    13
+#define sl_link_LogArchiveResponse_data_tag      14
+#define sl_link_LogArchiveResponse_request_id_tag 15
+#define sl_link_LogArchiveResponse_active_entries_tag 16
 #define sl_link_unit_tag                         50001
 #define sl_link_scale_tag                        50002
 
@@ -4239,6 +4332,49 @@ X(a, STATIC,   SINGULAR, UINT32,   feature_version,   7)
 #define sl_link_MapDraftResponse_DEFAULT NULL
 #define sl_link_MapDraftResponse_binding_MSGTYPE sl_link_MapDraftBinding
 
+#define sl_link_LogArchiveRequest_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, UENUM,    operation,         1) \
+X(a, STATIC,   SINGULAR, UINT64,   start_ms,          2) \
+X(a, STATIC,   SINGULAR, UINT64,   end_ms,            3) \
+X(a, CALLBACK, SINGULAR, STRING,   archive_id,        4) \
+X(a, CALLBACK, SINGULAR, STRING,   export_id,         5) \
+X(a, STATIC,   SINGULAR, UINT64,   offset,            6) \
+X(a, STATIC,   SINGULAR, UINT32,   page_offset,       7) \
+X(a, CALLBACK, SINGULAR, STRING,   request_id,        8)
+#define sl_link_LogArchiveRequest_CALLBACK pb_default_field_callback
+#define sl_link_LogArchiveRequest_DEFAULT NULL
+
+#define sl_link_LogArchiveEntry_FIELDLIST(X, a) \
+X(a, CALLBACK, SINGULAR, STRING,   archive_id,        1) \
+X(a, CALLBACK, SINGULAR, STRING,   name,              2) \
+X(a, STATIC,   SINGULAR, UINT64,   started_at_ms,     3) \
+X(a, STATIC,   SINGULAR, BOOL,     active,            4) \
+X(a, STATIC,   SINGULAR, UINT64,   original_bytes,    5)
+#define sl_link_LogArchiveEntry_CALLBACK pb_default_field_callback
+#define sl_link_LogArchiveEntry_DEFAULT NULL
+
+#define sl_link_LogArchiveResponse_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, UENUM,    result,            1) \
+X(a, CALLBACK, SINGULAR, STRING,   message,           2) \
+X(a, CALLBACK, REPEATED, MESSAGE,  entries,           3) \
+X(a, STATIC,   SINGULAR, UINT32,   next_page_offset,   4) \
+X(a, STATIC,   SINGULAR, UINT32,   archive_count,     5) \
+X(a, STATIC,   SINGULAR, UINT64,   used_bytes,        6) \
+X(a, STATIC,   SINGULAR, UINT32,   retention_count,   7) \
+X(a, STATIC,   SINGULAR, UINT64,   retention_bytes,   8) \
+X(a, CALLBACK, SINGULAR, STRING,   export_id,         9) \
+X(a, CALLBACK, SINGULAR, STRING,   file_name,        10) \
+X(a, STATIC,   SINGULAR, UINT64,   size_bytes,       11) \
+X(a, CALLBACK, SINGULAR, STRING,   sha256,           12) \
+X(a, STATIC,   SINGULAR, UINT64,   offset,           13) \
+X(a, CALLBACK, SINGULAR, BYTES,    data,             14) \
+X(a, CALLBACK, SINGULAR, STRING,   request_id,       15) \
+X(a, CALLBACK, REPEATED, MESSAGE,  active_entries,   16)
+#define sl_link_LogArchiveResponse_CALLBACK pb_default_field_callback
+#define sl_link_LogArchiveResponse_DEFAULT NULL
+#define sl_link_LogArchiveResponse_entries_MSGTYPE sl_link_LogArchiveEntry
+#define sl_link_LogArchiveResponse_active_entries_MSGTYPE sl_link_LogArchiveEntry
+
 extern const pb_msgdesc_t sl_link_WifiConfig_msg;
 extern const pb_msgdesc_t sl_link_WifiStatusReport_msg;
 extern const pb_msgdesc_t sl_link_PolygonPoint_msg;
@@ -4347,6 +4483,9 @@ extern const pb_msgdesc_t sl_link_DrawingDraftResponse_msg;
 extern const pb_msgdesc_t sl_link_MapDraftBinding_msg;
 extern const pb_msgdesc_t sl_link_MapDraftRequest_msg;
 extern const pb_msgdesc_t sl_link_MapDraftResponse_msg;
+extern const pb_msgdesc_t sl_link_LogArchiveRequest_msg;
+extern const pb_msgdesc_t sl_link_LogArchiveEntry_msg;
+extern const pb_msgdesc_t sl_link_LogArchiveResponse_msg;
 
 /* Defines for backwards compatibility with code written before nanopb-0.4.0 */
 #define sl_link_WifiConfig_fields &sl_link_WifiConfig_msg
@@ -4457,6 +4596,9 @@ extern const pb_msgdesc_t sl_link_MapDraftResponse_msg;
 #define sl_link_MapDraftBinding_fields &sl_link_MapDraftBinding_msg
 #define sl_link_MapDraftRequest_fields &sl_link_MapDraftRequest_msg
 #define sl_link_MapDraftResponse_fields &sl_link_MapDraftResponse_msg
+#define sl_link_LogArchiveRequest_fields &sl_link_LogArchiveRequest_msg
+#define sl_link_LogArchiveEntry_fields &sl_link_LogArchiveEntry_msg
+#define sl_link_LogArchiveResponse_fields &sl_link_LogArchiveResponse_msg
 
 /* Maximum encoded size of messages (where known) */
 /* sl_link_WifiConfig_size depends on runtime parameters */
@@ -4543,6 +4685,9 @@ extern const pb_msgdesc_t sl_link_MapDraftResponse_msg;
 /* sl_link_MapDraftBinding_size depends on runtime parameters */
 /* sl_link_MapDraftRequest_size depends on runtime parameters */
 /* sl_link_MapDraftResponse_size depends on runtime parameters */
+/* sl_link_LogArchiveRequest_size depends on runtime parameters */
+/* sl_link_LogArchiveEntry_size depends on runtime parameters */
+/* sl_link_LogArchiveResponse_size depends on runtime parameters */
 #define SL_LINK_SL_LINK_PB_H_MAX_SIZE            sl_link_RppSettings_size
 #define sl_link_CameraFrameRequest_size          8
 #define sl_link_ChassisPowerControl_size         2

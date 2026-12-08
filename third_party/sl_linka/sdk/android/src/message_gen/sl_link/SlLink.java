@@ -332,6 +332,14 @@ public final class SlLink {
      * <code>MSG_ID_MAP_DRAFT_RESPONSE = 1341;</code>
      */
     MSG_ID_MAP_DRAFT_RESPONSE(1341),
+    /**
+     * <code>MSG_ID_LOG_ARCHIVE_REQUEST = 1342;</code>
+     */
+    MSG_ID_LOG_ARCHIVE_REQUEST(1342),
+    /**
+     * <code>MSG_ID_LOG_ARCHIVE_RESPONSE = 1343;</code>
+     */
+    MSG_ID_LOG_ARCHIVE_RESPONSE(1343),
     UNRECOGNIZED(-1),
     ;
 
@@ -651,6 +659,14 @@ public final class SlLink {
      * <code>MSG_ID_MAP_DRAFT_RESPONSE = 1341;</code>
      */
     public static final int MSG_ID_MAP_DRAFT_RESPONSE_VALUE = 1341;
+    /**
+     * <code>MSG_ID_LOG_ARCHIVE_REQUEST = 1342;</code>
+     */
+    public static final int MSG_ID_LOG_ARCHIVE_REQUEST_VALUE = 1342;
+    /**
+     * <code>MSG_ID_LOG_ARCHIVE_RESPONSE = 1343;</code>
+     */
+    public static final int MSG_ID_LOG_ARCHIVE_RESPONSE_VALUE = 1343;
 
 
     @java.lang.Override
@@ -753,6 +769,8 @@ public final class SlLink {
         case 1339: return MSG_ID_DRAWING_DRAFT_RESPONSE;
         case 1340: return MSG_ID_MAP_DRAFT_REQUEST;
         case 1341: return MSG_ID_MAP_DRAFT_RESPONSE;
+        case 1342: return MSG_ID_LOG_ARCHIVE_REQUEST;
+        case 1343: return MSG_ID_LOG_ARCHIVE_RESPONSE;
         default: return null;
       }
     }
@@ -3456,6 +3474,118 @@ public final class SlLink {
     }
 
     // @@protoc_insertion_point(enum_scope:sl_link.MapDraftOperation)
+  }
+
+  /**
+   * <pre>
+   * Log exports are read-only requests on the authenticated data channel.
+   * All offsets and sizes are bytes. Start is inclusive and end is exclusive.
+   * </pre>
+   *
+   * Protobuf enum {@code sl_link.LogArchiveOperation}
+   */
+  public enum LogArchiveOperation
+      implements com.google.protobuf.Internal.EnumLite {
+    /**
+     * <code>LOG_ARCHIVE_LIST = 0;</code>
+     */
+    LOG_ARCHIVE_LIST(0),
+    /**
+     * <code>LOG_ARCHIVE_PREPARE = 1;</code>
+     */
+    LOG_ARCHIVE_PREPARE(1),
+    /**
+     * <code>LOG_ARCHIVE_READ = 2;</code>
+     */
+    LOG_ARCHIVE_READ(2),
+    /**
+     * <code>LOG_ARCHIVE_RELEASE = 3;</code>
+     */
+    LOG_ARCHIVE_RELEASE(3),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <code>LOG_ARCHIVE_LIST = 0;</code>
+     */
+    public static final int LOG_ARCHIVE_LIST_VALUE = 0;
+    /**
+     * <code>LOG_ARCHIVE_PREPARE = 1;</code>
+     */
+    public static final int LOG_ARCHIVE_PREPARE_VALUE = 1;
+    /**
+     * <code>LOG_ARCHIVE_READ = 2;</code>
+     */
+    public static final int LOG_ARCHIVE_READ_VALUE = 2;
+    /**
+     * <code>LOG_ARCHIVE_RELEASE = 3;</code>
+     */
+    public static final int LOG_ARCHIVE_RELEASE_VALUE = 3;
+
+
+    @java.lang.Override
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        throw new java.lang.IllegalArgumentException(
+            "Can't get the number of an unknown enum value.");
+      }
+      return value;
+    }
+
+    /**
+     * @param value The number of the enum to look for.
+     * @return The enum associated with the given number.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static LogArchiveOperation valueOf(int value) {
+      return forNumber(value);
+    }
+
+    public static LogArchiveOperation forNumber(int value) {
+      switch (value) {
+        case 0: return LOG_ARCHIVE_LIST;
+        case 1: return LOG_ARCHIVE_PREPARE;
+        case 2: return LOG_ARCHIVE_READ;
+        case 3: return LOG_ARCHIVE_RELEASE;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<LogArchiveOperation>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        LogArchiveOperation> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<LogArchiveOperation>() {
+            @java.lang.Override
+            public LogArchiveOperation findValueByNumber(int number) {
+              return LogArchiveOperation.forNumber(number);
+            }
+          };
+
+    public static com.google.protobuf.Internal.EnumVerifier
+        internalGetVerifier() {
+      return LogArchiveOperationVerifier.INSTANCE;
+    }
+
+    private static final class LogArchiveOperationVerifier implements
+         com.google.protobuf.Internal.EnumVerifier {
+            static final com.google.protobuf.Internal.EnumVerifier           INSTANCE = new LogArchiveOperationVerifier();
+            @java.lang.Override
+            public boolean isInRange(int number) {
+              return LogArchiveOperation.forNumber(number) != null;
+            }
+          };
+
+    private final int value;
+
+    private LogArchiveOperation(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:sl_link.LogArchiveOperation)
   }
 
   public interface WifiConfigOrBuilder extends
@@ -95340,6 +95470,3205 @@ public final class SlLink {
     private static volatile com.google.protobuf.Parser<MapDraftResponse> PARSER;
 
     public static com.google.protobuf.Parser<MapDraftResponse> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface LogArchiveRequestOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.LogArchiveRequest)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+     * @return The enum numeric value on the wire for operation.
+     */
+    int getOperationValue();
+    /**
+     * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+     * @return The operation.
+     */
+    sl_link.SlLink.LogArchiveOperation getOperation();
+
+    /**
+     * <code>uint64 start_ms = 2;</code>
+     * @return The startMs.
+     */
+    long getStartMs();
+
+    /**
+     * <code>uint64 end_ms = 3;</code>
+     * @return The endMs.
+     */
+    long getEndMs();
+
+    /**
+     * <code>string archive_id = 4;</code>
+     * @return The archiveId.
+     */
+    java.lang.String getArchiveId();
+    /**
+     * <code>string archive_id = 4;</code>
+     * @return The bytes for archiveId.
+     */
+    com.google.protobuf.ByteString
+        getArchiveIdBytes();
+
+    /**
+     * <code>string export_id = 5;</code>
+     * @return The exportId.
+     */
+    java.lang.String getExportId();
+    /**
+     * <code>string export_id = 5;</code>
+     * @return The bytes for exportId.
+     */
+    com.google.protobuf.ByteString
+        getExportIdBytes();
+
+    /**
+     * <code>uint64 offset = 6;</code>
+     * @return The offset.
+     */
+    long getOffset();
+
+    /**
+     * <code>uint32 page_offset = 7;</code>
+     * @return The pageOffset.
+     */
+    int getPageOffset();
+
+    /**
+     * <code>string request_id = 8;</code>
+     * @return The requestId.
+     */
+    java.lang.String getRequestId();
+    /**
+     * <code>string request_id = 8;</code>
+     * @return The bytes for requestId.
+     */
+    com.google.protobuf.ByteString
+        getRequestIdBytes();
+  }
+  /**
+   * Protobuf type {@code sl_link.LogArchiveRequest}
+   */
+  public  static final class LogArchiveRequest extends
+      com.google.protobuf.GeneratedMessageLite<
+          LogArchiveRequest, LogArchiveRequest.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.LogArchiveRequest)
+      LogArchiveRequestOrBuilder {
+    private LogArchiveRequest() {
+      archiveId_ = "";
+      exportId_ = "";
+      requestId_ = "";
+    }
+    public static final int OPERATION_FIELD_NUMBER = 1;
+    private int operation_;
+    /**
+     * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+     * @return The enum numeric value on the wire for operation.
+     */
+    @java.lang.Override
+    public int getOperationValue() {
+      return operation_;
+    }
+    /**
+     * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+     * @return The operation.
+     */
+    @java.lang.Override
+    public sl_link.SlLink.LogArchiveOperation getOperation() {
+      sl_link.SlLink.LogArchiveOperation result = sl_link.SlLink.LogArchiveOperation.forNumber(operation_);
+      return result == null ? sl_link.SlLink.LogArchiveOperation.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+     * @param value The enum numeric value on the wire for operation to set.
+     */
+    private void setOperationValue(int value) {
+        operation_ = value;
+    }
+    /**
+     * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+     * @param value The operation to set.
+     */
+    private void setOperation(sl_link.SlLink.LogArchiveOperation value) {
+      operation_ = value.getNumber();
+
+    }
+    /**
+     * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+     */
+    private void clearOperation() {
+
+      operation_ = 0;
+    }
+
+    public static final int START_MS_FIELD_NUMBER = 2;
+    private long startMs_;
+    /**
+     * <code>uint64 start_ms = 2;</code>
+     * @return The startMs.
+     */
+    @java.lang.Override
+    public long getStartMs() {
+      return startMs_;
+    }
+    /**
+     * <code>uint64 start_ms = 2;</code>
+     * @param value The startMs to set.
+     */
+    private void setStartMs(long value) {
+
+      startMs_ = value;
+    }
+    /**
+     * <code>uint64 start_ms = 2;</code>
+     */
+    private void clearStartMs() {
+
+      startMs_ = 0L;
+    }
+
+    public static final int END_MS_FIELD_NUMBER = 3;
+    private long endMs_;
+    /**
+     * <code>uint64 end_ms = 3;</code>
+     * @return The endMs.
+     */
+    @java.lang.Override
+    public long getEndMs() {
+      return endMs_;
+    }
+    /**
+     * <code>uint64 end_ms = 3;</code>
+     * @param value The endMs to set.
+     */
+    private void setEndMs(long value) {
+
+      endMs_ = value;
+    }
+    /**
+     * <code>uint64 end_ms = 3;</code>
+     */
+    private void clearEndMs() {
+
+      endMs_ = 0L;
+    }
+
+    public static final int ARCHIVE_ID_FIELD_NUMBER = 4;
+    private java.lang.String archiveId_;
+    /**
+     * <code>string archive_id = 4;</code>
+     * @return The archiveId.
+     */
+    @java.lang.Override
+    public java.lang.String getArchiveId() {
+      return archiveId_;
+    }
+    /**
+     * <code>string archive_id = 4;</code>
+     * @return The bytes for archiveId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getArchiveIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(archiveId_);
+    }
+    /**
+     * <code>string archive_id = 4;</code>
+     * @param value The archiveId to set.
+     */
+    private void setArchiveId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      archiveId_ = value;
+    }
+    /**
+     * <code>string archive_id = 4;</code>
+     */
+    private void clearArchiveId() {
+
+      archiveId_ = getDefaultInstance().getArchiveId();
+    }
+    /**
+     * <code>string archive_id = 4;</code>
+     * @param value The bytes for archiveId to set.
+     */
+    private void setArchiveIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      archiveId_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXPORT_ID_FIELD_NUMBER = 5;
+    private java.lang.String exportId_;
+    /**
+     * <code>string export_id = 5;</code>
+     * @return The exportId.
+     */
+    @java.lang.Override
+    public java.lang.String getExportId() {
+      return exportId_;
+    }
+    /**
+     * <code>string export_id = 5;</code>
+     * @return The bytes for exportId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExportIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(exportId_);
+    }
+    /**
+     * <code>string export_id = 5;</code>
+     * @param value The exportId to set.
+     */
+    private void setExportId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      exportId_ = value;
+    }
+    /**
+     * <code>string export_id = 5;</code>
+     */
+    private void clearExportId() {
+
+      exportId_ = getDefaultInstance().getExportId();
+    }
+    /**
+     * <code>string export_id = 5;</code>
+     * @param value The bytes for exportId to set.
+     */
+    private void setExportIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      exportId_ = value.toStringUtf8();
+
+    }
+
+    public static final int OFFSET_FIELD_NUMBER = 6;
+    private long offset_;
+    /**
+     * <code>uint64 offset = 6;</code>
+     * @return The offset.
+     */
+    @java.lang.Override
+    public long getOffset() {
+      return offset_;
+    }
+    /**
+     * <code>uint64 offset = 6;</code>
+     * @param value The offset to set.
+     */
+    private void setOffset(long value) {
+
+      offset_ = value;
+    }
+    /**
+     * <code>uint64 offset = 6;</code>
+     */
+    private void clearOffset() {
+
+      offset_ = 0L;
+    }
+
+    public static final int PAGE_OFFSET_FIELD_NUMBER = 7;
+    private int pageOffset_;
+    /**
+     * <code>uint32 page_offset = 7;</code>
+     * @return The pageOffset.
+     */
+    @java.lang.Override
+    public int getPageOffset() {
+      return pageOffset_;
+    }
+    /**
+     * <code>uint32 page_offset = 7;</code>
+     * @param value The pageOffset to set.
+     */
+    private void setPageOffset(int value) {
+
+      pageOffset_ = value;
+    }
+    /**
+     * <code>uint32 page_offset = 7;</code>
+     */
+    private void clearPageOffset() {
+
+      pageOffset_ = 0;
+    }
+
+    public static final int REQUEST_ID_FIELD_NUMBER = 8;
+    private java.lang.String requestId_;
+    /**
+     * <code>string request_id = 8;</code>
+     * @return The requestId.
+     */
+    @java.lang.Override
+    public java.lang.String getRequestId() {
+      return requestId_;
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     * @return The bytes for requestId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRequestIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(requestId_);
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     * @param value The requestId to set.
+     */
+    private void setRequestId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      requestId_ = value;
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     */
+    private void clearRequestId() {
+
+      requestId_ = getDefaultInstance().getRequestId();
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     * @param value The bytes for requestId to set.
+     */
+    private void setRequestIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      requestId_ = value.toStringUtf8();
+
+    }
+
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.LogArchiveRequest parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.LogArchiveRequest parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.LogArchiveRequest parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.LogArchiveRequest prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code sl_link.LogArchiveRequest}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.LogArchiveRequest, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.LogArchiveRequest)
+        sl_link.SlLink.LogArchiveRequestOrBuilder {
+      // Construct using sl_link.SlLink.LogArchiveRequest.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+       * @return The enum numeric value on the wire for operation.
+       */
+      @java.lang.Override
+      public int getOperationValue() {
+        return instance.getOperationValue();
+      }
+      /**
+       * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+       * @param value The operation to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOperationValue(int value) {
+        copyOnWrite();
+        instance.setOperationValue(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+       * @return The operation.
+       */
+      @java.lang.Override
+      public sl_link.SlLink.LogArchiveOperation getOperation() {
+        return instance.getOperation();
+      }
+      /**
+       * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+       * @param value The enum numeric value on the wire for operation to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOperation(sl_link.SlLink.LogArchiveOperation value) {
+        copyOnWrite();
+        instance.setOperation(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.LogArchiveOperation operation = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearOperation() {
+        copyOnWrite();
+        instance.clearOperation();
+        return this;
+      }
+
+      /**
+       * <code>uint64 start_ms = 2;</code>
+       * @return The startMs.
+       */
+      @java.lang.Override
+      public long getStartMs() {
+        return instance.getStartMs();
+      }
+      /**
+       * <code>uint64 start_ms = 2;</code>
+       * @param value The startMs to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartMs(long value) {
+        copyOnWrite();
+        instance.setStartMs(value);
+        return this;
+      }
+      /**
+       * <code>uint64 start_ms = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStartMs() {
+        copyOnWrite();
+        instance.clearStartMs();
+        return this;
+      }
+
+      /**
+       * <code>uint64 end_ms = 3;</code>
+       * @return The endMs.
+       */
+      @java.lang.Override
+      public long getEndMs() {
+        return instance.getEndMs();
+      }
+      /**
+       * <code>uint64 end_ms = 3;</code>
+       * @param value The endMs to set.
+       * @return This builder for chaining.
+       */
+      public Builder setEndMs(long value) {
+        copyOnWrite();
+        instance.setEndMs(value);
+        return this;
+      }
+      /**
+       * <code>uint64 end_ms = 3;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearEndMs() {
+        copyOnWrite();
+        instance.clearEndMs();
+        return this;
+      }
+
+      /**
+       * <code>string archive_id = 4;</code>
+       * @return The archiveId.
+       */
+      @java.lang.Override
+      public java.lang.String getArchiveId() {
+        return instance.getArchiveId();
+      }
+      /**
+       * <code>string archive_id = 4;</code>
+       * @return The bytes for archiveId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getArchiveIdBytes() {
+        return instance.getArchiveIdBytes();
+      }
+      /**
+       * <code>string archive_id = 4;</code>
+       * @param value The archiveId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setArchiveId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setArchiveId(value);
+        return this;
+      }
+      /**
+       * <code>string archive_id = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearArchiveId() {
+        copyOnWrite();
+        instance.clearArchiveId();
+        return this;
+      }
+      /**
+       * <code>string archive_id = 4;</code>
+       * @param value The bytes for archiveId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setArchiveIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setArchiveIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string export_id = 5;</code>
+       * @return The exportId.
+       */
+      @java.lang.Override
+      public java.lang.String getExportId() {
+        return instance.getExportId();
+      }
+      /**
+       * <code>string export_id = 5;</code>
+       * @return The bytes for exportId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExportIdBytes() {
+        return instance.getExportIdBytes();
+      }
+      /**
+       * <code>string export_id = 5;</code>
+       * @param value The exportId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExportId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExportId(value);
+        return this;
+      }
+      /**
+       * <code>string export_id = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExportId() {
+        copyOnWrite();
+        instance.clearExportId();
+        return this;
+      }
+      /**
+       * <code>string export_id = 5;</code>
+       * @param value The bytes for exportId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExportIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExportIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 offset = 6;</code>
+       * @return The offset.
+       */
+      @java.lang.Override
+      public long getOffset() {
+        return instance.getOffset();
+      }
+      /**
+       * <code>uint64 offset = 6;</code>
+       * @param value The offset to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOffset(long value) {
+        copyOnWrite();
+        instance.setOffset(value);
+        return this;
+      }
+      /**
+       * <code>uint64 offset = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearOffset() {
+        copyOnWrite();
+        instance.clearOffset();
+        return this;
+      }
+
+      /**
+       * <code>uint32 page_offset = 7;</code>
+       * @return The pageOffset.
+       */
+      @java.lang.Override
+      public int getPageOffset() {
+        return instance.getPageOffset();
+      }
+      /**
+       * <code>uint32 page_offset = 7;</code>
+       * @param value The pageOffset to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPageOffset(int value) {
+        copyOnWrite();
+        instance.setPageOffset(value);
+        return this;
+      }
+      /**
+       * <code>uint32 page_offset = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPageOffset() {
+        copyOnWrite();
+        instance.clearPageOffset();
+        return this;
+      }
+
+      /**
+       * <code>string request_id = 8;</code>
+       * @return The requestId.
+       */
+      @java.lang.Override
+      public java.lang.String getRequestId() {
+        return instance.getRequestId();
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @return The bytes for requestId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getRequestIdBytes() {
+        return instance.getRequestIdBytes();
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @param value The requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setRequestId(value);
+        return this;
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRequestId() {
+        copyOnWrite();
+        instance.clearRequestId();
+        return this;
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @param value The bytes for requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setRequestIdBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.LogArchiveRequest)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.LogArchiveRequest();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "operation_",
+              "startMs_",
+              "endMs_",
+              "archiveId_",
+              "exportId_",
+              "offset_",
+              "pageOffset_",
+              "requestId_",
+            };
+            java.lang.String info =
+                "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\f\u0002\u0003\u0003\u0003" +
+                "\u0004\u0208\u0005\u0208\u0006\u0003\u0007\u000b\b\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.LogArchiveRequest> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.LogArchiveRequest.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.LogArchiveRequest>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.LogArchiveRequest)
+    private static final sl_link.SlLink.LogArchiveRequest DEFAULT_INSTANCE;
+    static {
+      LogArchiveRequest defaultInstance = new LogArchiveRequest();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        LogArchiveRequest.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.LogArchiveRequest getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<LogArchiveRequest> PARSER;
+
+    public static com.google.protobuf.Parser<LogArchiveRequest> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface LogArchiveEntryOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.LogArchiveEntry)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string archive_id = 1;</code>
+     * @return The archiveId.
+     */
+    java.lang.String getArchiveId();
+    /**
+     * <code>string archive_id = 1;</code>
+     * @return The bytes for archiveId.
+     */
+    com.google.protobuf.ByteString
+        getArchiveIdBytes();
+
+    /**
+     * <code>string name = 2;</code>
+     * @return The name.
+     */
+    java.lang.String getName();
+    /**
+     * <code>string name = 2;</code>
+     * @return The bytes for name.
+     */
+    com.google.protobuf.ByteString
+        getNameBytes();
+
+    /**
+     * <code>uint64 started_at_ms = 3;</code>
+     * @return The startedAtMs.
+     */
+    long getStartedAtMs();
+
+    /**
+     * <code>bool active = 4;</code>
+     * @return The active.
+     */
+    boolean getActive();
+
+    /**
+     * <code>uint64 original_bytes = 5;</code>
+     * @return The originalBytes.
+     */
+    long getOriginalBytes();
+  }
+  /**
+   * Protobuf type {@code sl_link.LogArchiveEntry}
+   */
+  public  static final class LogArchiveEntry extends
+      com.google.protobuf.GeneratedMessageLite<
+          LogArchiveEntry, LogArchiveEntry.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.LogArchiveEntry)
+      LogArchiveEntryOrBuilder {
+    private LogArchiveEntry() {
+      archiveId_ = "";
+      name_ = "";
+    }
+    public static final int ARCHIVE_ID_FIELD_NUMBER = 1;
+    private java.lang.String archiveId_;
+    /**
+     * <code>string archive_id = 1;</code>
+     * @return The archiveId.
+     */
+    @java.lang.Override
+    public java.lang.String getArchiveId() {
+      return archiveId_;
+    }
+    /**
+     * <code>string archive_id = 1;</code>
+     * @return The bytes for archiveId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getArchiveIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(archiveId_);
+    }
+    /**
+     * <code>string archive_id = 1;</code>
+     * @param value The archiveId to set.
+     */
+    private void setArchiveId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      archiveId_ = value;
+    }
+    /**
+     * <code>string archive_id = 1;</code>
+     */
+    private void clearArchiveId() {
+
+      archiveId_ = getDefaultInstance().getArchiveId();
+    }
+    /**
+     * <code>string archive_id = 1;</code>
+     * @param value The bytes for archiveId to set.
+     */
+    private void setArchiveIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      archiveId_ = value.toStringUtf8();
+
+    }
+
+    public static final int NAME_FIELD_NUMBER = 2;
+    private java.lang.String name_;
+    /**
+     * <code>string name = 2;</code>
+     * @return The name.
+     */
+    @java.lang.Override
+    public java.lang.String getName() {
+      return name_;
+    }
+    /**
+     * <code>string name = 2;</code>
+     * @return The bytes for name.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNameBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(name_);
+    }
+    /**
+     * <code>string name = 2;</code>
+     * @param value The name to set.
+     */
+    private void setName(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      name_ = value;
+    }
+    /**
+     * <code>string name = 2;</code>
+     */
+    private void clearName() {
+
+      name_ = getDefaultInstance().getName();
+    }
+    /**
+     * <code>string name = 2;</code>
+     * @param value The bytes for name to set.
+     */
+    private void setNameBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      name_ = value.toStringUtf8();
+
+    }
+
+    public static final int STARTED_AT_MS_FIELD_NUMBER = 3;
+    private long startedAtMs_;
+    /**
+     * <code>uint64 started_at_ms = 3;</code>
+     * @return The startedAtMs.
+     */
+    @java.lang.Override
+    public long getStartedAtMs() {
+      return startedAtMs_;
+    }
+    /**
+     * <code>uint64 started_at_ms = 3;</code>
+     * @param value The startedAtMs to set.
+     */
+    private void setStartedAtMs(long value) {
+
+      startedAtMs_ = value;
+    }
+    /**
+     * <code>uint64 started_at_ms = 3;</code>
+     */
+    private void clearStartedAtMs() {
+
+      startedAtMs_ = 0L;
+    }
+
+    public static final int ACTIVE_FIELD_NUMBER = 4;
+    private boolean active_;
+    /**
+     * <code>bool active = 4;</code>
+     * @return The active.
+     */
+    @java.lang.Override
+    public boolean getActive() {
+      return active_;
+    }
+    /**
+     * <code>bool active = 4;</code>
+     * @param value The active to set.
+     */
+    private void setActive(boolean value) {
+
+      active_ = value;
+    }
+    /**
+     * <code>bool active = 4;</code>
+     */
+    private void clearActive() {
+
+      active_ = false;
+    }
+
+    public static final int ORIGINAL_BYTES_FIELD_NUMBER = 5;
+    private long originalBytes_;
+    /**
+     * <code>uint64 original_bytes = 5;</code>
+     * @return The originalBytes.
+     */
+    @java.lang.Override
+    public long getOriginalBytes() {
+      return originalBytes_;
+    }
+    /**
+     * <code>uint64 original_bytes = 5;</code>
+     * @param value The originalBytes to set.
+     */
+    private void setOriginalBytes(long value) {
+
+      originalBytes_ = value;
+    }
+    /**
+     * <code>uint64 original_bytes = 5;</code>
+     */
+    private void clearOriginalBytes() {
+
+      originalBytes_ = 0L;
+    }
+
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.LogArchiveEntry parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.LogArchiveEntry parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.LogArchiveEntry parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.LogArchiveEntry prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code sl_link.LogArchiveEntry}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.LogArchiveEntry, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.LogArchiveEntry)
+        sl_link.SlLink.LogArchiveEntryOrBuilder {
+      // Construct using sl_link.SlLink.LogArchiveEntry.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string archive_id = 1;</code>
+       * @return The archiveId.
+       */
+      @java.lang.Override
+      public java.lang.String getArchiveId() {
+        return instance.getArchiveId();
+      }
+      /**
+       * <code>string archive_id = 1;</code>
+       * @return The bytes for archiveId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getArchiveIdBytes() {
+        return instance.getArchiveIdBytes();
+      }
+      /**
+       * <code>string archive_id = 1;</code>
+       * @param value The archiveId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setArchiveId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setArchiveId(value);
+        return this;
+      }
+      /**
+       * <code>string archive_id = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearArchiveId() {
+        copyOnWrite();
+        instance.clearArchiveId();
+        return this;
+      }
+      /**
+       * <code>string archive_id = 1;</code>
+       * @param value The bytes for archiveId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setArchiveIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setArchiveIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string name = 2;</code>
+       * @return The name.
+       */
+      @java.lang.Override
+      public java.lang.String getName() {
+        return instance.getName();
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @return The bytes for name.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getNameBytes() {
+        return instance.getNameBytes();
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @param value The name to set.
+       * @return This builder for chaining.
+       */
+      public Builder setName(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setName(value);
+        return this;
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearName() {
+        copyOnWrite();
+        instance.clearName();
+        return this;
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @param value The bytes for name to set.
+       * @return This builder for chaining.
+       */
+      public Builder setNameBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setNameBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 started_at_ms = 3;</code>
+       * @return The startedAtMs.
+       */
+      @java.lang.Override
+      public long getStartedAtMs() {
+        return instance.getStartedAtMs();
+      }
+      /**
+       * <code>uint64 started_at_ms = 3;</code>
+       * @param value The startedAtMs to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartedAtMs(long value) {
+        copyOnWrite();
+        instance.setStartedAtMs(value);
+        return this;
+      }
+      /**
+       * <code>uint64 started_at_ms = 3;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStartedAtMs() {
+        copyOnWrite();
+        instance.clearStartedAtMs();
+        return this;
+      }
+
+      /**
+       * <code>bool active = 4;</code>
+       * @return The active.
+       */
+      @java.lang.Override
+      public boolean getActive() {
+        return instance.getActive();
+      }
+      /**
+       * <code>bool active = 4;</code>
+       * @param value The active to set.
+       * @return This builder for chaining.
+       */
+      public Builder setActive(boolean value) {
+        copyOnWrite();
+        instance.setActive(value);
+        return this;
+      }
+      /**
+       * <code>bool active = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearActive() {
+        copyOnWrite();
+        instance.clearActive();
+        return this;
+      }
+
+      /**
+       * <code>uint64 original_bytes = 5;</code>
+       * @return The originalBytes.
+       */
+      @java.lang.Override
+      public long getOriginalBytes() {
+        return instance.getOriginalBytes();
+      }
+      /**
+       * <code>uint64 original_bytes = 5;</code>
+       * @param value The originalBytes to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOriginalBytes(long value) {
+        copyOnWrite();
+        instance.setOriginalBytes(value);
+        return this;
+      }
+      /**
+       * <code>uint64 original_bytes = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearOriginalBytes() {
+        copyOnWrite();
+        instance.clearOriginalBytes();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.LogArchiveEntry)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.LogArchiveEntry();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "archiveId_",
+              "name_",
+              "startedAtMs_",
+              "active_",
+              "originalBytes_",
+            };
+            java.lang.String info =
+                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0003\u0003\u0004\u0007\u0005\u0003";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.LogArchiveEntry> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.LogArchiveEntry.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.LogArchiveEntry>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.LogArchiveEntry)
+    private static final sl_link.SlLink.LogArchiveEntry DEFAULT_INSTANCE;
+    static {
+      LogArchiveEntry defaultInstance = new LogArchiveEntry();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        LogArchiveEntry.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.LogArchiveEntry getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<LogArchiveEntry> PARSER;
+
+    public static com.google.protobuf.Parser<LogArchiveEntry> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface LogArchiveResponseOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.LogArchiveResponse)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>.sl_link.ResultCode result = 1;</code>
+     * @return The enum numeric value on the wire for result.
+     */
+    int getResultValue();
+    /**
+     * <code>.sl_link.ResultCode result = 1;</code>
+     * @return The result.
+     */
+    sl_link.SlLink.ResultCode getResult();
+
+    /**
+     * <code>string message = 2;</code>
+     * @return The message.
+     */
+    java.lang.String getMessage();
+    /**
+     * <code>string message = 2;</code>
+     * @return The bytes for message.
+     */
+    com.google.protobuf.ByteString
+        getMessageBytes();
+
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    java.util.List<sl_link.SlLink.LogArchiveEntry>
+        getEntriesList();
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    sl_link.SlLink.LogArchiveEntry getEntries(int index);
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    int getEntriesCount();
+
+    /**
+     * <code>uint32 next_page_offset = 4;</code>
+     * @return The nextPageOffset.
+     */
+    int getNextPageOffset();
+
+    /**
+     * <code>uint32 archive_count = 5;</code>
+     * @return The archiveCount.
+     */
+    int getArchiveCount();
+
+    /**
+     * <code>uint64 used_bytes = 6;</code>
+     * @return The usedBytes.
+     */
+    long getUsedBytes();
+
+    /**
+     * <code>uint32 retention_count = 7;</code>
+     * @return The retentionCount.
+     */
+    int getRetentionCount();
+
+    /**
+     * <code>uint64 retention_bytes = 8;</code>
+     * @return The retentionBytes.
+     */
+    long getRetentionBytes();
+
+    /**
+     * <code>string export_id = 9;</code>
+     * @return The exportId.
+     */
+    java.lang.String getExportId();
+    /**
+     * <code>string export_id = 9;</code>
+     * @return The bytes for exportId.
+     */
+    com.google.protobuf.ByteString
+        getExportIdBytes();
+
+    /**
+     * <code>string file_name = 10;</code>
+     * @return The fileName.
+     */
+    java.lang.String getFileName();
+    /**
+     * <code>string file_name = 10;</code>
+     * @return The bytes for fileName.
+     */
+    com.google.protobuf.ByteString
+        getFileNameBytes();
+
+    /**
+     * <code>uint64 size_bytes = 11;</code>
+     * @return The sizeBytes.
+     */
+    long getSizeBytes();
+
+    /**
+     * <code>string sha256 = 12;</code>
+     * @return The sha256.
+     */
+    java.lang.String getSha256();
+    /**
+     * <code>string sha256 = 12;</code>
+     * @return The bytes for sha256.
+     */
+    com.google.protobuf.ByteString
+        getSha256Bytes();
+
+    /**
+     * <code>uint64 offset = 13;</code>
+     * @return The offset.
+     */
+    long getOffset();
+
+    /**
+     * <code>bytes data = 14;</code>
+     * @return The data.
+     */
+    com.google.protobuf.ByteString getData();
+
+    /**
+     * <code>string request_id = 15;</code>
+     * @return The requestId.
+     */
+    java.lang.String getRequestId();
+    /**
+     * <code>string request_id = 15;</code>
+     * @return The bytes for requestId.
+     */
+    com.google.protobuf.ByteString
+        getRequestIdBytes();
+
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    java.util.List<sl_link.SlLink.LogArchiveEntry>
+        getActiveEntriesList();
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    sl_link.SlLink.LogArchiveEntry getActiveEntries(int index);
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    int getActiveEntriesCount();
+  }
+  /**
+   * Protobuf type {@code sl_link.LogArchiveResponse}
+   */
+  public  static final class LogArchiveResponse extends
+      com.google.protobuf.GeneratedMessageLite<
+          LogArchiveResponse, LogArchiveResponse.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.LogArchiveResponse)
+      LogArchiveResponseOrBuilder {
+    private LogArchiveResponse() {
+      message_ = "";
+      entries_ = emptyProtobufList();
+      exportId_ = "";
+      fileName_ = "";
+      sha256_ = "";
+      data_ = com.google.protobuf.ByteString.EMPTY;
+      requestId_ = "";
+      activeEntries_ = emptyProtobufList();
+    }
+    public static final int RESULT_FIELD_NUMBER = 1;
+    private int result_;
+    /**
+     * <code>.sl_link.ResultCode result = 1;</code>
+     * @return The enum numeric value on the wire for result.
+     */
+    @java.lang.Override
+    public int getResultValue() {
+      return result_;
+    }
+    /**
+     * <code>.sl_link.ResultCode result = 1;</code>
+     * @return The result.
+     */
+    @java.lang.Override
+    public sl_link.SlLink.ResultCode getResult() {
+      sl_link.SlLink.ResultCode result = sl_link.SlLink.ResultCode.forNumber(result_);
+      return result == null ? sl_link.SlLink.ResultCode.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.sl_link.ResultCode result = 1;</code>
+     * @param value The enum numeric value on the wire for result to set.
+     */
+    private void setResultValue(int value) {
+        result_ = value;
+    }
+    /**
+     * <code>.sl_link.ResultCode result = 1;</code>
+     * @param value The result to set.
+     */
+    private void setResult(sl_link.SlLink.ResultCode value) {
+      result_ = value.getNumber();
+
+    }
+    /**
+     * <code>.sl_link.ResultCode result = 1;</code>
+     */
+    private void clearResult() {
+
+      result_ = 0;
+    }
+
+    public static final int MESSAGE_FIELD_NUMBER = 2;
+    private java.lang.String message_;
+    /**
+     * <code>string message = 2;</code>
+     * @return The message.
+     */
+    @java.lang.Override
+    public java.lang.String getMessage() {
+      return message_;
+    }
+    /**
+     * <code>string message = 2;</code>
+     * @return The bytes for message.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getMessageBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(message_);
+    }
+    /**
+     * <code>string message = 2;</code>
+     * @param value The message to set.
+     */
+    private void setMessage(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      message_ = value;
+    }
+    /**
+     * <code>string message = 2;</code>
+     */
+    private void clearMessage() {
+
+      message_ = getDefaultInstance().getMessage();
+    }
+    /**
+     * <code>string message = 2;</code>
+     * @param value The bytes for message to set.
+     */
+    private void setMessageBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      message_ = value.toStringUtf8();
+
+    }
+
+    public static final int ENTRIES_FIELD_NUMBER = 3;
+    private com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.LogArchiveEntry> entries_;
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    @java.lang.Override
+    public java.util.List<sl_link.SlLink.LogArchiveEntry> getEntriesList() {
+      return entries_;
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    public java.util.List<? extends sl_link.SlLink.LogArchiveEntryOrBuilder>
+        getEntriesOrBuilderList() {
+      return entries_;
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    @java.lang.Override
+    public int getEntriesCount() {
+      return entries_.size();
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.LogArchiveEntry getEntries(int index) {
+      return entries_.get(index);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    public sl_link.SlLink.LogArchiveEntryOrBuilder getEntriesOrBuilder(
+        int index) {
+      return entries_.get(index);
+    }
+    private void ensureEntriesIsMutable() {
+      com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.LogArchiveEntry> tmp = entries_;
+      if (!tmp.isModifiable()) {
+        entries_ =
+            com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+       }
+    }
+
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    private void setEntries(
+        int index, sl_link.SlLink.LogArchiveEntry value) {
+      value.getClass();
+  ensureEntriesIsMutable();
+      entries_.set(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    private void addEntries(sl_link.SlLink.LogArchiveEntry value) {
+      value.getClass();
+  ensureEntriesIsMutable();
+      entries_.add(value);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    private void addEntries(
+        int index, sl_link.SlLink.LogArchiveEntry value) {
+      value.getClass();
+  ensureEntriesIsMutable();
+      entries_.add(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    private void addAllEntries(
+        java.lang.Iterable<? extends sl_link.SlLink.LogArchiveEntry> values) {
+      ensureEntriesIsMutable();
+      com.google.protobuf.AbstractMessageLite.addAll(
+          values, entries_);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    private void clearEntries() {
+      entries_ = emptyProtobufList();
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+     */
+    private void removeEntries(int index) {
+      ensureEntriesIsMutable();
+      entries_.remove(index);
+    }
+
+    public static final int NEXT_PAGE_OFFSET_FIELD_NUMBER = 4;
+    private int nextPageOffset_;
+    /**
+     * <code>uint32 next_page_offset = 4;</code>
+     * @return The nextPageOffset.
+     */
+    @java.lang.Override
+    public int getNextPageOffset() {
+      return nextPageOffset_;
+    }
+    /**
+     * <code>uint32 next_page_offset = 4;</code>
+     * @param value The nextPageOffset to set.
+     */
+    private void setNextPageOffset(int value) {
+
+      nextPageOffset_ = value;
+    }
+    /**
+     * <code>uint32 next_page_offset = 4;</code>
+     */
+    private void clearNextPageOffset() {
+
+      nextPageOffset_ = 0;
+    }
+
+    public static final int ARCHIVE_COUNT_FIELD_NUMBER = 5;
+    private int archiveCount_;
+    /**
+     * <code>uint32 archive_count = 5;</code>
+     * @return The archiveCount.
+     */
+    @java.lang.Override
+    public int getArchiveCount() {
+      return archiveCount_;
+    }
+    /**
+     * <code>uint32 archive_count = 5;</code>
+     * @param value The archiveCount to set.
+     */
+    private void setArchiveCount(int value) {
+
+      archiveCount_ = value;
+    }
+    /**
+     * <code>uint32 archive_count = 5;</code>
+     */
+    private void clearArchiveCount() {
+
+      archiveCount_ = 0;
+    }
+
+    public static final int USED_BYTES_FIELD_NUMBER = 6;
+    private long usedBytes_;
+    /**
+     * <code>uint64 used_bytes = 6;</code>
+     * @return The usedBytes.
+     */
+    @java.lang.Override
+    public long getUsedBytes() {
+      return usedBytes_;
+    }
+    /**
+     * <code>uint64 used_bytes = 6;</code>
+     * @param value The usedBytes to set.
+     */
+    private void setUsedBytes(long value) {
+
+      usedBytes_ = value;
+    }
+    /**
+     * <code>uint64 used_bytes = 6;</code>
+     */
+    private void clearUsedBytes() {
+
+      usedBytes_ = 0L;
+    }
+
+    public static final int RETENTION_COUNT_FIELD_NUMBER = 7;
+    private int retentionCount_;
+    /**
+     * <code>uint32 retention_count = 7;</code>
+     * @return The retentionCount.
+     */
+    @java.lang.Override
+    public int getRetentionCount() {
+      return retentionCount_;
+    }
+    /**
+     * <code>uint32 retention_count = 7;</code>
+     * @param value The retentionCount to set.
+     */
+    private void setRetentionCount(int value) {
+
+      retentionCount_ = value;
+    }
+    /**
+     * <code>uint32 retention_count = 7;</code>
+     */
+    private void clearRetentionCount() {
+
+      retentionCount_ = 0;
+    }
+
+    public static final int RETENTION_BYTES_FIELD_NUMBER = 8;
+    private long retentionBytes_;
+    /**
+     * <code>uint64 retention_bytes = 8;</code>
+     * @return The retentionBytes.
+     */
+    @java.lang.Override
+    public long getRetentionBytes() {
+      return retentionBytes_;
+    }
+    /**
+     * <code>uint64 retention_bytes = 8;</code>
+     * @param value The retentionBytes to set.
+     */
+    private void setRetentionBytes(long value) {
+
+      retentionBytes_ = value;
+    }
+    /**
+     * <code>uint64 retention_bytes = 8;</code>
+     */
+    private void clearRetentionBytes() {
+
+      retentionBytes_ = 0L;
+    }
+
+    public static final int EXPORT_ID_FIELD_NUMBER = 9;
+    private java.lang.String exportId_;
+    /**
+     * <code>string export_id = 9;</code>
+     * @return The exportId.
+     */
+    @java.lang.Override
+    public java.lang.String getExportId() {
+      return exportId_;
+    }
+    /**
+     * <code>string export_id = 9;</code>
+     * @return The bytes for exportId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExportIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(exportId_);
+    }
+    /**
+     * <code>string export_id = 9;</code>
+     * @param value The exportId to set.
+     */
+    private void setExportId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      exportId_ = value;
+    }
+    /**
+     * <code>string export_id = 9;</code>
+     */
+    private void clearExportId() {
+
+      exportId_ = getDefaultInstance().getExportId();
+    }
+    /**
+     * <code>string export_id = 9;</code>
+     * @param value The bytes for exportId to set.
+     */
+    private void setExportIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      exportId_ = value.toStringUtf8();
+
+    }
+
+    public static final int FILE_NAME_FIELD_NUMBER = 10;
+    private java.lang.String fileName_;
+    /**
+     * <code>string file_name = 10;</code>
+     * @return The fileName.
+     */
+    @java.lang.Override
+    public java.lang.String getFileName() {
+      return fileName_;
+    }
+    /**
+     * <code>string file_name = 10;</code>
+     * @return The bytes for fileName.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getFileNameBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(fileName_);
+    }
+    /**
+     * <code>string file_name = 10;</code>
+     * @param value The fileName to set.
+     */
+    private void setFileName(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      fileName_ = value;
+    }
+    /**
+     * <code>string file_name = 10;</code>
+     */
+    private void clearFileName() {
+
+      fileName_ = getDefaultInstance().getFileName();
+    }
+    /**
+     * <code>string file_name = 10;</code>
+     * @param value The bytes for fileName to set.
+     */
+    private void setFileNameBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      fileName_ = value.toStringUtf8();
+
+    }
+
+    public static final int SIZE_BYTES_FIELD_NUMBER = 11;
+    private long sizeBytes_;
+    /**
+     * <code>uint64 size_bytes = 11;</code>
+     * @return The sizeBytes.
+     */
+    @java.lang.Override
+    public long getSizeBytes() {
+      return sizeBytes_;
+    }
+    /**
+     * <code>uint64 size_bytes = 11;</code>
+     * @param value The sizeBytes to set.
+     */
+    private void setSizeBytes(long value) {
+
+      sizeBytes_ = value;
+    }
+    /**
+     * <code>uint64 size_bytes = 11;</code>
+     */
+    private void clearSizeBytes() {
+
+      sizeBytes_ = 0L;
+    }
+
+    public static final int SHA256_FIELD_NUMBER = 12;
+    private java.lang.String sha256_;
+    /**
+     * <code>string sha256 = 12;</code>
+     * @return The sha256.
+     */
+    @java.lang.Override
+    public java.lang.String getSha256() {
+      return sha256_;
+    }
+    /**
+     * <code>string sha256 = 12;</code>
+     * @return The bytes for sha256.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSha256Bytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(sha256_);
+    }
+    /**
+     * <code>string sha256 = 12;</code>
+     * @param value The sha256 to set.
+     */
+    private void setSha256(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      sha256_ = value;
+    }
+    /**
+     * <code>string sha256 = 12;</code>
+     */
+    private void clearSha256() {
+
+      sha256_ = getDefaultInstance().getSha256();
+    }
+    /**
+     * <code>string sha256 = 12;</code>
+     * @param value The bytes for sha256 to set.
+     */
+    private void setSha256Bytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      sha256_ = value.toStringUtf8();
+
+    }
+
+    public static final int OFFSET_FIELD_NUMBER = 13;
+    private long offset_;
+    /**
+     * <code>uint64 offset = 13;</code>
+     * @return The offset.
+     */
+    @java.lang.Override
+    public long getOffset() {
+      return offset_;
+    }
+    /**
+     * <code>uint64 offset = 13;</code>
+     * @param value The offset to set.
+     */
+    private void setOffset(long value) {
+
+      offset_ = value;
+    }
+    /**
+     * <code>uint64 offset = 13;</code>
+     */
+    private void clearOffset() {
+
+      offset_ = 0L;
+    }
+
+    public static final int DATA_FIELD_NUMBER = 14;
+    private com.google.protobuf.ByteString data_;
+    /**
+     * <code>bytes data = 14;</code>
+     * @return The data.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getData() {
+      return data_;
+    }
+    /**
+     * <code>bytes data = 14;</code>
+     * @param value The data to set.
+     */
+    private void setData(com.google.protobuf.ByteString value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      data_ = value;
+    }
+    /**
+     * <code>bytes data = 14;</code>
+     */
+    private void clearData() {
+
+      data_ = getDefaultInstance().getData();
+    }
+
+    public static final int REQUEST_ID_FIELD_NUMBER = 15;
+    private java.lang.String requestId_;
+    /**
+     * <code>string request_id = 15;</code>
+     * @return The requestId.
+     */
+    @java.lang.Override
+    public java.lang.String getRequestId() {
+      return requestId_;
+    }
+    /**
+     * <code>string request_id = 15;</code>
+     * @return The bytes for requestId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRequestIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(requestId_);
+    }
+    /**
+     * <code>string request_id = 15;</code>
+     * @param value The requestId to set.
+     */
+    private void setRequestId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      requestId_ = value;
+    }
+    /**
+     * <code>string request_id = 15;</code>
+     */
+    private void clearRequestId() {
+
+      requestId_ = getDefaultInstance().getRequestId();
+    }
+    /**
+     * <code>string request_id = 15;</code>
+     * @param value The bytes for requestId to set.
+     */
+    private void setRequestIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      requestId_ = value.toStringUtf8();
+
+    }
+
+    public static final int ACTIVE_ENTRIES_FIELD_NUMBER = 16;
+    private com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.LogArchiveEntry> activeEntries_;
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    @java.lang.Override
+    public java.util.List<sl_link.SlLink.LogArchiveEntry> getActiveEntriesList() {
+      return activeEntries_;
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    public java.util.List<? extends sl_link.SlLink.LogArchiveEntryOrBuilder>
+        getActiveEntriesOrBuilderList() {
+      return activeEntries_;
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    @java.lang.Override
+    public int getActiveEntriesCount() {
+      return activeEntries_.size();
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.LogArchiveEntry getActiveEntries(int index) {
+      return activeEntries_.get(index);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    public sl_link.SlLink.LogArchiveEntryOrBuilder getActiveEntriesOrBuilder(
+        int index) {
+      return activeEntries_.get(index);
+    }
+    private void ensureActiveEntriesIsMutable() {
+      com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.LogArchiveEntry> tmp = activeEntries_;
+      if (!tmp.isModifiable()) {
+        activeEntries_ =
+            com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+       }
+    }
+
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    private void setActiveEntries(
+        int index, sl_link.SlLink.LogArchiveEntry value) {
+      value.getClass();
+  ensureActiveEntriesIsMutable();
+      activeEntries_.set(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    private void addActiveEntries(sl_link.SlLink.LogArchiveEntry value) {
+      value.getClass();
+  ensureActiveEntriesIsMutable();
+      activeEntries_.add(value);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    private void addActiveEntries(
+        int index, sl_link.SlLink.LogArchiveEntry value) {
+      value.getClass();
+  ensureActiveEntriesIsMutable();
+      activeEntries_.add(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    private void addAllActiveEntries(
+        java.lang.Iterable<? extends sl_link.SlLink.LogArchiveEntry> values) {
+      ensureActiveEntriesIsMutable();
+      com.google.protobuf.AbstractMessageLite.addAll(
+          values, activeEntries_);
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    private void clearActiveEntries() {
+      activeEntries_ = emptyProtobufList();
+    }
+    /**
+     * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+     */
+    private void removeActiveEntries(int index) {
+      ensureActiveEntriesIsMutable();
+      activeEntries_.remove(index);
+    }
+
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.LogArchiveResponse parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.LogArchiveResponse parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.LogArchiveResponse parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.LogArchiveResponse prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code sl_link.LogArchiveResponse}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.LogArchiveResponse, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.LogArchiveResponse)
+        sl_link.SlLink.LogArchiveResponseOrBuilder {
+      // Construct using sl_link.SlLink.LogArchiveResponse.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>.sl_link.ResultCode result = 1;</code>
+       * @return The enum numeric value on the wire for result.
+       */
+      @java.lang.Override
+      public int getResultValue() {
+        return instance.getResultValue();
+      }
+      /**
+       * <code>.sl_link.ResultCode result = 1;</code>
+       * @param value The result to set.
+       * @return This builder for chaining.
+       */
+      public Builder setResultValue(int value) {
+        copyOnWrite();
+        instance.setResultValue(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.ResultCode result = 1;</code>
+       * @return The result.
+       */
+      @java.lang.Override
+      public sl_link.SlLink.ResultCode getResult() {
+        return instance.getResult();
+      }
+      /**
+       * <code>.sl_link.ResultCode result = 1;</code>
+       * @param value The enum numeric value on the wire for result to set.
+       * @return This builder for chaining.
+       */
+      public Builder setResult(sl_link.SlLink.ResultCode value) {
+        copyOnWrite();
+        instance.setResult(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.ResultCode result = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearResult() {
+        copyOnWrite();
+        instance.clearResult();
+        return this;
+      }
+
+      /**
+       * <code>string message = 2;</code>
+       * @return The message.
+       */
+      @java.lang.Override
+      public java.lang.String getMessage() {
+        return instance.getMessage();
+      }
+      /**
+       * <code>string message = 2;</code>
+       * @return The bytes for message.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getMessageBytes() {
+        return instance.getMessageBytes();
+      }
+      /**
+       * <code>string message = 2;</code>
+       * @param value The message to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMessage(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setMessage(value);
+        return this;
+      }
+      /**
+       * <code>string message = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMessage() {
+        copyOnWrite();
+        instance.clearMessage();
+        return this;
+      }
+      /**
+       * <code>string message = 2;</code>
+       * @param value The bytes for message to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMessageBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setMessageBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      @java.lang.Override
+      public java.util.List<sl_link.SlLink.LogArchiveEntry> getEntriesList() {
+        return java.util.Collections.unmodifiableList(
+            instance.getEntriesList());
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      @java.lang.Override
+      public int getEntriesCount() {
+        return instance.getEntriesCount();
+      }/**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.LogArchiveEntry getEntries(int index) {
+        return instance.getEntries(index);
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder setEntries(
+          int index, sl_link.SlLink.LogArchiveEntry value) {
+        copyOnWrite();
+        instance.setEntries(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder setEntries(
+          int index, sl_link.SlLink.LogArchiveEntry.Builder builderForValue) {
+        copyOnWrite();
+        instance.setEntries(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder addEntries(sl_link.SlLink.LogArchiveEntry value) {
+        copyOnWrite();
+        instance.addEntries(value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder addEntries(
+          int index, sl_link.SlLink.LogArchiveEntry value) {
+        copyOnWrite();
+        instance.addEntries(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder addEntries(
+          sl_link.SlLink.LogArchiveEntry.Builder builderForValue) {
+        copyOnWrite();
+        instance.addEntries(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder addEntries(
+          int index, sl_link.SlLink.LogArchiveEntry.Builder builderForValue) {
+        copyOnWrite();
+        instance.addEntries(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder addAllEntries(
+          java.lang.Iterable<? extends sl_link.SlLink.LogArchiveEntry> values) {
+        copyOnWrite();
+        instance.addAllEntries(values);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder clearEntries() {
+        copyOnWrite();
+        instance.clearEntries();
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry entries = 3;</code>
+       */
+      public Builder removeEntries(int index) {
+        copyOnWrite();
+        instance.removeEntries(index);
+        return this;
+      }
+
+      /**
+       * <code>uint32 next_page_offset = 4;</code>
+       * @return The nextPageOffset.
+       */
+      @java.lang.Override
+      public int getNextPageOffset() {
+        return instance.getNextPageOffset();
+      }
+      /**
+       * <code>uint32 next_page_offset = 4;</code>
+       * @param value The nextPageOffset to set.
+       * @return This builder for chaining.
+       */
+      public Builder setNextPageOffset(int value) {
+        copyOnWrite();
+        instance.setNextPageOffset(value);
+        return this;
+      }
+      /**
+       * <code>uint32 next_page_offset = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearNextPageOffset() {
+        copyOnWrite();
+        instance.clearNextPageOffset();
+        return this;
+      }
+
+      /**
+       * <code>uint32 archive_count = 5;</code>
+       * @return The archiveCount.
+       */
+      @java.lang.Override
+      public int getArchiveCount() {
+        return instance.getArchiveCount();
+      }
+      /**
+       * <code>uint32 archive_count = 5;</code>
+       * @param value The archiveCount to set.
+       * @return This builder for chaining.
+       */
+      public Builder setArchiveCount(int value) {
+        copyOnWrite();
+        instance.setArchiveCount(value);
+        return this;
+      }
+      /**
+       * <code>uint32 archive_count = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearArchiveCount() {
+        copyOnWrite();
+        instance.clearArchiveCount();
+        return this;
+      }
+
+      /**
+       * <code>uint64 used_bytes = 6;</code>
+       * @return The usedBytes.
+       */
+      @java.lang.Override
+      public long getUsedBytes() {
+        return instance.getUsedBytes();
+      }
+      /**
+       * <code>uint64 used_bytes = 6;</code>
+       * @param value The usedBytes to set.
+       * @return This builder for chaining.
+       */
+      public Builder setUsedBytes(long value) {
+        copyOnWrite();
+        instance.setUsedBytes(value);
+        return this;
+      }
+      /**
+       * <code>uint64 used_bytes = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearUsedBytes() {
+        copyOnWrite();
+        instance.clearUsedBytes();
+        return this;
+      }
+
+      /**
+       * <code>uint32 retention_count = 7;</code>
+       * @return The retentionCount.
+       */
+      @java.lang.Override
+      public int getRetentionCount() {
+        return instance.getRetentionCount();
+      }
+      /**
+       * <code>uint32 retention_count = 7;</code>
+       * @param value The retentionCount to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRetentionCount(int value) {
+        copyOnWrite();
+        instance.setRetentionCount(value);
+        return this;
+      }
+      /**
+       * <code>uint32 retention_count = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRetentionCount() {
+        copyOnWrite();
+        instance.clearRetentionCount();
+        return this;
+      }
+
+      /**
+       * <code>uint64 retention_bytes = 8;</code>
+       * @return The retentionBytes.
+       */
+      @java.lang.Override
+      public long getRetentionBytes() {
+        return instance.getRetentionBytes();
+      }
+      /**
+       * <code>uint64 retention_bytes = 8;</code>
+       * @param value The retentionBytes to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRetentionBytes(long value) {
+        copyOnWrite();
+        instance.setRetentionBytes(value);
+        return this;
+      }
+      /**
+       * <code>uint64 retention_bytes = 8;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRetentionBytes() {
+        copyOnWrite();
+        instance.clearRetentionBytes();
+        return this;
+      }
+
+      /**
+       * <code>string export_id = 9;</code>
+       * @return The exportId.
+       */
+      @java.lang.Override
+      public java.lang.String getExportId() {
+        return instance.getExportId();
+      }
+      /**
+       * <code>string export_id = 9;</code>
+       * @return The bytes for exportId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExportIdBytes() {
+        return instance.getExportIdBytes();
+      }
+      /**
+       * <code>string export_id = 9;</code>
+       * @param value The exportId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExportId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExportId(value);
+        return this;
+      }
+      /**
+       * <code>string export_id = 9;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExportId() {
+        copyOnWrite();
+        instance.clearExportId();
+        return this;
+      }
+      /**
+       * <code>string export_id = 9;</code>
+       * @param value The bytes for exportId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExportIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExportIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string file_name = 10;</code>
+       * @return The fileName.
+       */
+      @java.lang.Override
+      public java.lang.String getFileName() {
+        return instance.getFileName();
+      }
+      /**
+       * <code>string file_name = 10;</code>
+       * @return The bytes for fileName.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getFileNameBytes() {
+        return instance.getFileNameBytes();
+      }
+      /**
+       * <code>string file_name = 10;</code>
+       * @param value The fileName to set.
+       * @return This builder for chaining.
+       */
+      public Builder setFileName(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setFileName(value);
+        return this;
+      }
+      /**
+       * <code>string file_name = 10;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearFileName() {
+        copyOnWrite();
+        instance.clearFileName();
+        return this;
+      }
+      /**
+       * <code>string file_name = 10;</code>
+       * @param value The bytes for fileName to set.
+       * @return This builder for chaining.
+       */
+      public Builder setFileNameBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setFileNameBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 size_bytes = 11;</code>
+       * @return The sizeBytes.
+       */
+      @java.lang.Override
+      public long getSizeBytes() {
+        return instance.getSizeBytes();
+      }
+      /**
+       * <code>uint64 size_bytes = 11;</code>
+       * @param value The sizeBytes to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSizeBytes(long value) {
+        copyOnWrite();
+        instance.setSizeBytes(value);
+        return this;
+      }
+      /**
+       * <code>uint64 size_bytes = 11;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSizeBytes() {
+        copyOnWrite();
+        instance.clearSizeBytes();
+        return this;
+      }
+
+      /**
+       * <code>string sha256 = 12;</code>
+       * @return The sha256.
+       */
+      @java.lang.Override
+      public java.lang.String getSha256() {
+        return instance.getSha256();
+      }
+      /**
+       * <code>string sha256 = 12;</code>
+       * @return The bytes for sha256.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getSha256Bytes() {
+        return instance.getSha256Bytes();
+      }
+      /**
+       * <code>string sha256 = 12;</code>
+       * @param value The sha256 to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSha256(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setSha256(value);
+        return this;
+      }
+      /**
+       * <code>string sha256 = 12;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSha256() {
+        copyOnWrite();
+        instance.clearSha256();
+        return this;
+      }
+      /**
+       * <code>string sha256 = 12;</code>
+       * @param value The bytes for sha256 to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSha256Bytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setSha256Bytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 offset = 13;</code>
+       * @return The offset.
+       */
+      @java.lang.Override
+      public long getOffset() {
+        return instance.getOffset();
+      }
+      /**
+       * <code>uint64 offset = 13;</code>
+       * @param value The offset to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOffset(long value) {
+        copyOnWrite();
+        instance.setOffset(value);
+        return this;
+      }
+      /**
+       * <code>uint64 offset = 13;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearOffset() {
+        copyOnWrite();
+        instance.clearOffset();
+        return this;
+      }
+
+      /**
+       * <code>bytes data = 14;</code>
+       * @return The data.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString getData() {
+        return instance.getData();
+      }
+      /**
+       * <code>bytes data = 14;</code>
+       * @param value The data to set.
+       * @return This builder for chaining.
+       */
+      public Builder setData(com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setData(value);
+        return this;
+      }
+      /**
+       * <code>bytes data = 14;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearData() {
+        copyOnWrite();
+        instance.clearData();
+        return this;
+      }
+
+      /**
+       * <code>string request_id = 15;</code>
+       * @return The requestId.
+       */
+      @java.lang.Override
+      public java.lang.String getRequestId() {
+        return instance.getRequestId();
+      }
+      /**
+       * <code>string request_id = 15;</code>
+       * @return The bytes for requestId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getRequestIdBytes() {
+        return instance.getRequestIdBytes();
+      }
+      /**
+       * <code>string request_id = 15;</code>
+       * @param value The requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setRequestId(value);
+        return this;
+      }
+      /**
+       * <code>string request_id = 15;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRequestId() {
+        copyOnWrite();
+        instance.clearRequestId();
+        return this;
+      }
+      /**
+       * <code>string request_id = 15;</code>
+       * @param value The bytes for requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setRequestIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      @java.lang.Override
+      public java.util.List<sl_link.SlLink.LogArchiveEntry> getActiveEntriesList() {
+        return java.util.Collections.unmodifiableList(
+            instance.getActiveEntriesList());
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      @java.lang.Override
+      public int getActiveEntriesCount() {
+        return instance.getActiveEntriesCount();
+      }/**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.LogArchiveEntry getActiveEntries(int index) {
+        return instance.getActiveEntries(index);
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder setActiveEntries(
+          int index, sl_link.SlLink.LogArchiveEntry value) {
+        copyOnWrite();
+        instance.setActiveEntries(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder setActiveEntries(
+          int index, sl_link.SlLink.LogArchiveEntry.Builder builderForValue) {
+        copyOnWrite();
+        instance.setActiveEntries(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder addActiveEntries(sl_link.SlLink.LogArchiveEntry value) {
+        copyOnWrite();
+        instance.addActiveEntries(value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder addActiveEntries(
+          int index, sl_link.SlLink.LogArchiveEntry value) {
+        copyOnWrite();
+        instance.addActiveEntries(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder addActiveEntries(
+          sl_link.SlLink.LogArchiveEntry.Builder builderForValue) {
+        copyOnWrite();
+        instance.addActiveEntries(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder addActiveEntries(
+          int index, sl_link.SlLink.LogArchiveEntry.Builder builderForValue) {
+        copyOnWrite();
+        instance.addActiveEntries(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder addAllActiveEntries(
+          java.lang.Iterable<? extends sl_link.SlLink.LogArchiveEntry> values) {
+        copyOnWrite();
+        instance.addAllActiveEntries(values);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder clearActiveEntries() {
+        copyOnWrite();
+        instance.clearActiveEntries();
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.LogArchiveEntry active_entries = 16;</code>
+       */
+      public Builder removeActiveEntries(int index) {
+        copyOnWrite();
+        instance.removeActiveEntries(index);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.LogArchiveResponse)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.LogArchiveResponse();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "result_",
+              "message_",
+              "entries_",
+              sl_link.SlLink.LogArchiveEntry.class,
+              "nextPageOffset_",
+              "archiveCount_",
+              "usedBytes_",
+              "retentionCount_",
+              "retentionBytes_",
+              "exportId_",
+              "fileName_",
+              "sizeBytes_",
+              "sha256_",
+              "offset_",
+              "data_",
+              "requestId_",
+              "activeEntries_",
+              sl_link.SlLink.LogArchiveEntry.class,
+            };
+            java.lang.String info =
+                "\u0000\u0010\u0000\u0000\u0001\u0010\u0010\u0000\u0002\u0000\u0001\f\u0002\u0208" +
+                "\u0003\u001b\u0004\u000b\u0005\u000b\u0006\u0003\u0007\u000b\b\u0003\t\u0208\n\u0208" +
+                "\u000b\u0003\f\u0208\r\u0003\u000e\n\u000f\u0208\u0010\u001b";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.LogArchiveResponse> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.LogArchiveResponse.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.LogArchiveResponse>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.LogArchiveResponse)
+    private static final sl_link.SlLink.LogArchiveResponse DEFAULT_INSTANCE;
+    static {
+      LogArchiveResponse defaultInstance = new LogArchiveResponse();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        LogArchiveResponse.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.LogArchiveResponse getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<LogArchiveResponse> PARSER;
+
+    public static com.google.protobuf.Parser<LogArchiveResponse> parser() {
       return DEFAULT_INSTANCE.getParserForType();
     }
   }
