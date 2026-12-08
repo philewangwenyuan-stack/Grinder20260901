@@ -7386,7 +7386,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         report.system_status = pb.SYS_STATUS_ERROR if self.last_error else pb.SYS_STATUS_NORMAL
         report.wifi_status = pb.WIFI_SUCCESS
         report.work_mode = pb.WORK_MODE_AUTO if self.state in (SchedulerState.RUNNING, SchedulerState.READY) else pb.WORK_MODE_MANUAL
-        disc_speed_setting = max(0, int(self._configured_disc_speed_rpm()))
         chassis_connected = self._chassis_connection_for_report()
         health = getattr(self, "_system_health", None)
         if hasattr(report, "system_health"):
@@ -7394,13 +7393,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                                health.snapshot() if health is not None else {})
         if hasattr(report, "chassis_connected") and chassis_connected is not None:
             report.chassis_connected = chassis_connected
-        if self.last_chassis_status is not None:
-            report.disc_speed_rpm = disc_speed_setting
+        chassis = self.last_chassis_status
+        if chassis_connected and chassis is not None:
+            report.disc_speed_rpm = abs(int(chassis.disc_speed_feedback))
+        if chassis is not None:
             report.disc_enabled = self.last_chassis_status.disc_enabled
             report.light_enabled = self.last_chassis_status.light_enabled
             report.chassis_enabled = self.last_chassis_status.enabled
-        else:
-            report.disc_speed_rpm = disc_speed_setting
         wheel_feedback = self._wheel_speed_feedback_snapshot()
         report.left_wheel_speed = float(wheel_feedback["left_mps"])
         report.right_wheel_speed = float(wheel_feedback["right_mps"])

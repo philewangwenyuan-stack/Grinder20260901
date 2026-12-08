@@ -9,6 +9,14 @@ left_image_topic: /grinder/sim/left/image_raw
 image_inputs_enabled: true  # Simulation cameras override the no-camera board default.
 right_image_topic: /grinder/sim/right/image_raw
 live_map_align_to_initial_yaw: false
+pillar_grinding:
+  # X920 simulated disc center. The simulated chassis mirrors the enabled RPM
+  # command in its feedback, so recovery can be verified without a real spindle.
+  mode: active
+  disc_center_x_m: 0.55
+  disc_center_y_m: 0.0
+  restore_seconds: 0.5
+  actual_speed_source: verified_chassis_status
 depth_image_colorized_topic: /slamware_ros_sdk_server_node/depth_image_colorized
 use_depth_colorized_image: false
 
