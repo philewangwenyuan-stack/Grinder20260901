@@ -351,9 +351,7 @@ class GrindingExecution:
 
     def _break_trace(self):
         self.previous = None
-        self.feedback_stamp = None
         self.partial = None
-        self.pending = {}
 
     def hold(self, now, clock):
         self.hold_started = (now, clock)
@@ -388,7 +386,7 @@ class GrindingExecution:
             row = self.plan.normal[i]
             if row.start_s > sample.s:
                 break
-            if i not in self.required or i in self.completed or i in self.pending:
+            if i not in self.required or i in self.completed:
                 continue
             if not self._on_course(previous, row) or not self._on_course(sample, row):
                 self.partial = None
@@ -396,27 +394,20 @@ class GrindingExecution:
             if previous.s <= row.start_s:
                 self.partial = i
             if self.partial == i and sample.s >= row.end_s:
-                self.pending[i] = sample.stamp
+                self.completed.add(i)
                 self.partial = None
 
-    def _credit(self, previous, sample, feedback, rpm):
-        if (not self._speed_matches(feedback, rpm)
-                or (self.feedback_stamp is not None and feedback.stamp < self.feedback_stamp)):
+    def _credit(self, now, previous, sample, feedback):
+        # Odometry and RPM are sampled independently. Fresh measured rotation
+        # is sufficient while the robot traverses the planned work interval.
+        if (feedback is None or not math.isfinite(feedback.rpm) or feedback.rpm <= 0
+                or not 0 <= now - feedback.stamp <= FEEDBACK_AGE_S):
             self._break_trace()
-            return
-        if previous is not None and self.feedback_stamp is not None:
-            if self.feedback_stamp <= previous.stamp and previous.stamp - self.feedback_stamp <= FEEDBACK_AGE_S:
-                self._record_passage(previous, sample)
-            elif feedback.stamp != self.feedback_stamp:
-                self.partial = None
-            for index, stamp in list(self.pending.items()):
-                if feedback.stamp >= stamp:
-                    self.completed.add(index)
-                    del self.pending[index]
+            return False
+        if previous is not None:
+            self._record_passage(previous, sample)
         self.previous = sample
-        # Retain the pre-movement bracket until the odometry catches up with the RPM sample.
-        if feedback.stamp <= sample.stamp:
-            self.feedback_stamp = feedback.stamp
+        return True
 
     def _continue_repeat(self, now, clock, previous, sample, feedback, rpm):
         if self.restore_started is not None:
@@ -480,8 +471,8 @@ class GrindingExecution:
             self.reason = "position_unavailable"
             return GrindingAction()
 
-        self._credit(previous, sample, feedback, rpm)
-        self.reason = "normal" if self.feedback_stamp is not None else "rpm_feedback_unavailable"
+        disc_rotating = self._credit(now, previous, sample, feedback)
+        self.reason = "normal" if disc_rotating else "rpm_feedback_unavailable"
         i = bisect_right(self.repeat_starts, sample.s) - 1
         if i < 0:
             return GrindingAction()
@@ -494,7 +485,7 @@ class GrindingExecution:
             self.reason = "repeat_not_eligible_for_rpm"
         elif not all(index in self.completed for index in row.requires):
             self.reason = "prior_work_unconfirmed"
-        elif (self.feedback_stamp is not None and i not in self.attempted and previous is not None
+        elif (disc_rotating and i not in self.attempted and previous is not None
               and previous.s < row.low_start_s <= sample.s):
             self.attempted.add(i)
             self._break_trace()

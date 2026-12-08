@@ -251,7 +251,7 @@ class PillarRuntimeTest(unittest.TestCase):
         self.assertFalse(run.engine.recovery_needed)
 
     def test_mid_task_jump_or_invalid_pose_never_credit(self):
-        for case in ("midpoint", "jump", "pose", "feedback", "slow"):
+        for case in ("midpoint", "jump", "pose", "feedback", "stopped"):
             with self.subTest(case=case):
                 run = RuntimeHarness()
                 row = run.plan.repeats[0]
@@ -263,7 +263,7 @@ class PillarRuntimeTest(unittest.TestCase):
                     run.tick(source.end_s + .03)
                 else:
                     run.drive(source.start_s - .07, source.end_s + .06, pose=case != "pose",
-                              feedback=case != "feedback", rpms=1100 if case == "slow" else None)
+                              feedback=case != "feedback", rpms=0 if case == "stopped" else None)
                 run.drive(row.start_s - .06, row.end_s)
                 self.assertFalse(run.engine.completed)
                 self.assertFalse(run.actions)
@@ -327,21 +327,17 @@ class PillarRuntimeTest(unittest.TestCase):
                 break
         self.assertTrue(run.actions[-1][1].pause)
 
-    def test_waits_for_post_pass_feedback_at_chassis_polling_cadence(self):
+    def test_fresh_rotation_confirms_pass_despite_odom_lag_and_rpm_difference(self):
         run = RuntimeHarness()
         row = run.plan.normal[run.plan.repeats[0].requires[0]]
-        feedback_stamp = 99.9
         for s in np.linspace(row.start_s - .07, row.end_s + .02, 63):
             run.t += .2
-            if run.t - feedback_stamp >= .60:
-                feedback_stamp = run.t - .07
-            sample = ProgressSample(s, run.t - .01, row.heading_deg, .001)
-            run.engine.step(run.t, run.t, sample, DiscFeedback(feedback_stamp, 1200, 1200), PROCESS, SCOPE)
-        self.assertFalse(run.engine.completed)
-        for _ in range(3):
-            s += .01
-            run.tick(s)
+            sample = ProgressSample(s, run.t - .12, row.heading_deg, .001)
+            feedback = DiscFeedback(run.t - .02, 1100, 1200)
+            run.engine.step(run.t, run.t, sample, feedback, PROCESS, SCOPE)
         self.assertTrue(run.engine.completed)
+        run.drive(run.plan.repeats[0].start_s - .06, run.plan.repeats[0].end_s)
+        self.assertEqual([action.rpm for _, action in run.actions], [100, 1200])
 
 
 if __name__ == "__main__":

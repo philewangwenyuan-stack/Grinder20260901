@@ -347,7 +347,7 @@ roslaunch grinder_scheduler scheduler.launch enable_metrics_node:=true metrics_e
 | `actual_speed_source` | 默认 `joint_state`。仅当本机实际带载测试确认 `0x4012` 的读值跟随盘轴实际 RPM 时，设为 `verified_chassis_status` |
 | `actual_speed_topic`、`actual_speed_joint` | 使用独立盘轴反馈时的 `sensor_msgs/JointState` 话题和关节名。使用 ROS 时间戳、实测角速度 rad/s |
 
-调度使用 `/chassis/status` 核对新鲜的连接和目标转速，磨盘作业使能沿用现有调度策略。前序区间须在定位有效、轨迹连续且正常 RPM 实测样本覆盖前后边界时才计入完成记录。后过时首帧有效位姿越过 A 就一次下发 100 RPM，越过 B 就一次下发当前工艺转速。B 后按带载实测上限和反馈容许时间确认实际 RPM。超时沿用任务安全暂停。若在低速或恢复期间暂停，续跑先恢复并确认工艺转速，再开放导航轮速。同一动作表、区域、遍次及工艺保留完成记录，重规划和工艺变更重新核验。
+前序区间在定位有效、车辆沿作业线连续通过且有新鲜的非零实测盘速时计入完成记录。位姿和盘速各自检查新鲜度。再次通过时，首帧有效位姿越过 A 就一次下发 100 RPM，越过 B 就一次下发当前工艺转速。B 后按带载实测上限和反馈容许时间核对目标与实测 RPM。超时沿用任务安全暂停。若在低速或恢复期间暂停，续跑先恢复并确认工艺转速，再开放导航轮速。同一动作表、区域、遍次及工艺保留完成记录，重规划和工艺变更重新核验。
 
 现场在观察模式核对 A、B 和带载切换时间，并确认 100 RPM 可稳定带盘后再启用控制。规划调试 JSON 在原有调试保存开启时附带 `pillar_grinding` 动作表。离线回归见 `test/test_pillar_grinding.py`。
 

@@ -328,9 +328,9 @@ disc_uturn_speed_ratio: 0.80
 disc_motion_guard_enabled: true
 # 绕柱重复磨削按最终路径弧长计划。现场先使用 observe，再标定并接入独立转速反馈。
 pillar_grinding:
-  mode: "off"
+  mode: "off"    #active
   effective_width_m: 0.90
-  max_track_gap_m: 0.30
+  max_track_gap_m: 0.30  #间距
   # disc_center_x_m: 0.0  # 显式设置实测值，正向为车头方向
   # disc_center_y_m: 0.0  # 显式设置实测值，正向为车体左侧
   low_rpm: 100
