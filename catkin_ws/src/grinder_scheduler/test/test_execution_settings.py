@@ -35,7 +35,7 @@ def production_scheduler(params, writes):
         "_read_rpp_settings", "_start_execution", "_prepare_region_process_execution", "_apply_region_process_for_path_point",
         "_finish_path_execution", "_try_advance_to_next_region", "_set_error", "_resume_execution",
         "_task_cover_disc_speed_rpm", "_disc_uturn_active", "_publish_task_runtime_disc_speed", "_task_disc_adjustments",
-        "_apply_disc_state_for_path_point", "_rpp_line_corner_callback",
+        "_apply_disc_state_for_path_point", "_publish_disc_travel_state", "_rpp_line_corner_callback",
         "handle_task_runtime_settings",
         "_stop_execution", "handle_task_command", "handle_task_config", "_handle_settings_write_without_draft",
         "_rpp_values_from_message", "_fill_rpp_message", "handle_map_metrics_request",
@@ -122,6 +122,9 @@ class TaskStartSpeedTest(unittest.TestCase):
         n._disc_uturn_corners = []
         n._rpp_line_corner = None
         n._disc_follow_path_type = True
+        n._disc_travel_spin_enabled = True
+        n._disc_travel_speed_rpm = 300
+        n.current_path_index = 0
         n._disc_uturn_speed_ratio = .80
         n._pillar_grinding = None
         n._safe_stop_motion = mock.Mock()
@@ -138,6 +141,22 @@ class TaskStartSpeedTest(unittest.TestCase):
         self.node._rpp_line_corner_callback(SimpleNamespace(
             header=SimpleNamespace(frame_id=frame, stamp=stamp),
             point=SimpleNamespace(x=x, y=y)))
+
+    def test_connection_starts_at_low_rpm_before_navigation_and_switches_to_cover(self):
+        n = self.node
+        n.current_path.points[0]["path_type"] = "connection"
+        commands = mock.Mock()
+        commands.attach_mock(n.disc_speed_pub.publish, "rpm")
+        commands.attach_mock(n.disc_enable_pub.publish, "disc_enable")
+        commands.attach_mock(n._set_cmd_vel_forward_runtime_active, "forward")
+        commands.attach_mock(n._send_active_segment_goal, "goal")
+        self.assertTrue(n._start_execution()[0])
+        self.assertEqual(["rpm", "disc_enable", "forward", "goal"],
+                         [call[0] for call in commands.mock_calls])
+        self.assertEqual(300, n.disc_speed_pub.publish.call_args.args[0].data)
+        self.assertTrue(n.disc_enable_pub.publish.call_args.args[0].data)
+        n._apply_disc_state_for_path_point({"path_type": "region-a__lap_1"})
+        self.assertEqual(1200, n.disc_speed_pub.publish.call_args.args[0].data)
 
     def test_uturn_scales_both_corner_phases_with_full_speed_across_the_lane(self):
         n = self.node

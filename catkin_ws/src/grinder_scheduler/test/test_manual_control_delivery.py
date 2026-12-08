@@ -20,7 +20,7 @@ Worker = namespace['_BoundedLatestWorker']
 
 
 class ManualQueueTest(unittest.TestCase):
-    def test_disconnect_stops_travel_disc_before_first_wheel_activity_flag(self):
+    def test_disconnect_stops_manual_wheels_without_changing_disc_output(self):
         from grinder_scheduler.manual_delivery import ManualDelivery
         fixture = execution_fixture.ExecutionTest()
         fixture.setUp()
@@ -29,15 +29,14 @@ class ManualQueueTest(unittest.TestCase):
         node._manual_delivery = ManualDelivery()
         session = object()
         node._manual_delivery.begin(session)
-        node._manual_command_active = False
-        node._manual_travel_disc_active = True
+        node._manual_command_active = True
         outputs = []
         node.wheel_cmd_pub = SimpleNamespace(publish=lambda wheel: outputs.append(
             (wheel.left_wheel_speed, wheel.right_wheel_speed)))
-        node._set_manual_travel_disc_active = lambda active, reason: setattr(node, '_manual_travel_disc_active', active)
         node.cancel_manual_session(session)
         self.assertEqual([(0, 0)], outputs)
-        self.assertFalse(node._manual_travel_disc_active)
+        self.assertFalse(node._manual_command_active)
+        self.assertEqual([], node.disc_enable_pub.messages)
 
     def test_queued_reset_cannot_clear_newer_emergency(self):
         fixture = execution_fixture.ExecutionTest()

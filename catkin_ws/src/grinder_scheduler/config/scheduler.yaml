@@ -342,10 +342,9 @@ pillar_grinding:
   actual_speed_source: joint_state
   actual_speed_topic: ""
   actual_speed_joint: grinding_disc
-# 无升降机型跨区域或非任务手动行走时是否保持磨盘低速旋转。
-# 默认 false，保持原机型原有逻辑；无升降机型设为 true。
-disc_travel_spin_enabled: false
-# 非研磨行走时的磨盘转速（rpm），仅在 disc_travel_spin_enabled=true 时生效。
+# 自动去作业起点或跨区域连接段是否低速转盘。遥控轮速与此开关无关。
+disc_travel_spin_enabled: true
+# 自动连接段的磨盘转速（rpm），仅在 disc_travel_spin_enabled=true 时生效；遥控行走不联动磨盘。
 disc_travel_speed_rpm: 300
 # 当前机型是否支持磨盘升降；无升降机型设为 false 后拒绝 SL-Link 升降控制。
 disc_lift_supported: false

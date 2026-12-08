@@ -28,7 +28,8 @@ class ExecutionTest(unittest.TestCase):
                  '_set_cmd_vel_forward_runtime_active', '_stop_execution', '_reset_emergency_stop',
                  '_request_indicator_clear', '_emergency_status_tick', '_apply_control_outputs',
                  '_driver_motion_safety', '_sync_deferred_driver_emergency', '_chassis_status_callback',
-                 '_restore_indicator_reset', 'capture_control_generation', 'handle_control_command', 'cancel_manual_session'}
+                 '_restore_indicator_reset', 'capture_control_generation', 'handle_control_command', 'cancel_manual_session',
+                 '_apply_disc_state_for_path_point'}
         cls, namespace = harness.load_class(harness.SCHEDULER, names)
         class RosError(Exception):
             pass
@@ -74,7 +75,9 @@ class ExecutionTest(unittest.TestCase):
                      '_capture_task_continuation', '_finalize_task_result', '_safe_stop_motion'):
             setattr(node, name, lambda *a, **k: None)
         node._sorted_work_region_ids = lambda: ['region']
-        node._task_cover_disc_speed_rpm = lambda: 1000
+        node._task_cover_disc_speed_rpm = lambda **kw: 1000
+        node._disc_follow_path_type = True
+        node._disc_uturn_active = lambda: False
         node._apply_execution_speed_limit = lambda: True
         for name in ('task_enable_pub', 'disc_speed_pub', 'disc_enable_pub', 'work_mode_pub', 'goal_pub', 'wheel_cmd_pub'):
             safe = (lambda msg: getattr(msg, 'left_wheel_speed', 0) == 0 and getattr(msg, 'right_wheel_speed', 0) == 0) if name == 'wheel_cmd_pub' else (lambda msg: not msg.data)
@@ -250,7 +253,6 @@ class ExecutionTest(unittest.TestCase):
         node._manual_reverse_guard_sec = 0
         node._last_manual_enable_try = 0
         node.last_chassis_status = M(enabled=False)
-        node._set_manual_travel_disc_active = lambda *a, **k: None
         entered, release = threading.Event(), threading.Event()
         def enable(*a):
             entered.set()

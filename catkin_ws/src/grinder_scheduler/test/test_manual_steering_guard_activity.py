@@ -42,7 +42,8 @@ class ManualSteeringGuardActivityTest(unittest.TestCase):
             _wheel_speed_state_lock=threading.Lock(), last_wheel_speed_state=None,
             _manual_reverse_feedback_after=None, _manual_reverse_feedback_count=0,
             _manual_reverse_feedback_stamp=None,
-            last_chassis_status=Message(enabled=True), _manual_travel_disc_active=False,
+            last_chassis_status=Message(enabled=True), _disc_travel_spin_enabled=True,
+            disc_enable_pub=Publisher(), disc_speed_pub=Publisher(),
             _set_chassis_enabled=lambda _: None,
             _exec_active=False, state=SchedulerState.STOPPED,
             wheel_cmd_pub=Publisher(), status_pub=Publisher(), control_activity_pub=Publisher(),
@@ -55,7 +56,6 @@ class ManualSteeringGuardActivityTest(unittest.TestCase):
             media_streamer=Message(get_state=lambda: Message(online=False)),
             replan_requested=False, last_error="", current_path=None, _indicator_pause_reason="",
         )
-        node._set_manual_travel_disc_active = lambda active, reason: setattr(node, "_manual_travel_disc_active", active)
         source = ROOT / "catkin_ws/src/grinder_scheduler/src/grinder_scheduler/scheduler_node.py"
         for name in ("_handle_manual_drive_locked", "_manual_drive_watchdog_tick", "_publish_status",
                      "_wheel_speed_state_callback"):
@@ -82,15 +82,26 @@ class ManualSteeringGuardActivityTest(unittest.TestCase):
                     wheel = node.wheel_cmd_pub.messages[-1]
                     self.assertEqual((0, 0), (wheel.left_wheel_speed, wheel.right_wheel_speed))
                     self.assertFalse(node._manual_command_active)
-                    self.assertFalse(node._manual_travel_disc_active)
                     self.assertTrue(all(w.output == 0 for w in node._manual_drive_transition.wheels))
+
+    def test_manual_motion_and_release_leave_disc_commands_alone(self):
+        for steering, travel in ((0.0, -.4), (0.0, .4), (1.0, 0.0)):
+            with self.subTest(steering=steering, travel=travel):
+                node, _ = self.node()
+                node._handle_manual_drive_locked(0, 1.0, remote_x=steering,
+                                                 remote_y=travel, max_speed_mps=.15)
+                self.assertNotEqual((0, 0), self.wheels(node))
+                self.command(node, stop=True)
+                self.assertEqual((0, 0), self.wheels(node))
+                self.assertEqual([], node.disc_enable_pub.messages)
+                self.assertEqual([], node.disc_speed_pub.messages)
 
     def light(self, node, clock):
         node._publish_status()
         resolver = StateResolver()
         for name, value in {
             "scheduler": {"state": "STOPPED"},
-            "chassis": {"connected": True, "disc_enabled": node._manual_travel_disc_active},
+            "chassis": {"connected": True, "disc_enabled": False},
             "scheduler_emergency": False, "chassis_emergency": False,
             "activity": json.loads(node.control_activity_pub.messages[-1].data),
         }.items():

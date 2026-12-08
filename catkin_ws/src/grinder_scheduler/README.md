@@ -360,7 +360,7 @@ roslaunch grinder_scheduler scheduler.launch enable_metrics_node:=true metrics_e
 MapRegionPointResponse.work_regions[].region.process 返回各区域工艺，APP按map_id与region_id恢复各自草稿，不从邻区或地图共用值补齐。
 
 任务启动先校验参与区域工艺并复制为执行快照，从当前实际路径进度对应的区域恢复速度与RPM；缺失工艺的区域明确阻止启动，需在APP重新确认并保存。旧地图/旧区域不会自动继承先前错误的地图共用工艺或手动遥控速度。
-运行中按当前路径投影点的region/lap选择工艺，不按前视目标点提前切区。同一区域重复轮次沿用该区域工艺；连接段不切换工艺，继续原有转场磨盘策略。
+运行中按当前路径投影点的region/lap选择工艺，不按前视目标点提前切区。同一区域重复轮次沿用该区域工艺。启用 `disc_travel_spin_enabled` 时，自动连接段在导航使能前下发 `disc_travel_speed_rpm`（默认 300 RPM）并使能磨盘，进入研磨段后切到工艺转速。手动前进、后退和转向只控制轮子，磨盘通过 APP 独立控制。
 同一作业区同一遍的相邻反向作业线之间，调度匹配 `/rpp/line_corner_activity` 上报的两个 U 型换行角点。每个角点在 RPP 限速接近、制动停稳、对齐和起步阶段，按 `disc_uturn_speed_ratio` 缩放当前工艺或任务临时设定转速。默认 0.80，可在 `scheduler.yaml` 设置，单机可用 `scheduler.local.yaml` 覆盖，重启调度后生效。有效范围为 (0, 1]，1.0 表示不降速。两角之间的横向磨削按设定转速执行。磨盘静止保护继续生效，绕柱低速和实测转速恢复确认优先。
 切区先关闭轮速转发并清零，再应用区域速度与磨盘RPM，成功后恢复；失败暂停，STOP/急停可撤销在途切换。恢复任务前也先核对当前位置区域工艺。切区不重新读地图文件。
 TaskRuntimeSettings的显式临时任务参数保持更高优先级；切区更新其恢复基准，结束临时设置后回到当前区域工艺。普通遥控设置不修改区域工艺；运行/暂停期间全局底盘设置及工艺编辑仍拒绝。

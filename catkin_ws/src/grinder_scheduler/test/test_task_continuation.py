@@ -140,6 +140,7 @@ class SchedulerContinuationTest(unittest.TestCase):
         for name in ('work_mode_pub', 'disc_speed_pub', 'disc_enable_pub', 'light_pub'):
             setattr(n, name, types.SimpleNamespace(publish=mock.Mock()))
         n._task_cover_disc_speed_rpm = lambda: 1200
+        n._apply_disc_state_for_path_point = mock.Mock()
         n._apply_execution_speed_limit = mock.Mock(return_value=True)
         n._exec_mode = 'path'
         n._active_segments = [dict(start_s=0., end_s=10.), dict(start_s=10., end_s=21.)]
@@ -153,6 +154,7 @@ class SchedulerContinuationTest(unittest.TestCase):
         self.assertEqual('new_task', n.current_path.task_id)
         self.assertIs(original.points, n.current_path.points)
         self.assertEqual(1, n._activate_segment.call_args.args[0])
+        n._apply_disc_state_for_path_point.assert_called_once_with(original.points[2], initial=True)
         self.assertEqual({'earlier': 1}, n._exec_region_repeat_done)
         self.assertIsNone(n._continuation_checkpoint)
         self.assertEqual(SchedulerState.RUNNING, n.state)

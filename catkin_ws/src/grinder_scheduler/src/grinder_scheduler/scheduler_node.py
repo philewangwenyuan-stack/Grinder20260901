@@ -379,7 +379,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             min(32767, int(rospy.get_param("~disc_travel_speed_rpm", 300))),
         )
         self._disc_lift_supported = bool(rospy.get_param("~disc_lift_supported", False))
-        self._manual_travel_disc_active = False
         self._disc_last_mode = ""  # "cover" | "uturn" | "transition" | ""
         self._disc_auto_cover_desired = False
         self._init_pillar_grinding()
@@ -6148,14 +6147,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if getattr(self, "_pillar_grinding", None) is not None:
             self._begin_pillar_grinding(checkpoint.get("pillar_grinding") if checkpoint else None)
         self._set_chassis_enabled(True)
-        self._manual_travel_disc_active = False
         self._disc_last_mode = ""
         self.work_mode_pub.publish(UInt16(data=2))
-        self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
-        self.disc_enable_pub.publish(Bool(data=True))
-        with self._motion.commit():
-            self._disc_auto_cover_desired = True
-        self._reset_disc_motion_guard()
+        self._apply_disc_state_for_path_point(self.current_path.points[self.current_path_index], initial=True)
         self.light_pub.publish(Bool(data=True))
         mark("publish_chassis_disc_commands")
         mark("init_segment_cursor")
@@ -6310,12 +6304,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._begin_pillar_grinding(grinding.checkpoint())
         self._set_chassis_enabled(True)
         self._disc_last_mode = ""
-        self._manual_travel_disc_active = False
-        self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
-        self.disc_enable_pub.publish(Bool(data=True))
-        with self._motion.commit():
-            self._disc_auto_cover_desired = True
-        self._reset_disc_motion_guard()
+        self._apply_disc_state_for_path_point(self.current_path.points[self.current_path_index], initial=True)
         if not self._active_segments:
             self._rebuild_active_segments()
         with self._motion.commit():
@@ -6664,16 +6653,16 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.goal_pub.publish(self._build_navigation_goal_msg(endpoint, path_index, quat))
 
     @motion_action(cancel_result=None, replace=False)
-    def _apply_disc_state_for_path_point(self, path_point):
-        if not bool(self._disc_follow_path_type):
+    def _apply_disc_state_for_path_point(self, path_point, *, initial=False):
+        if not self._disc_follow_path_type and not initial:
             return
         if not isinstance(path_point, dict):
             return
         path_type = str(path_point.get("path_type", "") or "").strip().lower()
-        if path_type == "connection":
+        if self._disc_follow_path_type and path_type == "connection":
             target_mode = "transition"
         else:
-            target_mode = "uturn" if self._disc_uturn_active() else "cover"
+            target_mode = "uturn" if self._disc_follow_path_type and self._disc_uturn_active() else "cover"
         previous_mode = self._disc_last_mode
         if target_mode == previous_mode:
             return
@@ -6682,7 +6671,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if target_mode == "transition":
                 self._disc_auto_cover_desired = False
                 self._reset_disc_motion_guard()
-                self._publish_disc_travel_state(True, reason="connection_path")
+                rpm = self._publish_disc_travel_state(True, reason="connection_path")
             else:
                 rpm = self._task_cover_disc_speed_rpm(uturn=target_mode == "uturn")
                 self.disc_speed_pub.publish(Int16(data=rpm))
@@ -6732,10 +6721,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return False
         next_region_id = region_order[next_idx]
 
-        # Inter-region transfer uses the optional low-speed travel rotation.
+        # Stop during replanning; the new path determines the disc mode before departure.
         self._disc_auto_cover_desired = False
         self._reset_disc_motion_guard()
-        self._publish_disc_travel_state(True, reason="inter_region_transfer")
+        self._publish_disc_travel_state(False, reason="inter_region_replan")
         self.task_config.active_work_region_id = next_region_id
         rospy.loginfo(
             "Switching to next work region: from=%s to=%s (%d/%d)",
@@ -6763,11 +6752,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._begin_pillar_grinding()
         self._set_chassis_enabled(True)
         self._disc_last_mode = ""
-        self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
-        self.disc_enable_pub.publish(Bool(data=True))
-        with self._motion.commit():
-            self._disc_auto_cover_desired = True
-        self._reset_disc_motion_guard()
+        self._apply_disc_state_for_path_point(self.current_path.points[self.current_path_index], initial=True)
         self.light_pub.publish(Bool(data=True))
         self._exec_region_order = region_order
         self._exec_region_index = next_idx
@@ -6992,23 +6977,18 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     @motion_action(cancel_result=None, replace=False)
     def _publish_disc_travel_state(self, moving, reason=""):
         enabled = bool(moving) and bool(self._disc_travel_spin_enabled)
+        rpm = int(self._disc_travel_speed_rpm) if enabled else None
         if enabled:
-            self.disc_speed_pub.publish(Int16(data=int(self._disc_travel_speed_rpm)))
+            self.disc_speed_pub.publish(Int16(data=rpm))
         self.disc_enable_pub.publish(Bool(data=enabled))
         rospy.loginfo(
             "Disc travel state: enabled=%s speed_rpm=%d reason=%s",
             enabled,
-            int(self._disc_travel_speed_rpm) if enabled else 0,
+            rpm if enabled else 0,
             reason or "unspecified",
         )
 
-    @motion_action(cancel_result=None, replace=False)
-    def _set_manual_travel_disc_active(self, active, reason=""):
-        active = bool(active) and bool(self._disc_travel_spin_enabled)
-        if active == self._manual_travel_disc_active:
-            return
-        self._manual_travel_disc_active = active
-        self._publish_disc_travel_state(active, reason=reason)
+        return rpm
 
     def _update_progress(self):
         if self.current_path is None or not self.current_path.points:
@@ -8452,13 +8432,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if delivery is None or not delivery.invalidate(session):
             return
         with self._motion.lock:
-            if self._manual_command_active or getattr(self, "_manual_travel_disc_active", False):
+            if self._manual_command_active:
                 wheel = WheelSpeedCommand()
                 wheel.left_wheel_speed = wheel.right_wheel_speed = 0
                 self.wheel_cmd_pub.publish(wheel)
                 self._manual_command_active = False
                 self._manual_last_left_cmd = self._manual_last_right_cmd = 0
-                self._set_manual_travel_disc_active(False, reason="manual_session_end")
 
     def handle_control_command(self, payload, parsed_request=None, control_generation=None, manual_ticket=None,
                                connection_valid=None):
@@ -8662,7 +8641,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self._manual_command_active = False
                 self._manual_last_left_cmd = self._manual_last_right_cmd = 0
                 self._manual_reverse_until = 0.0
-                self._manual_travel_disc_active = False
                 self.state = SchedulerState.STOPPED
                 if not bench_reset:
                     self._driver_emergency_deferred = False
@@ -8705,7 +8683,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._task_stop_reason = "emergency_stop"
         self._manual_command_active = False
         self._manual_last_left_cmd = self._manual_last_right_cmd = 0
-        self._manual_travel_disc_active = False
         persisted = self._motion.persist()
         if getattr(self, "_field_log", None) is not None:
             self._record_field_event("emergency_stop", persisted=persisted)
@@ -8830,13 +8807,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self._set_chassis_enabled(True)
         with self._manual_drive_lock:
             self._motion.check()
-            non_task_manual = self.state != SchedulerState.RUNNING or not self._exec_active
-            if non_task_manual and moving:
-                # Start the disc before wheel motion on lift-less machines.
-                self._set_manual_travel_disc_active(True, reason="manual_drive_start")
-            elif not non_task_manual:
-                # A stale manual-session flag must not disable a running task's disc.
-                self._manual_travel_disc_active = False
             with self._motion.commit():
                 # Publish and activity bookkeeping form one short commit: a
                 # disconnect cannot miss a command published just before its flag.
@@ -8845,8 +8815,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self._manual_last_right_cmd = int(wheel.right_wheel_speed)
                 self._manual_last_command_monotonic = time.monotonic()
                 self._manual_command_active = bool(moving)
-            if non_task_manual and not moving:
-                self._set_manual_travel_disc_active(False, reason="manual_drive_stop")
 
     def _manual_drive_watchdog_tick(self, _event):
         with self._manual_drive_lock:
@@ -8870,7 +8838,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if transition is not None:
                 transition.reset()
             self._manual_command_active = False
-            self._set_manual_travel_disc_active(False, reason="manual_drive_watchdog")
         rospy.logwarn(
             "Manual drive watchdog stopped stale motion: age_ms=%.1f timeout_ms=%.1f",
             age_sec * 1000.0,
