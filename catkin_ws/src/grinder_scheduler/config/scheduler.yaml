@@ -357,7 +357,7 @@ disc_resume_linear_threshold: 0.02
 # 判断“恢复运动”的角速度阈值（rad/s）：angular 大于该值则允许恢复磨盘
 disc_resume_angular_threshold: 0.03
 # 静止保持时间（秒）：连续静止超过该时间才关闭磨盘
-disc_stop_hold_sec: 1.0
+disc_stop_hold_sec: 3.0
 # 磨盘最小启停间隔（秒）：避免短暂停顿导致频繁启停
 disc_switch_min_interval: 2.0
 # cmd_vel 超时时间（秒）：超过该时间没收到 cmd_vel，则按静止处理
