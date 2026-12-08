@@ -180,10 +180,26 @@ def work_scope(point):
     return None
 
 
+def _drawing_pillar_bounds(foundations, max_extent):
+    for foundation in foundations:
+        points = [(float(point["x"]), float(point["y"])) for point in foundation["points"]]
+        if len(points) < 3 or not all(math.isfinite(v) for point in points for v in point):
+            continue
+        xs, ys = zip(*points)
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        # Size is measured on the drawing itself; allowance only widens the search area.
+        if not 0 < max(x1 - x0, y1 - y0) <= max_extent:
+            continue
+        margin = (max(0.0, float(foundation.get("inflation_m", 0.0)))
+                  + max(0.0, float(foundation.get("geometry_error_m", 0.0))))
+        yield x0 - margin, y0 - margin, x1 + margin, y1 + margin
+
+
 def plan_grinding(points, grid, map_info, settings, inflation_m, max_extent, speed_limit,
-                  skip_first_edge=False, *, work_axis_deg_by_region):
+                  skip_first_edge=False, *, work_axis_deg_by_region, drawing_foundations=()):
     """Find where a later pass approaches and follows an earlier work line around a pillar."""
     pillars = isolated_pillars(grid, map_info, max_extent)
+    pillars += tuple(_drawing_pillar_bounds(drawing_foundations, max_extent))
     if not pillars or not settings.geometry_ready:
         return GrindingPlan((), (), pillars, speed_limit)
     pad = inflation_m + settings.width / 2.0 + float(map_info["resolution"])

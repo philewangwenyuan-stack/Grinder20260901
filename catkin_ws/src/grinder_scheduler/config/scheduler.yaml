@@ -214,7 +214,7 @@ output_point_spacing: 0.3
 # 角度对齐后的柱子外接矩形膨胀距离（米）
 aligned_obstacle_inflation: 0.7
 # 柱子识别的最大边长（米），超过后按墙体处理
-aligned_obstacle_max_extent: 3.0
+aligned_obstacle_max_extent: 4.0
 # 绕柱外推锚点的进入/退出角度（度）
 obstacle_corner_angle_deg: 45.0
 # 柱子膨胀范围外追加的避让距离（米）

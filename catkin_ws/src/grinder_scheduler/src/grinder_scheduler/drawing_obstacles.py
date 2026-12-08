@@ -174,6 +174,15 @@ def validate_payload(payload, binding, pose=None):
     return checks
 
 
+def planning_foundations(regions):
+    """Select the drawing obstacles marked for avoidance in this request."""
+    return [
+        region for region in regions
+        if isinstance(region, dict) and region.get("source") == "drawing"
+        and region.get("enabled", True) and int(region.get("drawing_action", 0)) == 0
+    ]
+
+
 def foundation_mask(shape, map_info, regions):
     """Conservative rasterization on a new request-owned array, no vertex clamping."""
     mask = np.zeros(shape, dtype=np.uint8)

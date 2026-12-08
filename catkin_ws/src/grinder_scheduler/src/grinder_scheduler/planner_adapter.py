@@ -11,7 +11,7 @@ from pathlib import Path as FsPath
 import cv2
 import numpy as np
 from grinder_scheduler.path_geometry import compact_planner_polyline
-from grinder_scheduler.drawing_obstacles import foundation_mask
+from grinder_scheduler.drawing_obstacles import foundation_mask, planning_foundations
 import rospy
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Path as NavPath
@@ -110,9 +110,7 @@ class PlannerAdapter:
             return None
 
     def plan(self, task_id, composed_grid, map_info, task_config):
-        foundations = [r for r in getattr(task_config, "obstacle_regions", [])
-            if isinstance(r, dict) and r.get("source") == "drawing"
-            and r.get("enabled", True) and int(r.get("drawing_action", 0)) == 0]
+        foundations = planning_foundations(getattr(task_config, "obstacle_regions", []))
         if not foundations:
             return self._plan_without_drawing(task_id, composed_grid, map_info, task_config)
         mask = foundation_mask(composed_grid.shape[:2], map_info, foundations)
@@ -179,7 +177,7 @@ class PlannerAdapter:
                 getattr(task_config, "aligned_obstacle_inflation", 0.7), 0.0
             ),
             aligned_obstacle_max_extent=max(
-                getattr(task_config, "aligned_obstacle_max_extent", 3.0), 0.01
+                getattr(task_config, "aligned_obstacle_max_extent", 4.0), 0.01
             ),
             obstacle_corner_angle_deg=min(
                 max(getattr(task_config, "obstacle_corner_angle_deg", 45.0), 0.01), 89.99

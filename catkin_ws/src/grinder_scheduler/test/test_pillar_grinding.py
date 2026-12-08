@@ -87,6 +87,33 @@ def sample_path(points, s):
 
 
 class PillarPlanTest(unittest.TestCase):
+    def test_drawing_foundation_uses_unpadded_size_limit_and_produces_repeats(self):
+        from grinder_scheduler.drawing_obstacles import planning_foundations
+
+        grid = np.zeros((240, 240), dtype=np.uint8)
+        info = {"resolution": .05, "origin_x": -6.0, "origin_y": -6.0}
+        points = [
+            dict(x=x, y=y, path_type="floor__lap_1")
+            for x, y in [(-5.0, -2.95), (5.0, -2.95), (5.0, -3.05), (-5.0, -3.05)]
+        ]
+        foundation = dict(source="drawing", enabled=True, inflation_m=.30,
+                          points=[dict(x=x, y=y) for x, y in
+                                  [(-1.905, -1.905), (1.905, -1.905),
+                                   (1.905, 1.905), (-1.905, 1.905)]])
+
+        def plan(limit, region):
+            return plan_grinding(points, grid, info, SETTINGS, .70, limit, SPEED_LIMIT,
+                                 work_axis_deg_by_region={"floor": 0.0},
+                                 drawing_foundations=planning_foundations([region]))
+
+        table = plan(4.0, foundation)
+        self.assertEqual(1, len(table.pillars))
+        self.assertAlmostEqual(4.41, table.pillars[0][2] - table.pillars[0][0])
+        self.assertGreater(table.low_m, 0)
+        self.assertEqual(0, plan(3.0, foundation).candidate_m)
+        self.assertEqual(0, plan(4.0, dict(foundation, drawing_action=1)).candidate_m)
+        self.assertFalse(np.any(grid))
+
     def test_ab_boundaries_on_the_slopes_and_path_unchanged(self):
         points, _, _ = pillar_fixture()
         original = copy.deepcopy(points)

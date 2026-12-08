@@ -7,6 +7,7 @@ import rospy
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Int16
 
+from grinder_scheduler.drawing_obstacles import planning_foundations
 from grinder_scheduler.pillar_grinding import (
     DiscFeedback, FEEDBACK_AGE_S, GrindingExecution, GrindingSettings, POSE_AGE_S,
     ProgressSample, plan_grinding, work_scope,
@@ -64,7 +65,8 @@ class PillarGrindingMixin:
                 self.current_path.points, grid, info, runtime.settings,
                 max(task.inflation_radius, task.aligned_obstacle_inflation) + task.obstacle_avoidance_distance,
                 task.aligned_obstacle_max_extent, speed_limit, skip_first_edge,
-                work_axis_deg_by_region=self.current_path.work_axis_deg_by_region)
+                work_axis_deg_by_region=self.current_path.work_axis_deg_by_region,
+                drawing_foundations=planning_foundations(task.obstacle_regions))
             self.current_path.pillar_grinding = plan
             rospy.loginfo("Pillar grinding: mode=%s pillars=%d candidate=%.3fm low=%.3fm",
                           runtime.settings.mode, len(plan.pillars), plan.candidate_m, plan.low_m)

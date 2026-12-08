@@ -76,7 +76,7 @@ class TaskConfigModel:
     endpoint_margin: float = 2.0
     output_point_spacing: float = 0.3  # Legacy protocol field; global routes remain sparse.
     aligned_obstacle_inflation: float = 0.7
-    aligned_obstacle_max_extent: float = 3.0
+    aligned_obstacle_max_extent: float = 4.0
     obstacle_corner_angle_deg: float = 45.0
     obstacle_avoidance_distance: float = 0.0
     current_pose: Dict = field(default_factory=dict)
