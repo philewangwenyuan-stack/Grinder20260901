@@ -2121,7 +2121,7 @@ TaskRuntimeSettings的显式临时任务参数保持更高优先级；切区更�
 `disc_speed_full_scale_rpm=1500`，实际RPM需标定。单写和整块写都转换，左右轮不变。
 接口与故障采集范围见[底盘说明](catkin_ws/src/grinder_chassis_driver/README.md#hongtu-磨盘写入单位与故障采集)。
 
-## 说明
+## 说明 录包
 source /opt/ros/noetic/setup.bash
 source /home/ztl/work/Grinder/catkin_ws/devel/setup.bash
 
@@ -2154,3 +2154,12 @@ rosbag record --split --size=512 --buffsize=256 -O "$REC_DIR/field" \
   /move_base/status /rpp/collision_detail /rpp/collision_imminent \
   /super_lio/localization_status /super_lio/registration_diagnostics \
   /diagnostics
+
+## 单独编译RPP 
+cd /home/ztl/work/Grinder/catkin_ws
+source /opt/ros/noetic/setup.bash
+
+catkin_make -DCMAKE_BUILD_TYPE=Release \
+  -DPYTHON_EXECUTABLE=/usr/bin/python3 \
+  -j4 -l4 \
+  --make-args regulated_pure_pursuit_controller
