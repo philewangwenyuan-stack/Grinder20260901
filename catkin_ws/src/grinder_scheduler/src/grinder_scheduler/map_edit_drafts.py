@@ -13,6 +13,8 @@ import uuid
 from grinder_scheduler.drawing_scheduler import DrawingObstacleMixin
 
 _INIT_LOCK = threading.Lock()
+# Version 2 guarantees that RESTART replaces an already-running mapping session.
+_MAP_DRAFT_FEATURE_VERSION = 2
 
 
 class MapEditDraftStore:
@@ -136,7 +138,7 @@ class MapEditDraftMixin(DrawingObstacleMixin):
     def handle_map_draft_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapDraftRequest.FromString(payload)
-        response = pb.MapDraftResponse(request_id=request.request_id, feature_version=1)
+        response = pb.MapDraftResponse(request_id=request.request_id, feature_version=_MAP_DRAFT_FEATURE_VERSION)
         try:
             if not request.request_id:
                 raise ValueError("地图草稿操作缺少请求编号")
@@ -147,6 +149,9 @@ class MapEditDraftMixin(DrawingObstacleMixin):
                     if request.request_id not in store.data["restarts"]:
                         self._prepare_for_map_mode_switch("edit_draft_restart")
                         self._ensure_super_lio_proxies()
+                        stopped = self._super_lio_stop_proxy()
+                        if not stopped.success:
+                            raise ValueError(stopped.message or "停止当前建图失败")
                         started = self._super_lio_start_mapping_proxy()
                         if not started.success:
                             raise ValueError(started.message)

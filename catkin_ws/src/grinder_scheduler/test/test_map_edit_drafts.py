@@ -20,7 +20,8 @@ class Node(MapEditDraftMixin):
         self._persist_state_enabled = True
         self._map_mode_delete_lock = threading.Lock()
         self._map_registry = {}
-        self.map_id = "LIVE_MAP"
+        self._live_map_id = "LIVE_MAP"
+        self.map_id = self._live_map_id
         self.version = 0
         self.save_calls = self.starts = self.stops = self.uploads = 0
         self.map_service = SimpleNamespace(get_map_version=lambda: self.version, save_local_state=self.save_state,
@@ -157,13 +158,57 @@ class MapEditDraftTests(unittest.TestCase):
 
     def test_restart_retains_old_draft_and_is_idempotent(self):
         old = self.freeze().map_id
-        operation(self.node, pb.MAP_DRAFT_RESTART, "restart")
-        operation(self.node, pb.MAP_DRAFT_RESTART, "restart")
+        for _ in range(2):
+            reply = operation(self.node, pb.MAP_DRAFT_RESTART, "restart")
+            self.assertEqual(reply.result, pb.RESULT_SUCCESS, reply.message)
         self.assertEqual(self.node.starts, 1)
+        self.assertEqual(self.node.stops, 1)
         self.assertFalse(operation(self.node, pb.MAP_DRAFT_QUERY).exists)
         self.assertIn(old, self.node._edit_drafts().data["items"])
         new = operation(self.node, pb.MAP_DRAFT_FREEZE, "new-freeze")
         self.assertNotEqual(new.binding.map_id, old)
+
+    def test_restart_stops_live_mapping_before_starting_new_scan(self):
+        mapping_generation = 1
+
+        def stop():
+            nonlocal mapping_generation
+            mapping_generation = 0
+            return self.node.stop()
+
+        def start():
+            nonlocal mapping_generation
+            self.assertEqual(mapping_generation, 0)
+            mapping_generation = 2
+            return self.node.start()
+
+        self.node._super_lio_stop_proxy = stop
+        self.node._super_lio_start_mapping_proxy = start
+
+        capabilities = operation(self.node, pb.MAP_DRAFT_QUERY, "check-restart-support")
+        self.assertGreaterEqual(capabilities.feature_version, 2)
+        self.assertEqual(mapping_generation, 1)
+
+        reply = operation(self.node, pb.MAP_DRAFT_RESTART, "live-restart")
+
+        self.assertEqual(reply.result, pb.RESULT_SUCCESS, reply.message)
+        self.assertEqual(reply.feature_version, capabilities.feature_version)
+        self.assertEqual(mapping_generation, 2)
+
+    def test_restart_stop_failure_keeps_draft_and_allows_retry(self):
+        old = self.freeze().map_id
+        self.node._super_lio_stop_proxy = lambda: SimpleNamespace(success=False, message="stop failed")
+
+        reply = operation(self.node, pb.MAP_DRAFT_RESTART, "restart")
+
+        self.assertNotEqual(reply.result, pb.RESULT_SUCCESS)
+        self.assertEqual(reply.message, "stop failed")
+        self.assertEqual(self.node.starts, 0)
+        self.assertEqual(operation(self.node, pb.MAP_DRAFT_QUERY).binding.map_id, old)
+
+        self.node._super_lio_stop_proxy = self.node.stop
+        retry = operation(self.node, pb.MAP_DRAFT_RESTART, "restart")
+        self.assertEqual(retry.result, pb.RESULT_SUCCESS, retry.message)
 
     def test_query_is_read_only_and_resume_recovers_from_disk(self):
         old = self.freeze()
