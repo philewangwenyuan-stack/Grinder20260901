@@ -56,6 +56,10 @@ public:
 
 private:
   void process();
+  bool handleSensorTimeReset();
+  bool time_anchor_pending_ = true;
+  unsigned long sensor_time_generation_ = 0;
+  double last_output_time_ = 0.0;
 
   bool kf_init();
   bool map_init();

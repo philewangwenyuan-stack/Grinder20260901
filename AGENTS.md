@@ -54,6 +54,7 @@ MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
 | 调度配置启动预检 | `catkin_ws/scripts/check_scheduler_config.py` | `scripts/scheduler_config.sh`、`start_grinder_stack.sh`、`start_grinder_super_lio_base.sh`、`start_grinder_sim.sh` |
 | Super-LIO 源码与上游版本 | `catkin_ws/src/localization/Super-LIO/UPSTREAM.md` | 同目录 `LICENSE`、`src/super_lio/`、`src/basic/`；普通源码，无子模块初始化步骤 |
 | Super-LIO 每帧迭代收敛诊断 | `catkin_ws/src/localization/Super-LIO/src/super_lio/src/lio/ESKF.cpp` | `include/lio/ESKF.h` 保存迭代记录；`src/apps/relocation.cpp` 输出 `/super_lio/registration_diagnostics`；字段说明见 `UPSTREAM.md` |
+| Super-LIO 重定位时间回退与进程退出 | Super-LIO `include/lio/localization_time.h`、`src/lio/ROSWrapper.cpp`、`src/apps/relocation.cpp` | 连续雷达/IMU 时间括区后才发布，时间中断撤销就绪；调度 `super_lio_mode_manager.py` 监测定位子进程退出；`test_livox_scan_ros.cpp`、`test_super_lio_mode_manager.py` |
 | Super-LIO IMU 到运动中心位姿、速度与协方差换算 | `catkin_ws/src/localization/Super-LIO/src/super_lio/include/lio/base_kinematics.h` | `src/lio/ROSWrapper.cpp` 发布底盘状态；`src/apps/relocation.cpp` 换算底盘初始位姿；`test/test_base_kinematics.cpp`；标定参数与验证见 `UPSTREAM.md` |
 | Super-LIO 内部轮速融合（默认关闭） | `catkin_ws/src/localization/Super-LIO/src/super_lio/src/lio/wheel_ros.cpp`、`wheel_eskf.cpp` | `include/lio/wheel_fusion.h`、`src/lio/wheel_math.cpp`；底盘有效观测 `/chassis/wheel_twist`；调度 `config/super_lio.yaml` 两模式及两观测开关；`test/test_wheel*.cpp`、底盘 `test_wheel_feedback.py`、调度 `test_super_lio_wheel_config.py` |
 | 地图编辑、区域叠加、预览、持久化 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/map_service.py` | `scheduler_node.py` 中 `handle_map_*`、`_map_*` |

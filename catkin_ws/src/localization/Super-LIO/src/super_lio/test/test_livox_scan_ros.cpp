@@ -30,6 +30,73 @@ static float rangeAt(const sensor_msgs::LaserScan& scan, double angle) {
   return range;
 }
 
+static void testLocalizationTime(ros::NodeHandle& nh, const livox_ros_driver2::CustomMsg& scene) {
+  g_lidar_topic = "/test/localization_time/lidar";
+  g_imu_topic = "/test/localization_time/imu";
+  ROSWrapper guarded(true);
+  auto guarded_filter = std::make_shared<ESKF>();
+  guarded_filter->SetInitialConditions(ESKF::Options(), V3::Zero(), V3::Zero(), 1.0, V3(0, 0, -9.8));
+  guarded_filter->SetX(SysState(-1.0));
+  guarded.setESKF(guarded_filter);
+  auto guarded_lidar = nh.advertise<livox_ros_driver2::CustomMsg>(g_lidar_topic, 10);
+  auto guarded_imu = nh.advertise<sensor_msgs::Imu>(g_imu_topic, 10);
+  for (int i = 0; i < 100 && (!guarded_lidar.getNumSubscribers() ||
+                            !guarded_imu.getNumSubscribers()); ++i) pump(guarded);
+  assert(guarded_lidar.getNumSubscribers() && guarded_imu.getNumSubscribers());
+  auto send_imu = [&](double stamp) {
+    sensor_msgs::Imu imu;
+    imu.header.stamp.fromSec(stamp);
+    imu.linear_acceleration.z = 9.8;
+    guarded_imu.publish(imu);
+    pump(guarded);
+  };
+  auto send_scan = [&](double stamp) {
+    auto scan = scene;
+    scan.header.stamp.fromSec(stamp);
+    guarded_lidar.publish(scan);
+    pump(guarded);
+  };
+  MeasureGroup scan;
+  send_scan(100.0);
+  send_imu(100.004);
+  assert(!guarded.sync_measure(scan));  // No IMU on the left side of the scan.
+  assert(guarded_filter->GetTime() < 0.0);
+  send_imu(100.03);
+  send_imu(99.90);                      // One delayed packet.
+  assert(guarded.localizationTimeGeneration() == 0);
+  send_scan(100.04);
+  send_imu(100.045);
+  assert(!guarded.sync_measure(scan));  // No right bracket yet.
+  send_imu(100.05);
+  assert(guarded.sync_measure(scan));
+  assert(scan.imu.size() >= 2 && scan.imu.front().secs <= scan.lidar.start_time
+         && scan.imu.back().secs >= scan.lidar.end_time);
+  guarded_filter->AnchorLocalizationTime(scan.imu.front());
+  guarded_filter->SetObsTime(scan.lidar.end_time);
+  for (const auto& imu : scan.imu) guarded_filter->Predict(imu);
+  assert(guarded_filter->GetTime() == scan.lidar.end_time);
+  send_imu(90.0);
+  send_imu(90.005);
+  assert(guarded.localizationTimeGeneration() == 0);
+  send_imu(90.01);
+  assert(guarded.localizationTimeGeneration() == 1 && !guarded.sync_measure(scan));
+  send_scan(90.02);
+  send_imu(90.025);
+  send_imu(90.03);
+  assert(guarded.sync_measure(scan));
+  assert(scan.imu.front().secs < 91.0 && scan.imu.back().secs < 91.0);
+  guarded_filter->AnchorLocalizationTime(scan.imu.front());
+  guarded_filter->SetObsTime(scan.lidar.end_time);
+  for (const auto& imu : scan.imu) guarded_filter->Predict(imu);
+  assert(guarded_filter->GetTime() == scan.lidar.end_time);
+  send_scan(90.05);
+  send_imu(90.21);
+  assert(!guarded.sync_measure(scan) && guarded.localizationTimeGeneration() == 2);
+  send_scan(90.22);
+  send_imu(90.23);
+  assert(guarded.sync_measure(scan) && scan.imu.front().secs > 90.1);
+}
+
 int main(int argc, char** argv) {
   ros::init(argc, argv, "livox_scan_ros_test");
   ros::NodeHandle nh;
@@ -166,8 +233,12 @@ int main(int argc, char** argv) {
   assert(std::isinf(rangeAt(*latest, -3 * M_PI / 4)));
   assert(std::abs(rangeAt(*latest, std::atan2(0.2f, -2.0f)) - std::hypot(2.0, 0.2)) < 1e-5);
   assert(std::abs(latest->ranges.front() - 2.0f) < 1e-5 && std::isinf(latest->ranges.back()));
+
+  if (!require_observer) testLocalizationTime(nh, scene);
+
   // Legacy function-static publishers outlive wrapper's private callback
   // queue. Stop ROS while that queue is alive, before local/static teardown.
   ros::shutdown();
-  std::cout << "Livox ROS replay: scan filtering/projection and unchanged LIO points/timing passed" << std::endl;
+  std::cout << "Livox ROS replay: scan filter and projection passed" << std::endl;
+  if (!require_observer) std::cout << "Localization time recovery passed" << std::endl;
 }

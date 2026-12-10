@@ -291,3 +291,11 @@ After a Linux/ROS rebuild, replay a bag with the measured calibration and check
 the TF closure against IMU/laser world points, map/cloud alignment at 0 and 30
 degrees, base-center position during rotation, initial-pose reference, and
 loop-cloud reprojection. Reuse prior maps before considering any remapping.
+
+## 重定位时间同步恢复
+
+重定位模式先验证雷达和 IMU 时间戳。单独的乱序或重复时间戳会被丢弃。某路连续三个递增样本仍早于已接收的时间，或 IMU 时间相邻间隔超过 100 ms 时，定位撤销就绪并重新同步。时间回退或间隔过大的日志记录前后原始时间戳。建图的同步入口继续使用原有处理。
+
+定位只处理有前后 IMU 样本覆盖的扫描。首次重定位或时间中断后，滤波器从有效 IMU 样本建立时间基准。发布前检查滤波时间已到达扫描末尾，且相对上次发布递增。恢复仍需通过原有定位质量检查，已暂停任务需要人工继续。
+
+托管定位进程异常退出时，模式管理器上报终止状态和退出码，APP 通过现有重定位状态接口结束等待。测试覆盖 `test_livox_scan_ros.cpp` 的合成时间回退与间断回放，以及 `test_super_lio_mode_manager.py` 的异常退出、旧样本隔离与重新就绪。

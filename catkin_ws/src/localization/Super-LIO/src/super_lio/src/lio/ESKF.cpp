@@ -78,6 +78,20 @@ void ESKF::SetX(const SysState& x) {
   fw_v_ = v_;
 }
 
+void ESKF::AnchorLocalizationTime(const IMUData& anchor) {
+  // Keep the map pose as the registration guess. Old IMU history and motion
+  // estimates are not valid across a sensor clock reset.
+  auto state = GetSysState();
+  state.timestamp = anchor.secs;
+  state.v.setZero();
+  SetX(state);
+  current_obs_time_ = last_obs_time_ = anchor.secs;
+  last_imu_ = forward_last_imu_ = anchor;
+  forward_time_ = anchor.secs;
+  body_omega_.setZero();
+  raw_body_omega_.setZero();
+  global_acc_.setZero();
+}
 
 void ESKF::BuildNoise(const Options& options) {
   double et = options.gyro_var_;

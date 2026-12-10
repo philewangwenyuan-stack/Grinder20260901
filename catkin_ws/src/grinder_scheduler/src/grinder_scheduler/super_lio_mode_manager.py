@@ -62,6 +62,17 @@ class SuperLioShutdownTimeout(RuntimeError):
         super().__init__("Super-LIO shutdown timed out; residual nodes: {}".format(", ".join(self.residual_nodes)))
 
 
+class _RelocationProcessListener:
+    def __init__(self):
+        self.exit = None
+
+    def process_died(self, process_name, exit_code):
+        if re.fullmatch(r"/?relocation_node-\d+", process_name):
+            # roslaunch calls this on its monitor thread, including during
+            # operations where the main thread owns the manager lock.
+            self.exit = (process_name, exit_code)
+
+
 class SuperLioModeManager:
     IDLE = "IDLE"
     STARTING = "STARTING"
@@ -102,6 +113,7 @@ class SuperLioModeManager:
         self._odom_event = threading.Event()
         self._map_event = threading.Event()
         self._launch_parent = None
+        self._relocation_process_listener = None
         self._owned_mode = ""
         self._owned_node_uris = {}
         self._expected_owned_node_names = set()
@@ -115,6 +127,7 @@ class SuperLioModeManager:
         self._pending_odom = deque(maxlen=32)
         self._quality_samples = deque(maxlen=32)
         self._last_quality_stamp = 0.0
+        self._sensor_time_generation = 0
         self._last_good_pose = None
         self._last_good_pose_stamp = 0.0
         self._localization_world_frame = "map"
@@ -315,6 +328,16 @@ class SuperLioModeManager:
         self._message = reason
 
     def _refresh_localization_health_locked(self):
+        if self._owned_mode == "localization" and self._state in (
+            self.LOCALIZING, self.RELOCALIZING, self.READY
+        ):
+            failure = self._relocation_exit_message()
+            if failure:
+                self._invalidate_localization("localization_process_exited")
+                self._state = self.ERROR
+                self._message = failure
+                rospy.logerr("%s", failure)
+                return
         if self._owned_mode != "localization" or not self._initial_pose_received or self._state not in (self.RELOCALIZING, self.READY):
             return
         reason = ""
@@ -330,7 +353,8 @@ class SuperLioModeManager:
             reason = "registration_diagnostics_stale"
         if not reason and not self._tf_is_valid(timeout_sec=0.0):
             reason = "map_to_base_tf_invalid"
-        if reason and (self._localization_ready or self._localization_reason != reason):
+        if (reason and self._localization_reason != "sensor_time_discontinuity"
+                and (self._localization_ready or self._localization_reason != reason)):
             self._invalidate_localization(reason)
 
     def _localization_status_tick(self, _event):
@@ -379,6 +403,12 @@ class SuperLioModeManager:
         with self._health_lock:
             samples = self._stream_samples.get(topic)
             if samples is not None:
+                if (getattr(self, "_owned_mode", "") == "localization"
+                        and topic in ("/livox/imu", "/livox/lidar")
+                        and samples and stamp <= samples[-1][1]):
+                    # Match the localization input guard. A rejected frame
+                    # must not refresh the stream until it advances or resets.
+                    return
                 samples.append((time.monotonic(), stamp))
 
     @staticmethod
@@ -422,6 +452,20 @@ class SuperLioModeManager:
     def _diagnostics_callback(self, message):
         arrival = time.monotonic()
         matched = []
+        if any(str(status.name).strip("/") == "super_lio_registration"
+               and getattr(status, "message", "") == "sensor_time_discontinuity" for status in message.status):
+            with self._lock:
+                if self._owned_mode == "localization" and self._state in (self.RELOCALIZING, self.READY):
+                    with self._health_lock:
+                        self._sensor_time_generation = getattr(self, "_sensor_time_generation", 0) + 1
+                        self._pending_odom.clear()
+                        self._quality_samples.clear()
+                        for samples in self._stream_samples.values():
+                            samples.clear()
+                        self._last_quality_stamp = 0.0
+                    self._invalidate_localization("sensor_time_discontinuity")
+                    self._message = "传感器时间中断，等待重新同步"
+            return
         with self._health_lock:
             for status in message.status:
                 if str(status.name).strip("/") != "super_lio_registration":
@@ -431,6 +475,7 @@ class SuperLioModeManager:
                     quality = {
                         "stamp": self._stamp_sec(message),
                         "arrival": arrival,
+                        "time_generation": getattr(self, "_sensor_time_generation", 0),
                         "ok": int(status.level) == 0,
                         "fitness": float(values.get("fitness_m2", "nan")),
                         "inlier_ratio": float(values.get("inlier_ratio", "nan")),
@@ -595,6 +640,7 @@ class SuperLioModeManager:
                 self._owned_mode != "localization"
                 or not self._initial_pose_received
                 or self._state not in (self.RELOCALIZING, self.READY)
+                or quality.get("time_generation", 0) != getattr(self, "_sensor_time_generation", 0)
             ):
                 return
             self._last_quality_arrival = time.monotonic()
@@ -867,10 +913,13 @@ class SuperLioModeManager:
         self._assert_no_unowned_nodes()
         uuid = roslaunch.rlutil.get_or_generate_uuid(None, False)
         roslaunch.configure_logging(uuid)
+        listener = _RelocationProcessListener() if owned_mode == "localization" else None
         parent = roslaunch.parent.ROSLaunchParent(
-            uuid, [(launch_file, list(arguments))], force_screen=bool(os.environ.get("ROS_LOG_DIR")))
+            uuid, [(launch_file, list(arguments))], force_screen=bool(os.environ.get("ROS_LOG_DIR")),
+            process_listeners=[listener] if listener is not None else None)
         parent.start()
         self._launch_parent = parent
+        self._relocation_process_listener = listener
         self._owned_mode = owned_mode
         self._expected_owned_node_names = set(
             self._MAPPING_NODES if owned_mode == "mapping" else self._LOCALIZATION_NODES
@@ -879,9 +928,32 @@ class SuperLioModeManager:
         self._accept_new_owned_node_uris = True
         self._refresh_owned_node_uris()
 
+    def _relocation_exit_message(self):
+        listener = getattr(self, "_relocation_process_listener", None)
+        if listener is None:
+            return ""
+        exited = listener.exit
+        if exited is None:
+            # roslaunch attaches listeners after starting children. Cover a
+            # process that exited during that initial window.
+            _, dead = self._launch_parent.pm.get_process_names_with_spawn_count()
+            exited = next(((name, None) for name, _ in dead
+                           if re.fullmatch(r"/?relocation_node-\d+", name)), None)
+        if exited is None:
+            return ""
+        name, code = exited
+        detail = "未知" if code is None else str(code)
+        return "定位进程异常退出，请重新定位（{}，退出码 {}）".format(name, detail)
+
+    def _assert_relocation_process_running(self):
+        failure = self._relocation_exit_message()
+        if failure:
+            raise RuntimeError(failure)
+
     def _stop_owned_launch(self):
         parent = self._launch_parent
         self._state = self.STOPPING
+        self._relocation_process_listener = None
         self._refresh_owned_node_uris()
         self._accept_new_owned_node_uris = False
         if parent is not None:
@@ -947,6 +1019,7 @@ class SuperLioModeManager:
             else time.monotonic() + self._startup_timeout
         )
         while not rospy.is_shutdown():
+            self._assert_relocation_process_running()
             remaining = deadline - time.monotonic()
             if remaining <= 0.0:
                 raise RuntimeError(
@@ -972,6 +1045,7 @@ class SuperLioModeManager:
             else time.monotonic() + self._startup_timeout
         )
         while not rospy.is_shutdown():
+            self._assert_relocation_process_running()
             self._refresh_owned_node_uris()
             if predicate():
                 return

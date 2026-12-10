@@ -113,6 +113,7 @@ public:
   BASIC::SE3 GetSE3() const { return BASIC::SE3(R_, p_); }
 
   void SetObsTime(const double obs_time) { current_obs_time_ = obs_time; }
+  void AnchorLocalizationTime(const IMUData& anchor);
   void SetLastObsTime(const double obs_time) { last_obs_time_ = obs_time; }
 
   void SetX(const SysState& x);

@@ -43,6 +43,7 @@
 #include "common/ds.h"
 
 #include "ESKF.h"
+#include "localization_time.h"
 #include "OctVoxMap/OctVoxMap.hpp"
 
 #include "super_lio/GetMap.h"
@@ -61,10 +62,12 @@ void livox2pcl(const livox_ros_driver2::CustomMsg::ConstPtr& msg, BASIC::CloudPt
 
 class ROSWrapper{
 public:
-  ROSWrapper();
+  explicit ROSWrapper(bool guard_localization_time = false);
   ~ROSWrapper();
   using Ptr = std::unique_ptr<ROSWrapper>;
   bool sync_measure(MeasureGroup&);
+  unsigned long localizationTimeGeneration() const { return localization_time_generation_; }
+  void setLocalizationForwardReady(bool ready) { localization_forward_ready_ = ready; }
   bool mappingFrozen() const { return mapping_frozen_; }
   void spinOnce(){
     self_queue_.callAvailable();
@@ -86,6 +89,9 @@ public:
     lidar_pushed_ = false;
     last_timestamp_imu_ = -1.0;
     last_timestamp_lidar_ = -1.0;
+    imu_time_sequence_ = LocalizationTimeSequence();
+    lidar_time_sequence_ = LocalizationTimeSequence();
+    localization_forward_ready_ = false;
   }
 
   void pub_odom(const NavState& state, bool re_path);
@@ -116,6 +122,15 @@ public:
   void get3DCloud(BASIC::CloudPtr& pc);
  
 private:
+  bool acceptLocalizationStamp(LocalizationTimeSequence& sequence, double stamp, const char* source);
+  void enqueueLidar(const LidarData& data);
+  bool syncLocalizationMeasure(MeasureGroup& meas);
+  const bool guard_localization_time_;
+  LocalizationTimeSequence imu_time_sequence_;
+  LocalizationTimeSequence lidar_time_sequence_;
+  unsigned long localization_time_generation_ = 0;
+  bool localization_forward_ready_ = false;
+
   void setupWheelFusion();
   void wheelHandler(const geometry_msgs::TwistWithCovarianceStamped::ConstPtr& msg);
   void wheelDiagnostics(const ros::TimerEvent&);

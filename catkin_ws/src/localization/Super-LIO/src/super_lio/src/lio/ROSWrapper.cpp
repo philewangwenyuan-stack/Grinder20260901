@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <iterator>
 #include <stdexcept>
 #include "lio/base_kinematics.h"
 #include "lio/livox_scan_filter.h"
@@ -13,6 +15,10 @@
 using namespace BASIC;
 
 namespace LI2Sup{
+
+namespace {
+constexpr double kMaxLocalizationImuGap = 0.1;
+}
 
 void LoadParamFromRos(ros::NodeHandle& nh){
   nh.getParam("/lio/map/save_map", g_save_map);
@@ -228,7 +234,8 @@ std::string lidarTypeToString(int type) {
   return LID_TYPE_NAMES[type];
 }
 
-ROSWrapper::ROSWrapper(){
+ROSWrapper::ROSWrapper(bool guard_localization_time)
+    : guard_localization_time_(guard_localization_time) {
   ros::SubscribeOptions ops;
   ops.transport_hints = ros::TransportHints().tcpNoDelay();
   
@@ -303,7 +310,7 @@ void ROSWrapper::livoxHandler(const livox_ros_driver2::CustomMsg::ConstPtr& msg)
   }
   lidar_data.start_time = msg->header.stamp.toSec();
   lidar_data.end_time   = lidar_data.start_time + offset_time;
-  lidar_buffer_.push_back(lidar_data);
+  enqueueLidar(lidar_data);
 }
 
 
@@ -426,14 +433,58 @@ void ROSWrapper::stdMsgHandler(const sensor_msgs::PointCloud2::ConstPtr& msg){
     return;
   }
   
-  lidar_buffer_.push_back(lidar_data);
+  enqueueLidar(lidar_data);
 }
 
+bool ROSWrapper::acceptLocalizationStamp(LocalizationTimeSequence& sequence, double stamp,
+                                         const char* source) {
+  const auto result = sequence.observe(stamp);
+  switch (result) {
+    case LocalizationTimeSequence::Result::Accepted:
+      return true;
+    case LocalizationTimeSequence::Result::Duplicate:
+      return false;
+    case LocalizationTimeSequence::Result::Invalid:
+    case LocalizationTimeSequence::Result::OutOfOrder:
+      ROS_WARN_STREAM_THROTTLE(1.0, "Super-LIO rejected " << source << " timestamp: previous="
+          << std::fixed << std::setprecision(9) << sequence.latest() << " new=" << stamp);
+      return false;
+    case LocalizationTimeSequence::Result::Reset:
+      ROS_WARN_STREAM("Super-LIO " << source << " time reset: previous="
+          << std::fixed << std::setprecision(9) << sequence.latest() << " new=" << stamp);
+      clear();
+      ++localization_time_generation_;
+      sequence.observe(stamp);
+      return true;
+  }
+  return false;
+}
+
+void ROSWrapper::enqueueLidar(const LidarData& data) {
+  if (guard_localization_time_ &&
+      (!validLocalizationStamp(data.end_time) || data.end_time < data.start_time ||
+       !acceptLocalizationStamp(lidar_time_sequence_, data.start_time, "LiDAR"))) {
+    return;
+  }
+  lidar_buffer_.push_back(data);
+  if (guard_localization_time_ && lidar_buffer_.size() > 256) lidar_buffer_.pop_front();
+}
 
 void ROSWrapper::imuHandler(const sensor_msgs::Imu::ConstPtr& msg){
   if (mapping_frozen_) return;
   IMUData data;
   data.secs = msg->header.stamp.toSec();
+  if (guard_localization_time_ && !acceptLocalizationStamp(imu_time_sequence_, data.secs, "IMU")) {
+    return;
+  }
+  if (guard_localization_time_ && last_timestamp_imu_ > 0.0 &&
+      data.secs - last_timestamp_imu_ > kMaxLocalizationImuGap) {
+    ROS_WARN_STREAM("Super-LIO IMU gap: previous=" << std::fixed << std::setprecision(9)
+        << last_timestamp_imu_ << " new=" << data.secs);
+    clear();
+    ++localization_time_generation_;
+    imu_time_sequence_.observe(data.secs);
+  }
   data.acc = V3(msg->linear_acceleration.x, msg->linear_acceleration.y, msg->linear_acceleration.z);
   // if(g_imu_type == 1){
   //   data.acc = g_gravity_norm * V3(msg->linear_acceleration.x, msg->linear_acceleration.y, msg->linear_acceleration.z);
@@ -442,10 +493,11 @@ void ROSWrapper::imuHandler(const sensor_msgs::Imu::ConstPtr& msg){
   // }
   data.gyr = V3(msg->angular_velocity.x, msg->angular_velocity.y, msg->angular_velocity.z);
   imu_buffer_.push_back(data);
+  if (guard_localization_time_ && imu_buffer_.size() > 8192) imu_buffer_.pop_front();
 
   
 
-  if (data.secs < last_timestamp_imu_) {
+  if (!guard_localization_time_ && data.secs < last_timestamp_imu_) {
     LOG(WARNING) << "imu loop back, clear buffer";
     imu_buffer_.clear();
     resetWheelFusion();
@@ -455,7 +507,8 @@ void ROSWrapper::imuHandler(const sensor_msgs::Imu::ConstPtr& msg){
   nav_msgs::Odometry odom, odom1;
   // static ros::Publisher pub_imu_odom  = nh_.advertise<nav_msgs::Odometry>("/lio/imu/odom", 10);    /// imu frame -> imu freq
   static ros::Publisher pub_robo_odom = nh_.advertise<nav_msgs::Odometry>("/lio/robo/odom", 10);   /// robot frame -> imu freq
-  if(eskf_->Predict(data, odom, odom1)){
+  if ((!guard_localization_time_ || localization_forward_ready_) &&
+      eskf_->Predict(data, odom, odom1)) {
     // odom.header.stamp = msg->header.stamp;
     odom1.header.stamp = msg->header.stamp;
     // odom.header.frame_id = "map";
@@ -591,7 +644,49 @@ bool ROSWrapper::SetInitStateCallback(super_lio::SetInitState::Request& req,
 }
 
 
+bool ROSWrapper::syncLocalizationMeasure(MeasureGroup& meas) {
+  // Leave the final sample before the scan end available as a left bracket
+  // for the next scan. Never join a scan across a gap in the IMU stream.
+  while (!lidar_buffer_.empty() && !imu_buffer_.empty()) {
+    const auto& scan = lidar_buffer_.front();
+    if (last_timestamp_lidar_ >= scan.end_time || imu_buffer_.front().secs > scan.start_time) {
+      lidar_buffer_.pop_front();
+      continue;
+    }
+    if (imu_buffer_.back().secs < scan.end_time) return false;
+    const double bracket_start = last_timestamp_lidar_ > 0.0
+        ? std::min(scan.start_time, last_timestamp_lidar_) : scan.start_time;
+    while (imu_buffer_.size() >= 2 && imu_buffer_[1].secs <= bracket_start) {
+      imu_buffer_.pop_front();
+    }
+    auto right = imu_buffer_.begin();
+    for (; right->secs < scan.end_time; ++right) {
+      if (std::next(right)->secs - right->secs > kMaxLocalizationImuGap) {
+        ROS_WARN_STREAM("Super-LIO IMU gap: previous=" << std::fixed << std::setprecision(9)
+            << right->secs << " new=" << std::next(right)->secs);
+        imu_buffer_.erase(imu_buffer_.begin(), std::next(right));
+        lidar_buffer_.pop_front();
+        last_timestamp_lidar_ = -1.0;
+        localization_forward_ready_ = false;
+        resetWheelFusion();
+        ++localization_time_generation_;
+        return false;
+      }
+    }
+    if (right != imu_buffer_.begin()) {
+      meas.lidar = scan;
+      meas.imu.assign(imu_buffer_.begin(), std::next(right));
+      last_timestamp_lidar_ = scan.end_time;
+      lidar_buffer_.pop_front();
+      return true;
+    }
+    lidar_buffer_.pop_front();
+  }
+  return false;
+}
+
 bool ROSWrapper::sync_measure(MeasureGroup& meas){
+  if (guard_localization_time_) return syncLocalizationMeasure(meas);
   if (lidar_buffer_.empty() || imu_buffer_.empty()) {
     return false;
   }

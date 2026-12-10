@@ -104,7 +104,7 @@ void SuperLIOReLoc::initialpose_callback(const geometry_msgs::PoseWithCovariance
 void SuperLIOReLoc::init(){
   ivox_.reset(new OctVoxMapType(OctVoxMapType::Options{g_ivox_resolution, g_ivox_capacity}));
   kf_.reset(new ESKF());
-  data_wrapper_.reset(new ROSWrapper());
+  data_wrapper_.reset(new ROSWrapper(true));
   data_wrapper_->setESKF(kf_);
   data_wrapper_->setMap(ivox_);
   
@@ -146,6 +146,8 @@ void SuperLIOReLoc::init(){
 
 bool SuperLIOReLoc::reloc_initialization(){
   data_wrapper_->setWheelInitialized(false);
+  data_wrapper_->setLocalizationForwardReady(false);
+  time_anchor_pending_ = true;
   ros::Rate loop(100);
   auto start_time = std::chrono::high_resolution_clock::now();
   int __count = -1;
@@ -155,6 +157,12 @@ bool SuperLIOReLoc::reloc_initialization(){
   while(ros::ok() && g_flag_run){
     data_wrapper_->spinOnce();
     self_queue_.callAvailable();
+    if (handleSensorTimeReset()) {
+      init_obs_data_->clear();
+      init_frame_count_ = 0;
+      flg_init_reset_ = true;
+      first_sync = true;
+    }
 
     __count++;
     if(__count % __count_base == 0){
@@ -201,17 +209,6 @@ bool SuperLIOReLoc::reloc_initialization(){
   auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
   LOG(INFO) << GREEN << " ---> KF init success. Time: " << duration.count() << " ms." << RESET;
 
-
-  while(ros::ok() && g_flag_run){
-    data_wrapper_->spinOnce();
-    if(!data_wrapper_->sync_measure(measures_)){
-      loop.sleep();
-      continue;
-    }
-    kf_->SetLastObsTime(measures_.lidar.end_time);
-    data_wrapper_->setWheelInitialized(true);
-    break;
-  }
 
   return true;
 }
@@ -563,12 +560,55 @@ inline double get_cpu_time_seconds() {
 }
 
 
+bool SuperLIOReLoc::handleSensorTimeReset() {
+  const auto generation = data_wrapper_->localizationTimeGeneration();
+  if (sensor_time_generation_ == generation) return false;
+  sensor_time_generation_ = generation;
+  time_anchor_pending_ = true;
+  propagate_states_.clear();
+  data_wrapper_->setWheelInitialized(false);
+
+  diagnostic_msgs::DiagnosticArray diagnostics;
+  diagnostics.header.stamp = ros::Time::now();
+  diagnostic_msgs::DiagnosticStatus status;
+  status.name = "super_lio_registration";
+  status.hardware_id = "super_lio";
+  status.level = diagnostic_msgs::DiagnosticStatus::WARN;
+  status.message = "sensor_time_discontinuity";
+  diagnostics.status.push_back(status);
+  pub_registration_diag_.publish(diagnostics);
+  return true;
+}
+
 void SuperLIOReLoc::process(){
+  handleSensorTimeReset();
   if(!data_wrapper_->sync_measure(measures_)){
     return;
   }
+  if (time_anchor_pending_) {
+    kf_->AnchorLocalizationTime(measures_.imu.front());
+    data_wrapper_->setWheelInitialized(true);
+    time_anchor_pending_ = false;
+  }
 
   Propagation_Undistort();
+  const double stamp = kf_->GetTime();
+  if (!validLocalizationStamp(stamp) || stamp <= last_output_time_ ||
+      stamp != measures_.lidar.end_time) {
+    ROS_WARN_STREAM_THROTTLE(1.0, "Super-LIO waiting for valid localization time: filter="
+        << std::fixed << std::setprecision(9) << stamp << " scan_end=" << measures_.lidar.end_time
+        << " previous_output=" << last_output_time_);
+    // If the filter could not reach scan end, seed from a fresh bracket.
+    // When only publication is held, continue advancing on the new timeline.
+    if (!validLocalizationStamp(stamp) || stamp != measures_.lidar.end_time) {
+      time_anchor_pending_ = true;
+      data_wrapper_->setLocalizationForwardReady(false);
+      data_wrapper_->setWheelInitialized(false);
+    } else {
+      kf_->SetLastObsTime(stamp);
+    }
+    return;
+  }
 
   DownSample();
 
@@ -588,6 +628,8 @@ void SuperLIOReLoc::process(){
 
 
   Output();
+  last_output_time_ = stamp;
+  data_wrapper_->setLocalizationForwardReady(true);
 
 }
 
@@ -599,7 +641,9 @@ void SuperLIOReLoc::Propagation_Undistort(){
     kf_->SetObsTime(measures_.lidar.end_time);
     for (auto &imu : measures_.imu) {
       kf_->Predict(imu);
-      propagate_states_.emplace_back(kf_->GetDynamicState());
+      if (kf_->GetTime() > propagate_states_.back().time) {
+        propagate_states_.emplace_back(kf_->GetDynamicState());
+      }
     }
   }
 
@@ -623,7 +667,8 @@ void SuperLIOReLoc::Propagation_Undistort(){
       const auto& pt = raw_pc->points[idx];
       pt_full.intensity = pt.intensity;
       double query_time = start_time + pt.offset_time;
-      if (propagate_states_.size()<2 || query_time > propagate_states_.back().time) {
+      if (propagate_states_.size() < 2 || query_time < propagate_states_.front().time ||
+          query_time > propagate_states_.back().time) {
         V3 raw(pt.x, pt.y, pt.z);
         V3 eigen_point = TLI_R * raw + TLI_t;
         pt_full.x = eigen_point[0];
@@ -634,7 +679,7 @@ void SuperLIOReLoc::Propagation_Undistort(){
       auto match_iter = propagate_states_.begin();
       for (auto iter = propagate_states_.begin(); std::next(iter) != propagate_states_.end(); ++iter) {
         auto next_iter = std::next(iter);
-        if (iter->time < query_time && next_iter->time >= query_time) {
+        if (iter->time <= query_time && next_iter->time >= query_time) {
           match_iter = iter;
           break;
         }

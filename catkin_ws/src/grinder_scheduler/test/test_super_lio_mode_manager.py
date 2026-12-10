@@ -73,10 +73,59 @@ _stub_module("super_lio.srv", GetMap=_Dummy, GetMapRequest=_Dummy)
 from grinder_scheduler.super_lio_mode_manager import (  # noqa: E402
     SuperLioModeManager,
     SuperLioShutdownTimeout,
+    _RelocationProcessListener,
 )
 
 
 class SuperLioRunningQualityTest(unittest.TestCase):
+    def test_owned_relocation_exit_reports_terminal_error(self):
+        manager = self._manager()
+        listener = _RelocationProcessListener()
+        manager._relocation_process_listener = listener
+        monitor = types.SimpleNamespace(get_process_names_with_spawn_count=lambda: ([], []))
+        manager._launch_parent = types.SimpleNamespace(pm=monitor)
+        manager._last_quality_arrival = time.monotonic()
+        listener.process_died("map_server-1", -6)
+        manager._refresh_localization_health_locked()
+        self.assertEqual(manager.READY, manager._state)
+        listener.process_died("relocation_node-2", -6)
+        manager._refresh_localization_health_locked()
+        self.assertEqual(manager.ERROR, manager._state)
+        self.assertFalse(manager._localization_ready)
+        self.assertEqual("localization_process_exited", manager._localization_reason)
+        self.assertIn("-6", manager._message)
+
+    def test_startup_reports_relocation_exit_before_listener_attachment(self):
+        manager = self._manager()
+        manager._relocation_process_listener = _RelocationProcessListener()
+        monitor = types.SimpleNamespace(
+            get_process_names_with_spawn_count=lambda: ([], [("relocation_node-2", 1)]))
+        manager._launch_parent = types.SimpleNamespace(pm=monitor)
+        with self.assertRaisesRegex(RuntimeError, "relocation_node-2"):
+            manager._assert_relocation_process_running()
+
+    def test_clock_reset_clears_evidence_and_requires_new_quality_frames(self):
+        manager = self._manager()
+        manager._health_lock = threading.RLock()
+        manager._stream_samples = {"/lio/odom": deque([(time.monotonic(), 1.0)])}
+        manager._pending_odom = deque(["old odom"])
+        manager._quality_samples = deque(["old quality"])
+        manager._last_quality_stamp = 1.0
+        stale_odom, stale_quality = self._sample(2.0)
+        diagnostic = types.SimpleNamespace(name="super_lio_registration",
+                                           message="sensor_time_discontinuity")
+        manager._diagnostics_callback(types.SimpleNamespace(status=[diagnostic]))
+        self.assertEqual(manager.RELOCALIZING, manager._state)
+        self.assertFalse(manager._localization_ready)
+        self.assertFalse(manager._pending_odom or manager._quality_samples or manager._stream_samples["/lio/odom"])
+        manager._evaluate_localization_sample(stale_odom, stale_quality)
+        self.assertEqual(0, manager._localization_good_frames)
+        for stamp in range(2, 7):
+            odom, quality = self._sample(float(stamp))
+            quality["time_generation"] = manager._sensor_time_generation
+            manager._evaluate_localization_sample(odom, quality)
+        self.assertTrue(manager._localization_ready)
+
     @staticmethod
     def _manager():
         manager = SuperLioModeManager.__new__(SuperLioModeManager)
