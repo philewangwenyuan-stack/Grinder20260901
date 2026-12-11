@@ -37,42 +37,47 @@ class StateResolver:
         return sample is not None and 0 <= now - sample[1] <= self.timeout
 
     def resolve(self, now):
+        return self.resolve_with_reason(now)[0]
+
+    def resolve_with_reason(self, now):
         # Even stale TRUE emergency records override a late RUNNING status.
         for name in ("scheduler_emergency", "chassis_emergency"):
             if self.samples.get(name, (False, 0))[0]:
-                return LightState.EMERGENCY
+                return LightState.EMERGENCY, name
         scheduler = self.samples.get("scheduler", ({}, 0))[0]
         chassis = {} if self.ignore_chassis_status else self.samples.get("chassis", ({}, 0))[0]
-        if (self.fresh("scheduler", now) and scheduler.get("state") == "ERROR") or (
-            not self.ignore_chassis_status and self.fresh("chassis", now) and not chassis.get("connected", False)
-        ):
-            return LightState.FAULT
+        if self.fresh("scheduler", now) and scheduler.get("state") == "ERROR":
+            return LightState.FAULT, "scheduler_error"
+        if not self.ignore_chassis_status and self.fresh("chassis", now) and not chassis.get("connected", False):
+            return LightState.FAULT, "chassis_disconnected"
         required = (name for name in self.REQUIRED
                     if not self.ignore_chassis_status or name not in ("chassis", "chassis_emergency"))
         if not all(self.fresh(name, now) for name in required):
-            return LightState.FAULT if self.ever_ready else LightState.STARTUP
+            if self.ever_ready:
+                return LightState.FAULT, "required_status_stale"
+            return LightState.STARTUP, "waiting_required_status"
         activity = self.samples["activity"][0]
         state = scheduler.get("state")
         if state not in ("IDLE", "READY", "PLANNING", "RUNNING", "PAUSED", "COMPLETED", "STOPPED"):
-            return LightState.FAULT
+            return LightState.FAULT, "unknown_scheduler_state"
         self.ever_ready = True
         if state == "RUNNING" and activity.get("automatic_active"):
-            return LightState.AUTOMATIC
+            return LightState.AUTOMATIC, "automatic_task_active"
         if state == "PAUSED" and activity.get("pause_reason") == "localization":
-            return LightState.FAULT
+            return LightState.FAULT, "localization_pause"
         if state == "PAUSED" and activity.get("pause_reason") == "collision":
-            return LightState.COLLISION_PAUSED
+            return LightState.COLLISION_PAUSED, "collision_pause"
         if activity.get("manual_active"):
-            return LightState.MANUAL
+            return LightState.MANUAL, "manual_drive_active"
         if state == "RUNNING":
-            return LightState.FAULT  # inconsistent execution state
+            return LightState.FAULT, "running_without_automatic_activity"
         if state == "PAUSED":
-            return LightState.PAUSED
+            return LightState.PAUSED, "task_paused"
         if chassis.get("disc_enabled"):
-            return LightState.MANUAL
+            return LightState.MANUAL, "disc_enabled_outside_automatic_task"
         if state == "COMPLETED":
-            return LightState.COMPLETED
-        return LightState.READY
+            return LightState.COMPLETED, "task_completed"
+        return LightState.READY, "idle_or_ready"
 
 
 def envelope(payload):

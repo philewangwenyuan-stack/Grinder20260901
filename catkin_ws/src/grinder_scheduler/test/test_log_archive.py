@@ -67,11 +67,12 @@ class LogArchiveTest(unittest.TestCase):
 
     def test_zip_contains_rotated_files_and_resumes_at_offset(self):
         run = self.create_run(1)
-        volume = run / "node.log.parts" / "batch-00000001"
+        volume = run / "rs485" / "chassis.log.parts" / "batch-00000001"
         volume.mkdir(parents=True)
         content = os.urandom(2 * CHUNK_BYTES)
         (volume / "000001.log").write_bytes(content)
         (run / "node.log").write_text("latest")
+        (run / "indicator_events.log").write_text("indicator")
         (run / "unsafe.log").symlink_to("/etc/passwd")
         export = self.prepare(run)
         self.assertEqual(export.result, pb.RESULT_SUCCESS, export.message)
@@ -85,7 +86,8 @@ class LogArchiveTest(unittest.TestCase):
         data = first.data + data
         self.assertEqual(hashlib.sha256(data).hexdigest(), export.sha256)
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            self.assertEqual(archive.read("logs/node.log.parts/batch-00000001/000001.log"), content)
+            self.assertEqual(archive.read("logs/rs485/chassis.log.parts/batch-00000001/000001.log"), content)
+            self.assertEqual(archive.read("logs/indicator_events.log"), b"indicator")
             self.assertEqual(archive.read("logs/node.log"), b"latest")
             self.assertNotIn("logs/unsafe.log", archive.namelist())
             manifest = json.loads(archive.read("manifest.json"))
@@ -96,6 +98,26 @@ class LogArchiveTest(unittest.TestCase):
         self.assertEqual(self.request(pb.LOG_ARCHIVE_READ, archive_id=run.name,
                                       export_id=export.export_id).message, "export_expired")
         self.assertTrue(run.is_dir())
+
+    def test_live_export_keeps_indicator_and_boot_rs485_even_under_budget(self):
+        run = self.create_run(1)
+        rs485 = run / "rs485"
+        boot = rs485 / "chassis.log.parts" / "batch-00000001" / "000001.log"
+        boot.parent.mkdir(parents=True)
+        boot.write_bytes(b"BOOT")
+        (rs485 / "chassis.log").write_bytes(b"LATEST")
+        (run / "indicator_events.log").write_bytes(b"LED")
+        (run / "other.log").write_bytes(b"not needed")
+        self.server.SNAPSHOT_LIMIT = 13
+        with (run / MARKER).open("rb") as marker:
+            fcntl.flock(marker, fcntl.LOCK_EX)
+            export = self.prepare(run)
+        self.assertEqual(export.result, pb.RESULT_SUCCESS, export.message)
+        with zipfile.ZipFile(self.server.cache / (export.export_id + ".zip")) as archive:
+            self.assertEqual(archive.read("logs/indicator_events.log"), b"LED")
+            self.assertEqual(archive.read("logs/rs485/chassis.log.parts/batch-00000001/000001.log"), b"BOOT")
+            self.assertEqual(archive.read("logs/rs485/chassis.log"), b"LATEST")
+            self.assertNotIn("logs/other.log", archive.namelist())
 
     def test_live_export_is_bounded_and_clear_respects_locks(self):
         active, ended, removable = [self.create_run(hour) for hour in range(3)]

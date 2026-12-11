@@ -1,7 +1,20 @@
 """Bounded diagnostic file writer. Disk latency never holds the serial bus."""
 from collections import deque
+import os
 import threading
 import time
+
+
+def rs485_log_path(configured_path, run_log_dir, ros_log_dir, timestamp):
+    """Put managed 485 frames inside their startup archive."""
+    base = str(configured_path or "")
+    if run_log_dir:
+        name = os.path.basename(base) or "chassis_rs485_raw.log"
+        stem = os.path.splitext(name)[0].lstrip(".") or "chassis_rs485_raw"
+        return os.path.join(run_log_dir, "rs485", "{}_{}.log".format(stem, timestamp))
+    base = base or os.path.join(ros_log_dir or "temp", "chassis_rs485_raw.log")
+    stem, extension = os.path.splitext(base)
+    return "{}_{}{}".format(stem, timestamp, extension or ".log")
 
 
 class RawLogWriter:

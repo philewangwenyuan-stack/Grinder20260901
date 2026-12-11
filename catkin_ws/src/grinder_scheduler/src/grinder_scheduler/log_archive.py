@@ -304,9 +304,34 @@ class LogArchives:
 
     def _write_zip(self, temporary, cap, run, snapshot, marker):
         paths = list(log_files(run))
+        boot_rs485 = None
         if snapshot:
-            paths.sort(key=lambda item: (item[0].name == "task_events.log", item[1].st_mtime_ns),
-                       reverse=True)
+            rs485 = run / "rs485"
+
+            def rs485_chronology(path):
+                parts = path.relative_to(rs485).parts
+                # A rotation batch precedes the live file of the same name.
+                rotated = len(parts) > 1 and parts[0].endswith(".parts")
+                return (parts[0][:-6] if rotated else parts[0], not rotated, parts[1:])
+
+            boot_rs485 = min((path for path, info in paths if rs485 in path.parents and info.st_size),
+                             key=rs485_chronology, default=None)
+
+            def priority(item):
+                path, info = item
+                if path.name == "task_events.log":
+                    rank = 0
+                elif path.name == "indicator_events.log":
+                    rank = 1
+                elif path == boot_rs485:
+                    rank = 2
+                elif rs485 in path.parents:
+                    rank = 3
+                else:
+                    rank = 4
+                return rank, -info.st_mtime_ns
+
+            paths.sort(key=priority)
         manifest = dict(archive_id=run.name, device=socket.gethostname(), snapshot=snapshot,
                         started_at_ms=os.fstat(marker.fileno()).st_mtime_ns // 1000000,
                         exported_at_ms=time.time_ns() // 1000000, files=[])
@@ -319,7 +344,7 @@ class LogArchives:
                         break
                     name = path.relative_to(run).as_posix()
                     length = min(info.st_size, remaining, 16 * MIB) if snapshot else info.st_size
-                    start = info.st_size - length
+                    start = 0 if path == boot_rs485 else info.st_size - length
                     with open_log(path) as source, archive.open("logs/" + name, "w", force_zip64=True) as target:
                         source.seek(start)
                         todo = length

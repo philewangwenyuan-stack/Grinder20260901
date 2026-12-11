@@ -517,7 +517,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             else _detect_runtime_base_dir()
         )
         self._metrics_exporter = None
-        ros_log_dir = os.environ.get("ROS_LOG_DIR")
+        ros_log_dir = os.environ.get("GRINDER_RUN_LOG_DIR") or os.environ.get("ROS_LOG_DIR")
         managed_logs = FsPath(ros_log_dir) if ros_log_dir else None
         self._log_archives = LogArchives(
             managed_logs.parent if managed_logs and managed_run(managed_logs)

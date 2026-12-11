@@ -65,7 +65,7 @@ safe_stop_on_error_interval: 2.0
 # 是否开启 485 原始收发日志（单独文件）
 rs485_raw_log_enabled: true
 # 485 原始收发日志文件路径（有界后台按行追加，不在串口事务中写盘）
-# 留空时写到本次启动日志目录，单独启动且未设置 ROS_LOG_DIR 时用 temp/。
+# 受管启动统一写入本次归档的 rs485/，此处仅取文件名。单独启动可设置完整路径，留空时沿用 ROS_LOG_DIR 或 temp/。
 rs485_raw_log_file: ""
 
 # 是否启用 /cmd_vel 转轮速功能

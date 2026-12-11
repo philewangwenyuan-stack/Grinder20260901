@@ -14,6 +14,7 @@ from nav_msgs.msg import Odometry
 from std_msgs.msg import Bool, Float32, Int16, UInt16, String
 from std_srvs.srv import Trigger, TriggerResponse
 from grinder_chassis_driver.motion_safety import MotionInterlock, MotionCancelled, motion_action
+from grinder_chassis_driver.raw_log import rs485_log_path
 
 from grinder_chassis_driver.msg import ChassisStatus, WheelSpeedCommand, WheelSpeedState
 from grinder_chassis_driver.indicator_emergency import EmergencyIndicatorSource
@@ -128,13 +129,10 @@ class ChassisDriverNode:
         self.rs485_raw_log_enabled = bool(rospy.get_param("~rs485_raw_log_enabled", False))
         self.rs485_raw_log_file = rospy.get_param("~rs485_raw_log_file", "")
         if self.rs485_raw_log_enabled:
-            default_log_file = os.path.join(os.environ.get("ROS_LOG_DIR") or "temp", "chassis_rs485_raw.log")
-            base = str(self.rs485_raw_log_file or default_log_file)
-            root, ext = os.path.splitext(base)
-            if not ext:
-                ext = ".log"
             ts = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            self.rs485_raw_log_file = "{}_{}{}".format(root, ts, ext)
+            self.rs485_raw_log_file = rs485_log_path(
+                self.rs485_raw_log_file, os.environ.get("GRINDER_RUN_LOG_DIR"),
+                os.environ.get("ROS_LOG_DIR"), ts)
             rospy.loginfo("RS485 raw log file: %s", self.rs485_raw_log_file)
         self.cmd_vel_enabled = bool(rospy.get_param("~cmd_vel_enabled", True))
         self.cmd_vel_topic = rospy.get_param("~cmd_vel_topic", "/cmd_vel")

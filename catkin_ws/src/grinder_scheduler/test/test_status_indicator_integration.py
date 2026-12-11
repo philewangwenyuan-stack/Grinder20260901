@@ -12,7 +12,7 @@ from functools import wraps
 from types import SimpleNamespace, MethodType
 import unittest
 import tempfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "catkin_ws/src/grinder_scheduler/src"))
@@ -170,6 +170,33 @@ class NodeIntegrationTest(unittest.TestCase):
     def latest(self):
         self.node._step()
         return json.loads(self.node.status_pub.messages[-1].data)
+
+    def test_log_records_disc_enabled_without_remote_and_usb_changes_once(self):
+        log = Mock()
+        self.node._event_log = log
+        self.publish_ready()
+        self.node._chassis(Message(connected=True, disc_enabled=True))
+        report = self.latest()
+        self.assertEqual("MANUAL", report["state"])
+        self.assertEqual("disc_enabled_outside_automatic_task", report["reason"])
+        self.assertTrue(report["disc_enabled"])
+        self.assertFalse(report["manual_active"])
+        self.assertTrue(report["acknowledged"])
+        record = json.loads(log.append.call_args.args[0])
+        self.assertEqual(report["reason"], record["reason"])
+        self.assertEqual(1, record["usb_sequence"])
+        self.latest()
+        self.assertEqual(1, log.append.call_count)
+        with patch.object(self.node.transport.port, "readline", return_value=b""):
+            self.assertFalse(self.latest()["acknowledged"])
+        failed = json.loads(log.append.call_args.args[0])
+        self.assertFalse(failed["acknowledged"])
+        self.assertIn("invalid indicator ACK", failed["error"])
+        self.latest()
+        self.assertEqual(2, log.append.call_count)
+        self.node.transport.retry_at = 0.0
+        self.assertTrue(self.latest()["acknowledged"])
+        self.assertEqual(3, log.append.call_count)
 
     def test_mock_node_callbacks_and_emergency_priority(self):
         self.assertEqual("STARTUP", self.latest()["state"])

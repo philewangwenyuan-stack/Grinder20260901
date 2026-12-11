@@ -1,12 +1,14 @@
 """Receive state only; never publishes wheel, disc or emergency commands."""
 import json
 import math
+import os
 import threading
 import time
 
 import rospy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from grinder_chassis_driver.msg import ChassisStatus
+from grinder_chassis_driver.raw_log import RawLogWriter
 from grinder_scheduler.msg import SchedulerStatus
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger, TriggerResponse
@@ -45,6 +47,9 @@ class StatusIndicatorNode:
         self._clear_pending = False
         self._clear_generation = 0
         self._clear_service_lock = threading.Lock()
+        log_dir = os.environ.get("GRINDER_RUN_LOG_DIR") or os.environ.get("ROS_LOG_DIR")
+        self._event_log = RawLogWriter(os.path.join(log_dir, "indicator_events.log")) if log_dir else None
+        self._last_logged_status = None
         self.status_pub = rospy.Publisher("/indicator/state", String, queue_size=1, latch=True)
         self.diagnostics_pub = rospy.Publisher("/diagnostics", DiagnosticArray, queue_size=1)
         self.subscribers = [
@@ -145,20 +150,47 @@ class StatusIndicatorNode:
     def _step(self):
         now = time.monotonic()
         with self._lock:
-            state = self.resolver.resolve(now)
+            state, reason = self.resolver.resolve_with_reason(now)
+            samples = self.resolver.samples
+            scheduler = samples.get("scheduler", ({}, 0))[0]
+            activity = samples.get("activity", ({}, 0))[0]
+            chassis = samples.get("chassis", ({}, 0))[0]
+            context = {
+                "reason": reason,
+                "scheduler_state": scheduler.get("state"),
+                "automatic_active": activity.get("automatic_active"),
+                "manual_active": activity.get("manual_active"),
+                "pause_reason": activity.get("pause_reason"),
+                "disc_enabled": chassis.get("disc_enabled"),
+                "chassis_connected": chassis.get("connected"),
+                "stale_or_missing": [name for name in self.resolver.REQUIRED
+                                     if not (self.resolver.ignore_chassis_status
+                                             and name in ("chassis", "chassis_emergency"))
+                                     and not self.resolver.fresh(name, now)],
+            }
             clear = self._clear_pending and state != LightState.EMERGENCY
             generation = self._clear_generation
         acknowledged = self.transport.send(state, now, self.brightness, clear)
         with self._lock:
             if acknowledged and clear and generation == self._clear_generation:
                 self._clear_pending = False
-        self.status_pub.publish(String(data=json.dumps({
+            clear_pending = self._clear_pending
+        status_payload = {
             "state": state.name, "backend": self.backend, "acknowledged": acknowledged,
             "ignore_chassis_status": self.resolver.ignore_chassis_status,
             "brightness": self.brightness,
             "brightness_percent": round(self.brightness * 100.0 / 255, 1),
-            "clear_pending": self._clear_pending, "error": self.transport.last_error,
-        })))
+            "clear_pending": clear_pending, "clear_requested": clear, "error": self.transport.last_error,
+            **context,
+        }
+        if self._event_log is not None and status_payload != self._last_logged_status:
+            self._event_log.append(json.dumps(
+                dict(status_payload, event="indicator_state", timestamp_ms=time.time_ns() // 1000000,
+                     usb_sequence=self.transport.sequence),
+                ensure_ascii=True,
+            ))
+            self._last_logged_status = status_payload
+        self.status_pub.publish(String(data=json.dumps(status_payload)))
         diagnostic = DiagnosticStatus()
         diagnostic.name = "grinder/status_indicator"
         diagnostic.hardware_id = self.serial_number or self.device or "mock"
@@ -182,6 +214,8 @@ class StatusIndicatorNode:
                 self._stop.wait(self.interval)
         finally:
             self.transport.close()
+            if self._event_log is not None:
+                self._event_log.close()
 
 
 def main():
