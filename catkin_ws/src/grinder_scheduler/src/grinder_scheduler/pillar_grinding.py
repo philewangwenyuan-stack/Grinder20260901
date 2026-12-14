@@ -89,6 +89,7 @@ class GrindingPlan:
     repeats: Tuple[RepeatInterval, ...]
     pillars: Tuple[tuple, ...]
     speed_limit: float
+    reason: str = "ready"
 
     @cached_property
     def candidate_m(self):
@@ -201,7 +202,9 @@ def plan_grinding(points, grid, map_info, settings, inflation_m, max_extent, spe
     pillars = isolated_pillars(grid, map_info, max_extent)
     pillars += tuple(_drawing_pillar_bounds(drawing_foundations, max_extent))
     if not pillars or not settings.geometry_ready:
-        return GrindingPlan((), (), pillars, speed_limit)
+        return GrindingPlan((), (), pillars, speed_limit,
+                            "no_isolated_pillar" if not pillars else "missing_disc_geometry")
+    has_window = has_prior = has_match = False
     pad = inflation_m + settings.width / 2.0 + float(map_info["resolution"])
     frames = {}
     normal, portions = [], []
@@ -246,7 +249,7 @@ def plan_grinding(points, grid, map_info, settings, inflation_m, max_extent, spe
         windows = []
         comparisons += len(boxes)
         if comparisons > 500000:
-            return GrindingPlan((), (), pillars, speed_limit)
+            return GrindingPlan((), (), pillars, speed_limit, "comparison_limit")
         for pillar, box in enumerate(boxes):
             clipped = _clip(frame_center, (along, across), length, box)
             if clipped:
@@ -259,14 +262,17 @@ def plan_grinding(points, grid, map_info, settings, inflation_m, max_extent, spe
             else:
                 merged_windows.append((lo, hi, hits))
         for lo, hi, hits in merged_windows:
+            has_window = True
             keys = [(region, lap, pillar) for pillar in sorted(hits)]
             comparisons += sum(len(sources.get(key, ())) for key in keys)
             if comparisons > 500000:
-                return GrindingPlan((), (), pillars, speed_limit)
+                return GrindingPlan((), (), pillars, speed_limit, "comparison_limit")
             prior_work = {source[0]: source for key in keys for source in sources.get(key, ())
                           if source[1] != pass_id}
             matched = _coverage(frame_center, (along, across), lo, hi, prior_work.values(),
                                 settings.max_track_gap_m)
+            has_prior = has_prior or bool(prior_work)
+            has_match = has_match or bool(matched)
             cursor = lo
             for first, last, dependencies in matched + [(hi, hi, ())]:
                 if work_straight and first - cursor > _EPS:
@@ -300,7 +306,20 @@ def plan_grinding(points, grid, map_info, settings, inflation_m, max_extent, spe
                        first if settings.control_ready else None, last if settings.control_ready else None)
         for _, first, last, (region, lap), dependencies, straight in portions if straight
     ]
-    return GrindingPlan(tuple(normal), tuple(repeats), pillars, speed_limit)
+    reason = "ready"
+    if not has_window:
+        reason = "no_work_edge_in_pillar_window"
+    elif not has_prior:
+        reason = "no_prior_straight_in_scope"
+    elif not has_match:
+        reason = "no_overlap_within_gap"
+    elif not repeats:
+        reason = "crossing_without_work_line"
+    elif settings.ramp_s <= 0:
+        reason = "missing_restore_seconds"
+    elif settings.low_rpm <= settings.rpm_tolerance:
+        reason = "low_rpm_within_tolerance"
+    return GrindingPlan(tuple(normal), tuple(repeats), pillars, speed_limit, reason)
 
 
 @dataclass(frozen=True)

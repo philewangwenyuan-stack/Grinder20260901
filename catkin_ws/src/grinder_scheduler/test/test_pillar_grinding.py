@@ -110,6 +110,8 @@ class PillarPlanTest(unittest.TestCase):
         self.assertEqual(1, len(table.pillars))
         self.assertAlmostEqual(4.41, table.pillars[0][2] - table.pillars[0][0])
         self.assertGreater(table.low_m, 0)
+        self.assertEqual("ready", table.reason)
+        self.assertEqual("no_isolated_pillar", plan(3.0, foundation).reason)
         self.assertEqual(0, plan(3.0, foundation).candidate_m)
         self.assertEqual(0, plan(4.0, dict(foundation, drawing_action=1)).candidate_m)
         self.assertFalse(np.any(grid))

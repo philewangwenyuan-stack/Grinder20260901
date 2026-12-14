@@ -544,6 +544,16 @@ typedef struct _sl_link_DeviceStatusReport {
     int32_t right_motor_fault_code;
     bool has_system_health;
     sl_link_SystemHealth system_health;
+    /* Optional disc telemetry. Absence indicates an older controller or unavailable data. */
+    bool has_disc_setpoint_rpm;
+    uint32_t disc_setpoint_rpm;
+    bool has_disc_target_rpm;
+    uint32_t disc_target_rpm;
+    bool has_disc_measured_rpm;
+    uint32_t disc_measured_rpm;
+    pb_callback_t disc_control_mode;
+    bool has_disc_feedback_valid;
+    bool disc_feedback_valid;
 } sl_link_DeviceStatusReport;
 
 typedef struct _sl_link_CameraFrameRequest {
@@ -1948,7 +1958,7 @@ extern "C" {
 #define sl_link_SettingsWriteResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_ChassisSettings_init_default, false, sl_link_MapSettings_init_default, false, sl_link_RppSettings_init_default, 0, 0, 0, false, sl_link_MapProcessSettings_init_default, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default}
 #define sl_link_Pose2D_init_default              {0, 0, 0}
 #define sl_link_LocalizationCovariance_init_default {0, 0, 0, 0, 0, 0, 0}
-#define sl_link_DeviceStatusReport_init_default  {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_default, 0, 0, false, sl_link_LocalizationCovariance_init_default, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_default}
+#define sl_link_DeviceStatusReport_init_default  {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_default, 0, 0, false, sl_link_LocalizationCovariance_init_default, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_default, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0}
 #define sl_link_SystemHealth_init_default        {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_CameraFrameRequest_init_default  {0, 0}
 #define sl_link_CameraFrameChunk_init_default    {0, 0, 0, 0, _sl_link_CameraCodec_MIN, 0, 0, {{NULL}, NULL}}
@@ -2059,7 +2069,7 @@ extern "C" {
 #define sl_link_SettingsWriteResponse_init_zero  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_ChassisSettings_init_zero, false, sl_link_MapSettings_init_zero, false, sl_link_RppSettings_init_zero, 0, 0, 0, false, sl_link_MapProcessSettings_init_zero, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero}
 #define sl_link_Pose2D_init_zero                 {0, 0, 0}
 #define sl_link_LocalizationCovariance_init_zero {0, 0, 0, 0, 0, 0, 0}
-#define sl_link_DeviceStatusReport_init_zero     {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_zero, 0, 0, false, sl_link_LocalizationCovariance_init_zero, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_zero}
+#define sl_link_DeviceStatusReport_init_zero     {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_zero, 0, 0, false, sl_link_LocalizationCovariance_init_zero, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_zero, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0}
 #define sl_link_SystemHealth_init_zero           {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_CameraFrameRequest_init_zero     {0, 0}
 #define sl_link_CameraFrameChunk_init_zero       {0, 0, 0, 0, _sl_link_CameraCodec_MIN, 0, 0, {{NULL}, NULL}}
@@ -2322,6 +2332,11 @@ extern "C" {
 #define sl_link_DeviceStatusReport_left_motor_fault_code_tag 26
 #define sl_link_DeviceStatusReport_right_motor_fault_code_tag 27
 #define sl_link_DeviceStatusReport_system_health_tag 28
+#define sl_link_DeviceStatusReport_disc_setpoint_rpm_tag 29
+#define sl_link_DeviceStatusReport_disc_target_rpm_tag 30
+#define sl_link_DeviceStatusReport_disc_measured_rpm_tag 31
+#define sl_link_DeviceStatusReport_disc_control_mode_tag 32
+#define sl_link_DeviceStatusReport_disc_feedback_valid_tag 33
 #define sl_link_CameraFrameRequest_snapshot_tag  1
 #define sl_link_CameraFrameRequest_max_chunk_size_tag 2
 #define sl_link_CameraFrameChunk_frame_id_tag    1
@@ -3251,7 +3266,12 @@ X(a, STATIC,   OPTIONAL, BOOL,     localization_pause_latched,  24) \
 X(a, CALLBACK, SINGULAR, STRING,   localization_status_reason,  25) \
 X(a, STATIC,   OPTIONAL, INT32,    left_motor_fault_code,  26) \
 X(a, STATIC,   OPTIONAL, INT32,    right_motor_fault_code,  27) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  system_health,    28)
+X(a, STATIC,   OPTIONAL, MESSAGE,  system_health,    28) \
+X(a, STATIC,   OPTIONAL, UINT32,   disc_setpoint_rpm,  29) \
+X(a, STATIC,   OPTIONAL, UINT32,   disc_target_rpm,  30) \
+X(a, STATIC,   OPTIONAL, UINT32,   disc_measured_rpm,  31) \
+X(a, CALLBACK, SINGULAR, STRING,   disc_control_mode,  32) \
+X(a, STATIC,   OPTIONAL, BOOL,     disc_feedback_valid,  33)
 #define sl_link_DeviceStatusReport_CALLBACK pb_default_field_callback
 #define sl_link_DeviceStatusReport_DEFAULT NULL
 #define sl_link_DeviceStatusReport_position_MSGTYPE sl_link_Pose2D

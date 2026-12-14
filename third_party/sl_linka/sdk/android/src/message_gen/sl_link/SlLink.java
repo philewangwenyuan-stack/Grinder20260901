@@ -18550,6 +18550,70 @@ public final class SlLink {
      * @return The systemHealth.
      */
     sl_link.SlLink.SystemHealth getSystemHealth();
+
+    /**
+     * <pre>
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * </pre>
+     *
+     * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+     * @return Whether the discSetpointRpm field is set.
+     */
+    boolean hasDiscSetpointRpm();
+    /**
+     * <pre>
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * </pre>
+     *
+     * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+     * @return The discSetpointRpm.
+     */
+    int getDiscSetpointRpm();
+
+    /**
+     * <code>optional uint32 disc_target_rpm = 30;</code>
+     * @return Whether the discTargetRpm field is set.
+     */
+    boolean hasDiscTargetRpm();
+    /**
+     * <code>optional uint32 disc_target_rpm = 30;</code>
+     * @return The discTargetRpm.
+     */
+    int getDiscTargetRpm();
+
+    /**
+     * <code>optional uint32 disc_measured_rpm = 31;</code>
+     * @return Whether the discMeasuredRpm field is set.
+     */
+    boolean hasDiscMeasuredRpm();
+    /**
+     * <code>optional uint32 disc_measured_rpm = 31;</code>
+     * @return The discMeasuredRpm.
+     */
+    int getDiscMeasuredRpm();
+
+    /**
+     * <code>string disc_control_mode = 32;</code>
+     * @return The discControlMode.
+     */
+    java.lang.String getDiscControlMode();
+    /**
+     * <code>string disc_control_mode = 32;</code>
+     * @return The bytes for discControlMode.
+     */
+    com.google.protobuf.ByteString
+        getDiscControlModeBytes();
+
+    /**
+     * <code>optional bool disc_feedback_valid = 33;</code>
+     * @return Whether the discFeedbackValid field is set.
+     */
+    boolean hasDiscFeedbackValid();
+    /**
+     * <code>optional bool disc_feedback_valid = 33;</code>
+     * @return The discFeedbackValid.
+     */
+    boolean getDiscFeedbackValid();
   }
   /**
    * Protobuf type {@code sl_link.DeviceStatusReport}
@@ -18562,6 +18626,7 @@ public final class SlLink {
     private DeviceStatusReport() {
       radarSystemStatus_ = "";
       localizationStatusReason_ = "";
+      discControlMode_ = "";
     }
     private int bitField0_;
     public static final int UTC_TIME_FIELD_NUMBER = 1;
@@ -19640,6 +19705,205 @@ public final class SlLink {
      */
     private void clearSystemHealth() {  systemHealth_ = null;
       bitField0_ = (bitField0_ & ~0x00000100);
+    }
+
+    public static final int DISC_SETPOINT_RPM_FIELD_NUMBER = 29;
+    private int discSetpointRpm_;
+    /**
+     * <pre>
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * </pre>
+     *
+     * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+     * @return Whether the discSetpointRpm field is set.
+     */
+    @java.lang.Override
+    public boolean hasDiscSetpointRpm() {
+      return ((bitField0_ & 0x00000200) != 0);
+    }
+    /**
+     * <pre>
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * </pre>
+     *
+     * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+     * @return The discSetpointRpm.
+     */
+    @java.lang.Override
+    public int getDiscSetpointRpm() {
+      return discSetpointRpm_;
+    }
+    /**
+     * <pre>
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * </pre>
+     *
+     * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+     * @param value The discSetpointRpm to set.
+     */
+    private void setDiscSetpointRpm(int value) {
+      bitField0_ |= 0x00000200;
+      discSetpointRpm_ = value;
+    }
+    /**
+     * <pre>
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * </pre>
+     *
+     * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+     */
+    private void clearDiscSetpointRpm() {
+      bitField0_ = (bitField0_ & ~0x00000200);
+      discSetpointRpm_ = 0;
+    }
+
+    public static final int DISC_TARGET_RPM_FIELD_NUMBER = 30;
+    private int discTargetRpm_;
+    /**
+     * <code>optional uint32 disc_target_rpm = 30;</code>
+     * @return Whether the discTargetRpm field is set.
+     */
+    @java.lang.Override
+    public boolean hasDiscTargetRpm() {
+      return ((bitField0_ & 0x00000400) != 0);
+    }
+    /**
+     * <code>optional uint32 disc_target_rpm = 30;</code>
+     * @return The discTargetRpm.
+     */
+    @java.lang.Override
+    public int getDiscTargetRpm() {
+      return discTargetRpm_;
+    }
+    /**
+     * <code>optional uint32 disc_target_rpm = 30;</code>
+     * @param value The discTargetRpm to set.
+     */
+    private void setDiscTargetRpm(int value) {
+      bitField0_ |= 0x00000400;
+      discTargetRpm_ = value;
+    }
+    /**
+     * <code>optional uint32 disc_target_rpm = 30;</code>
+     */
+    private void clearDiscTargetRpm() {
+      bitField0_ = (bitField0_ & ~0x00000400);
+      discTargetRpm_ = 0;
+    }
+
+    public static final int DISC_MEASURED_RPM_FIELD_NUMBER = 31;
+    private int discMeasuredRpm_;
+    /**
+     * <code>optional uint32 disc_measured_rpm = 31;</code>
+     * @return Whether the discMeasuredRpm field is set.
+     */
+    @java.lang.Override
+    public boolean hasDiscMeasuredRpm() {
+      return ((bitField0_ & 0x00000800) != 0);
+    }
+    /**
+     * <code>optional uint32 disc_measured_rpm = 31;</code>
+     * @return The discMeasuredRpm.
+     */
+    @java.lang.Override
+    public int getDiscMeasuredRpm() {
+      return discMeasuredRpm_;
+    }
+    /**
+     * <code>optional uint32 disc_measured_rpm = 31;</code>
+     * @param value The discMeasuredRpm to set.
+     */
+    private void setDiscMeasuredRpm(int value) {
+      bitField0_ |= 0x00000800;
+      discMeasuredRpm_ = value;
+    }
+    /**
+     * <code>optional uint32 disc_measured_rpm = 31;</code>
+     */
+    private void clearDiscMeasuredRpm() {
+      bitField0_ = (bitField0_ & ~0x00000800);
+      discMeasuredRpm_ = 0;
+    }
+
+    public static final int DISC_CONTROL_MODE_FIELD_NUMBER = 32;
+    private java.lang.String discControlMode_;
+    /**
+     * <code>string disc_control_mode = 32;</code>
+     * @return The discControlMode.
+     */
+    @java.lang.Override
+    public java.lang.String getDiscControlMode() {
+      return discControlMode_;
+    }
+    /**
+     * <code>string disc_control_mode = 32;</code>
+     * @return The bytes for discControlMode.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDiscControlModeBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(discControlMode_);
+    }
+    /**
+     * <code>string disc_control_mode = 32;</code>
+     * @param value The discControlMode to set.
+     */
+    private void setDiscControlMode(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      discControlMode_ = value;
+    }
+    /**
+     * <code>string disc_control_mode = 32;</code>
+     */
+    private void clearDiscControlMode() {
+
+      discControlMode_ = getDefaultInstance().getDiscControlMode();
+    }
+    /**
+     * <code>string disc_control_mode = 32;</code>
+     * @param value The bytes for discControlMode to set.
+     */
+    private void setDiscControlModeBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      discControlMode_ = value.toStringUtf8();
+
+    }
+
+    public static final int DISC_FEEDBACK_VALID_FIELD_NUMBER = 33;
+    private boolean discFeedbackValid_;
+    /**
+     * <code>optional bool disc_feedback_valid = 33;</code>
+     * @return Whether the discFeedbackValid field is set.
+     */
+    @java.lang.Override
+    public boolean hasDiscFeedbackValid() {
+      return ((bitField0_ & 0x00001000) != 0);
+    }
+    /**
+     * <code>optional bool disc_feedback_valid = 33;</code>
+     * @return The discFeedbackValid.
+     */
+    @java.lang.Override
+    public boolean getDiscFeedbackValid() {
+      return discFeedbackValid_;
+    }
+    /**
+     * <code>optional bool disc_feedback_valid = 33;</code>
+     * @param value The discFeedbackValid to set.
+     */
+    private void setDiscFeedbackValid(boolean value) {
+      bitField0_ |= 0x00001000;
+      discFeedbackValid_ = value;
+    }
+    /**
+     * <code>optional bool disc_feedback_valid = 33;</code>
+     */
+    private void clearDiscFeedbackValid() {
+      bitField0_ = (bitField0_ & ~0x00001000);
+      discFeedbackValid_ = false;
     }
 
     public static sl_link.SlLink.DeviceStatusReport parseFrom(
@@ -20878,6 +21142,215 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <pre>
+       * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+       * </pre>
+       *
+       * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+       * @return Whether the discSetpointRpm field is set.
+       */
+      @java.lang.Override
+      public boolean hasDiscSetpointRpm() {
+        return instance.hasDiscSetpointRpm();
+      }
+      /**
+       * <pre>
+       * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+       * </pre>
+       *
+       * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+       * @return The discSetpointRpm.
+       */
+      @java.lang.Override
+      public int getDiscSetpointRpm() {
+        return instance.getDiscSetpointRpm();
+      }
+      /**
+       * <pre>
+       * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+       * </pre>
+       *
+       * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+       * @param value The discSetpointRpm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscSetpointRpm(int value) {
+        copyOnWrite();
+        instance.setDiscSetpointRpm(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+       * </pre>
+       *
+       * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDiscSetpointRpm() {
+        copyOnWrite();
+        instance.clearDiscSetpointRpm();
+        return this;
+      }
+
+      /**
+       * <code>optional uint32 disc_target_rpm = 30;</code>
+       * @return Whether the discTargetRpm field is set.
+       */
+      @java.lang.Override
+      public boolean hasDiscTargetRpm() {
+        return instance.hasDiscTargetRpm();
+      }
+      /**
+       * <code>optional uint32 disc_target_rpm = 30;</code>
+       * @return The discTargetRpm.
+       */
+      @java.lang.Override
+      public int getDiscTargetRpm() {
+        return instance.getDiscTargetRpm();
+      }
+      /**
+       * <code>optional uint32 disc_target_rpm = 30;</code>
+       * @param value The discTargetRpm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscTargetRpm(int value) {
+        copyOnWrite();
+        instance.setDiscTargetRpm(value);
+        return this;
+      }
+      /**
+       * <code>optional uint32 disc_target_rpm = 30;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDiscTargetRpm() {
+        copyOnWrite();
+        instance.clearDiscTargetRpm();
+        return this;
+      }
+
+      /**
+       * <code>optional uint32 disc_measured_rpm = 31;</code>
+       * @return Whether the discMeasuredRpm field is set.
+       */
+      @java.lang.Override
+      public boolean hasDiscMeasuredRpm() {
+        return instance.hasDiscMeasuredRpm();
+      }
+      /**
+       * <code>optional uint32 disc_measured_rpm = 31;</code>
+       * @return The discMeasuredRpm.
+       */
+      @java.lang.Override
+      public int getDiscMeasuredRpm() {
+        return instance.getDiscMeasuredRpm();
+      }
+      /**
+       * <code>optional uint32 disc_measured_rpm = 31;</code>
+       * @param value The discMeasuredRpm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscMeasuredRpm(int value) {
+        copyOnWrite();
+        instance.setDiscMeasuredRpm(value);
+        return this;
+      }
+      /**
+       * <code>optional uint32 disc_measured_rpm = 31;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDiscMeasuredRpm() {
+        copyOnWrite();
+        instance.clearDiscMeasuredRpm();
+        return this;
+      }
+
+      /**
+       * <code>string disc_control_mode = 32;</code>
+       * @return The discControlMode.
+       */
+      @java.lang.Override
+      public java.lang.String getDiscControlMode() {
+        return instance.getDiscControlMode();
+      }
+      /**
+       * <code>string disc_control_mode = 32;</code>
+       * @return The bytes for discControlMode.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDiscControlModeBytes() {
+        return instance.getDiscControlModeBytes();
+      }
+      /**
+       * <code>string disc_control_mode = 32;</code>
+       * @param value The discControlMode to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscControlMode(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDiscControlMode(value);
+        return this;
+      }
+      /**
+       * <code>string disc_control_mode = 32;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDiscControlMode() {
+        copyOnWrite();
+        instance.clearDiscControlMode();
+        return this;
+      }
+      /**
+       * <code>string disc_control_mode = 32;</code>
+       * @param value The bytes for discControlMode to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscControlModeBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDiscControlModeBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>optional bool disc_feedback_valid = 33;</code>
+       * @return Whether the discFeedbackValid field is set.
+       */
+      @java.lang.Override
+      public boolean hasDiscFeedbackValid() {
+        return instance.hasDiscFeedbackValid();
+      }
+      /**
+       * <code>optional bool disc_feedback_valid = 33;</code>
+       * @return The discFeedbackValid.
+       */
+      @java.lang.Override
+      public boolean getDiscFeedbackValid() {
+        return instance.getDiscFeedbackValid();
+      }
+      /**
+       * <code>optional bool disc_feedback_valid = 33;</code>
+       * @param value The discFeedbackValid to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDiscFeedbackValid(boolean value) {
+        copyOnWrite();
+        instance.setDiscFeedbackValid(value);
+        return this;
+      }
+      /**
+       * <code>optional bool disc_feedback_valid = 33;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDiscFeedbackValid() {
+        copyOnWrite();
+        instance.clearDiscFeedbackValid();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.DeviceStatusReport)
     }
     @java.lang.Override
@@ -20923,14 +21396,19 @@ public final class SlLink {
               "leftMotorFaultCode_",
               "rightMotorFaultCode_",
               "systemHealth_",
+              "discSetpointRpm_",
+              "discTargetRpm_",
+              "discMeasuredRpm_",
+              "discControlMode_",
+              "discFeedbackValid_",
             };
             java.lang.String info =
-                "\u0000\u001c\u0000\u0001\u0001\u001c\u001c\u0000\u0000\u0000\u0001\u000b\u0002\f" +
-                "\u0003\f\u0004\f\u0005\u0001\u0006\u0001\u0007\u000b\b\u0007\t\f\n\u0007\u000b\u1009" +
-                "\u0000\f\u0007\r\u0001\u000e\u1009\u0001\u000f\u0007\u0010\u000b\u0011\u0007\u0012" +
-                "\u0007\u0013\u0208\u0014\u0001\u0015\u1007\u0002\u0016\u1007\u0003\u0017\u1007\u0004" +
-                "\u0018\u1007\u0005\u0019\u0208\u001a\u1004\u0006\u001b\u1004\u0007\u001c\u1009\b" +
-                "";
+                "\u0000!\u0000\u0001\u0001!!\u0000\u0000\u0000\u0001\u000b\u0002\f\u0003\f\u0004\f" +
+                "\u0005\u0001\u0006\u0001\u0007\u000b\b\u0007\t\f\n\u0007\u000b\u1009\u0000\f\u0007" +
+                "\r\u0001\u000e\u1009\u0001\u000f\u0007\u0010\u000b\u0011\u0007\u0012\u0007\u0013" +
+                "\u0208\u0014\u0001\u0015\u1007\u0002\u0016\u1007\u0003\u0017\u1007\u0004\u0018\u1007" +
+                "\u0005\u0019\u0208\u001a\u1004\u0006\u001b\u1004\u0007\u001c\u1009\b\u001d\u100b" +
+                "\t\u001e\u100b\n\u001f\u100b\u000b \u0208!\u1007\f";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through

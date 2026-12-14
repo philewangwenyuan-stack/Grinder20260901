@@ -210,6 +210,11 @@ message PolygonRegion {
 |--------|------|------|------|
 | `0x0301` | `DeviceStatusReport` | `LOWER -> APP` | 自动 `1Hz` 上报运行状态 |
 
+磨盘工艺设定为 `disc_setpoint_rpm=29`，底盘驱动缓存的目标指令为 `disc_target_rpm=30`，该值不能证明盘轴已达速。
+仅有新鲜且已配置的测速来源时填写 `disc_measured_rpm=31`，普通反馈仍用 `disc_speed_rpm`。
+`disc_control_mode=32` 描述调度工况，`disc_feedback_valid=33` 表示底盘反馈是否有效。
+无效时忽略转速回读和底盘使能位。旧端缺字段时应根据字段存在性回退，缺失值不能当作 0 RPM。
+
 `DeviceStatusReport` 新增 `optional localization_ready=23`、`optional localization_pause_latched=24` 与
 `localization_status_reason=25`。可选字段缺省表示旧板端未知状态；APP 仅在定位暂停锁存时报警，
 恢复连续合格后仍保留暂停并提示手动继续。原因码由 APP 映射为本地文案。

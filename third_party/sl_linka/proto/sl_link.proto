@@ -477,6 +477,12 @@ message DeviceStatusReport {
   optional int32 left_motor_fault_code = 26;
   optional int32 right_motor_fault_code = 27;
   SystemHealth system_health = 28;
+  // Optional disc telemetry. Absence indicates an older controller or unavailable data.
+  optional uint32 disc_setpoint_rpm = 29;
+  optional uint32 disc_target_rpm = 30;
+  optional uint32 disc_measured_rpm = 31;
+  string disc_control_mode = 32;
+  optional bool disc_feedback_valid = 33;
 }
 
 // Linux board telemetry. Optional fields distinguish unsupported/read failure from zero.

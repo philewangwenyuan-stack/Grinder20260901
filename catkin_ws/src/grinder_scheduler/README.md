@@ -353,6 +353,14 @@ roslaunch grinder_scheduler scheduler.launch enable_metrics_node:=true metrics_e
 
 现场在观察模式核对 A、B 和带载切换时间，并确认 100 RPM 可稳定带盘后再启用控制。规划调试 JSON 在原有调试保存开启时附带 `pillar_grinding` 动作表。离线回归见 `test/test_pillar_grinding.py`。
 
+现场日志中，`pillar_plan` 记录柱数、候选长度、可降速长度及未命中原因，`pillar_state` 记录实际执行条件变化。规划有候选仍须同区同遍的先磨证明，且主动控制已启用。
+
+### 自动磨盘与起转核验
+
+U 型换行按 RPP 上报的两个角点分别调整转速，默认比例 80%，中间横段恢复工艺转速。普通静止保护默认 3 秒。仅当速度命令和匹配的角点消息都新鲜时，保护等待窗口可延长至 `disc_control.corner_idle_limit_sec`（默认 5 秒）。有新鲜轮速里程计时，非零指令还需有运动反馈。事件见 `disc_idle_stop` 和 `disc_motion_resume`。
+
+`disc_control.verify_start` 默认关闭。启用前先校准上文的独立盘轴反馈或核验底盘转速，并评估原地起转对地面的影响。测速配置可独立于绕柱模式使用。进入正转速作业段、恢复作业时，先禁止导航驱动，要求下发后两组时间递增的底盘目标和测速样本符合要求。允许偏差由 `disc_control.rpm_tolerance` 指定（默认 40 RPM）。超过 `start_timeout_sec`（默认 12 秒）仍未通过则暂停关盘，查看 `disc_start_result` 区分缺反馈和未达速。绕柱低速中断后优先执行原有恢复核验。
+
 ### 历史浏览与区域工艺参数（2026-11-02）
 
 历史轨迹页只查询记录、实际轨迹、底图和尺寸，不再通过 PathPointPlan 重新规划。没有归档规划路径时明确显示仅有实际轨迹；板端执行活动、RUNNING或PAUSED期间拒绝外部规划，避免改 task_id、切图或把状态改成READY。

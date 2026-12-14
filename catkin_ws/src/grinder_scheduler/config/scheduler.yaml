@@ -333,6 +333,13 @@ path_corner_mid_turn_min_angle_deg: 45.0
 disc_uturn_speed_ratio: 0.80
 # 是否启用磨盘运动保护：cmd_vel 长时间接近 0 时只停磨盘，不发抬盘命令
 disc_motion_guard_enabled: true
+disc_control:
+  # 现场核验测速来源、起转时间及允许原地研磨时长后再开启。测速来源共用 pillar_grinding 下的配置。
+  verify_start: false
+  start_timeout_sec: 12.0
+  rpm_tolerance: 40
+  # 只允许新鲜 RPP 掉头角点信号延长正常停顿，超时仍执行关盘保护。
+  corner_idle_limit_sec: 5.0
 # 绕柱重复磨削按最终路径弧长计划。现场先使用 observe，再标定并接入独立转速反馈。
 pillar_grinding:
   mode: "off"    #active

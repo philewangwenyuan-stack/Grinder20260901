@@ -30,6 +30,7 @@ except Exception:
     DynamicReconfigureClient = None
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from actionlib_msgs.msg import GoalID
+from grinder_scheduler.disc_control import DiscControl
 from grinder_scheduler.navigation_watch import NavigationWatch, map_identity, matches_grid
 from geometry_msgs.msg import PointStamped, PoseStamped, PoseWithCovarianceStamped, Twist
 from grinder_chassis_driver.msg import ChassisStatus, WheelSpeedCommand, WheelSpeedState
@@ -405,6 +406,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._disc_lift_supported = bool(rospy.get_param("~disc_lift_supported", False))
         self._disc_last_mode = ""  # "cover" | "uturn" | "transition" | ""
         self._disc_auto_cover_desired = False
+        self._disc_control = DiscControl(rospy.get_param("~disc_control", {}))
         self._init_pillar_grinding()
         self._disc_motion_guard_enabled = bool(rospy.get_param("~disc_motion_guard_enabled", True))
         self._disc_stop_linear_threshold = max(
@@ -431,7 +433,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._last_cmd_vel_time = 0.0
         self._last_cmd_vel_linear = 0.0
         self._last_cmd_vel_angular = 0.0
-        self._disc_stationary_since = 0.0
         self._disc_motion_guard_stopped = False
         self._disc_last_switch_time = 0.0
         self._task_stop_reason = ""
@@ -1087,7 +1088,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if enabled:
                 self._motion.check()
                 grinding = getattr(self, "_pillar_grinding", None)
-                if grinding is not None and grinding.hold_started is not None:
+                if self._disc_control.waiting or (grinding is not None and grinding.hold_started is not None):
                     return
             enabled = bool(enabled)
             changed = (self._task_enable_runtime_active != enabled)
@@ -1095,7 +1096,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self._task_enable_runtime_active = enabled
                 self.task_enable_pub.publish(Bool(data=enabled))
                 if not enabled and getattr(self, "_nav_watch", None) is not None and reason in (
-                        "task_pause", "task_stop", "task_complete", "scheduler_error", "task_replan"):
+                        "task_pause", "task_stop", "task_complete", "scheduler_error", "task_replan",
+                        "disc_start_check"):
                     previous = self._nav_watch.cancel()
                     if previous and self._action_goal_pub is not None:
                         self.move_base_cancel_pub.publish(GoalID(id=previous))
@@ -1498,6 +1500,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @motion_action(cancel_result=False, replace=False)
     def _send_active_segment_goal(self, force=False, reason=""):
+        if getattr(self, "_disc_control", None) and self._disc_control.waiting:
+            return
         if self.current_path is None or not self.current_path.points:
             return
         if not self._active_segments:
@@ -4010,7 +4014,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                                          target_rpm=msg.disc_speed_target, actual_rpm=msg.disc_speed_feedback,
                                          feedback_valid=msg.connected, disc_enabled=msg.disc_enabled,
                                          **getattr(self, "_disc_request", {}))
-        if getattr(self, "_pillar_grinding", None) is not None:
+        if getattr(self, "_pillar_speed_source", ""):
             self._pillar_status = (msg.header.stamp.to_sec(), self._chassis_status_received_monotonic,
                                    msg.connected, msg.disc_speed_target, msg.disc_speed_feedback)
         self._sync_deferred_driver_emergency()
@@ -4084,6 +4088,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._rpp_collision_detail_at = time.monotonic()
 
     def _rpp_line_corner_callback(self, msg):
+        self._rpp_line_corner_at = time.monotonic()
         self._rpp_line_corner = msg if msg.header.frame_id else None
 
     def _collision_imminent_callback(self, msg):
@@ -4256,58 +4261,63 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _cmd_vel_callback(self, msg):
         self._last_cmd_vel_linear = math.hypot(float(msg.linear.x), float(msg.linear.y))
         self._last_cmd_vel_angular = abs(float(msg.angular.z))
-        self._last_cmd_vel_time = time.time()
+        self._last_cmd_vel_time = time.monotonic()
 
     def _reset_disc_motion_guard(self):
-        self._disc_stationary_since = 0.0
+        self._disc_control.reset()
         self._disc_motion_guard_stopped = False
+
+    def _tick_disc_start(self):
+        control = self._disc_control
+        clock = time.monotonic()
+        ready, _, _ = self._localization_motion_status()
+        if not ready or self._collision_imminent_snapshot():
+            self._pause_execution(reason="collision" if ready else "localization")
+            return
+        with self._motion.commit():
+            result = control.check(self._pillar_feedback(rospy.Time.now().to_sec(), clock), clock)
+            if result == "waiting":
+                return
+            if result == "ready":
+                self._nav_watch.progress()
+                self._set_cmd_vel_forward_runtime_active(True, reason="disc_speed_verified")
+                self._send_active_segment_goal(force=True, reason="disc_speed_verified")
+        self._record_field_event("disc_start_result", result=result)
+        if result != "ready":
+            self._pause_execution(reason="disc_" + result)
+            control.failure = result
+            self.last_error = "磨盘起转核验失败 " + result
 
     @motion_action(cancel_result=None, replace=False)
     def _tick_disc_motion_guard(self):
-        if not bool(self._disc_motion_guard_enabled):
+        control = self._disc_control
+        if (not self._disc_motion_guard_enabled or control.waiting or self.state != SchedulerState.RUNNING
+                or not self._exec_active or not self._disc_auto_cover_desired):
             return
-        grinding = getattr(self, "_pillar_grinding", None)
+        grinding = self._pillar_grinding
         if grinding is not None and grinding.hold_started is not None:
             return
-        if self.state != SchedulerState.RUNNING or not self._exec_active or not self._disc_auto_cover_desired:
-            self._disc_stationary_since = 0.0
-            self._disc_motion_guard_stopped = False
+        now = time.monotonic()
+        stale = self._last_cmd_vel_time <= 0 or now - self._last_cmd_vel_time > self._disc_cmd_vel_stale_sec
+        linear, angular = self._last_cmd_vel_linear, self._last_cmd_vel_angular
+        moving = linear > self._disc_stop_linear_threshold or angular > self._disc_stop_angular_threshold
+        wheels = self._wheel_odom_snapshot()
+        corner = self._disc_uturn_active(include_full_speed=True)
+        stop = control.stationary(now, moving, wheels, self._disc_stop_linear_threshold,
+                                  self._disc_stop_angular_threshold, corner, stale, self._disc_stop_hold_sec)
+        if now - self._disc_last_switch_time < self._disc_switch_min_interval:
             return
-
-        now = time.time()
-        stale = self._last_cmd_vel_time <= 0.0 or (now - self._last_cmd_vel_time) > self._disc_cmd_vel_stale_sec
-        linear = 0.0 if stale else float(self._last_cmd_vel_linear)
-        angular = 0.0 if stale else float(self._last_cmd_vel_angular)
-        moving_for_stop = linear > self._disc_stop_linear_threshold or angular > self._disc_stop_angular_threshold
-        moving_for_resume = linear > self._disc_resume_linear_threshold or angular > self._disc_resume_angular_threshold
-        can_switch = (now - self._disc_last_switch_time) >= self._disc_switch_min_interval
-
-        if moving_for_resume:
-            self._disc_stationary_since = 0.0
-            if self._disc_motion_guard_stopped and can_switch:
-                self.disc_enable_pub.publish(Bool(data=True))
-                self._disc_motion_guard_stopped = False
-                self._disc_last_switch_time = now
-                rospy.loginfo("Disc resumed by cmd_vel motion: linear=%.3f angular=%.3f", linear, angular)
-            return
-
-        if moving_for_stop:
-            self._disc_stationary_since = 0.0
-            return
-
-        if self._disc_stationary_since <= 0.0:
-            self._disc_stationary_since = now
-            return
-
-        if (
-            not self._disc_motion_guard_stopped
-            and (now - self._disc_stationary_since) >= self._disc_stop_hold_sec
-            and can_switch
-        ):
+        if stop and not self._disc_motion_guard_stopped:
             self.disc_enable_pub.publish(Bool(data=False))
             self._disc_motion_guard_stopped = True
             self._disc_last_switch_time = now
-            rospy.loginfo("Disc stopped by cmd_vel idle: stale=%s linear=%.3f angular=%.3f", stale, linear, angular)
+            self._record_field_event("disc_idle_stop", stale=stale, corner=corner, wheels=wheels)
+        elif (self._disc_motion_guard_stopped and control.idle_since is None and not stale
+              and (linear > self._disc_resume_linear_threshold or angular > self._disc_resume_angular_threshold)):
+            self.disc_enable_pub.publish(Bool(data=True))
+            self._disc_motion_guard_stopped = False
+            self._disc_last_switch_time = now
+            self._record_field_event("disc_motion_resume", wheels=wheels)
 
     def _sync_task_regions_from_overlay(self, update_task_binding=True):
         overlay_regions = self.map_service.get_overlay_regions() or {}
@@ -6426,7 +6436,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self.state = SchedulerState.RUNNING
         self._indicator_pause_reason = ""
         self._localization_pause_reason = ""
-        if getattr(self, "last_error", "").startswith("导航异常，任务已暂停"):
+        if getattr(self, "last_error", "").startswith(("导航异常，任务已暂停", "磨盘起转核验失败")):
             self.last_error = ""
         return True, "Task resumed"
 
@@ -6773,6 +6783,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         else:
             target_mode = "uturn" if self._disc_follow_path_type and self._disc_uturn_active() else "cover"
         previous_mode = self._disc_last_mode
+        control = getattr(self, "_disc_control", None)
+        grinding = getattr(self, "_pillar_grinding", None)
+        if (grinding is not None and self._pillar_control_enabled and grinding.row is not None):
+            # Only the repeat interval may issue its matching restoration command.
+            return
         if target_mode == previous_mode:
             return
         rpm = None
@@ -6783,11 +6798,19 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 rpm = self._publish_disc_travel_state(True, reason="connection_path")
             else:
                 rpm = self._task_cover_disc_speed_rpm(uturn=target_mode == "uturn")
+                entering = previous_mode not in ("cover", "uturn")
+                verify = (entering and control is not None and control.verify and rpm > 0
+                          and not (grinding and grinding.hold_started is not None))
+                if verify:
+                    self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="disc_start_check")
                 self.disc_speed_pub.publish(Int16(data=rpm))
-                if previous_mode not in ("cover", "uturn"):
+                if entering:
                     self._disc_auto_cover_desired = True
                     self._reset_disc_motion_guard()
                     self.disc_enable_pub.publish(Bool(data=True))
+                    if verify:
+                        control.arm(rpm, rospy.Time.now().to_sec(), time.monotonic())
+                        self._record_field_event("disc_start_wait", target_rpm=rpm, timeout=control.timeout)
             self._disc_last_mode = target_mode
         if getattr(self, "_field_log", None) is not None:
             self._record_field_event("disc_mode", mode=target_mode, path_type=path_type,
@@ -6888,6 +6911,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return
         if not self._exec_active:
             return
+        control = getattr(self, "_disc_control", None)
+        if control is not None and control.waiting:
+            self._tick_disc_start()
+            return
         watch = getattr(self, "_nav_watch", None)
         if watch is not None and watch.failure:
             self._refresh_active_segment_goal_if_stalled(time.time())
@@ -6928,6 +6955,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if not self._apply_region_process_for_path_point(point):
                 return
             self._apply_disc_state_for_path_point(point)
+            if control is not None and control.waiting:
+                return
         if grinding_pose is not None and not self._tick_pillar_grinding(projection, grinding_pose):
             return
 
@@ -7019,6 +7048,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._pause_execution(reason="region_process_missing")
             self._safe_stop_motion()
             return False
+        grinding = getattr(self, "_pillar_grinding", None)
+        if (restore_motion and self.state == SchedulerState.RUNNING and grinding is not None
+                and self._pillar_control_enabled and grinding.recovery_needed):
+            self._pause_execution(reason="pillar_region_changed_before_recovery")
+            return False
         # Hold zero while dynamic_reconfigure changes the process setpoint.
         self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="region_process_change")
         self._chassis_settings.update(run_speed=recipe["run_speed"], disc_speed_rpm=recipe["disc_speed_rpm"])
@@ -7027,6 +7061,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             applied = runtime.apply_region_base_speed(self) if runtime is not None else self._apply_execution_speed_limit()
             if not applied:
                 raise RuntimeError("Cannot apply region process speed")
+            control = getattr(self, "_disc_control", None)
+            if (restore_motion and control is not None and control.verify and self._disc_follow_path_type
+                    and self._disc_last_mode == "transition" and self._task_cover_disc_speed_rpm() > 0):
+                # The following path update owns the RPM command and motion release.
+                self._applied_process_region_id = region_id
+                return True
             self.disc_speed_pub.publish(Int16(data=self._task_cover_disc_speed_rpm()))
             self._applied_process_region_id = region_id
             if restore_motion and self.state == SchedulerState.RUNNING and self._exec_active:
@@ -7060,10 +7100,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self.task_config.task_id, self._disc_uturn_speed_ratio, default_pillar_rpm)
         return self._disc_uturn_speed_ratio, default_pillar_rpm
 
-    def _disc_uturn_active(self):
+    def _disc_uturn_active(self, include_full_speed=False):
         corners = self._disc_uturn_corners
         activity = self._rpp_line_corner
-        if (not self._disc_follow_path_type or self._task_disc_adjustments()[0] == 1.0
+        if (not self._disc_follow_path_type or (not include_full_speed and self._task_disc_adjustments()[0] == 1.0)
                 or not corners or activity is None):
             return False
         grinding = self._pillar_grinding
@@ -7073,7 +7113,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if path is None:
             return False
         frame = (path.nav_path.header.frame_id if path.nav_path is not None else "") or self._live_map_source_frame
-        if (activity.header.frame_id != frame
+        if (not 0 <= time.monotonic() - getattr(self, "_rpp_line_corner_at", 0.0) <= 0.4
+                or activity.header.frame_id != frame
                 or not 0 <= (rospy.Time.now() - activity.header.stamp).to_sec() <= 0.4):
             return False
         # Match the reported vertex on the current pass, including the short
@@ -7470,6 +7511,20 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         }
         return mapping[self.state]
 
+    def _fill_disc_telemetry(self, report, connected):
+        active = self.state == SchedulerState.RUNNING and self._exec_active
+        report.disc_setpoint_rpm = self._configured_disc_speed_rpm()
+        report.disc_feedback_valid = bool(connected)
+        if connected:
+            report.disc_target_rpm = abs(int(self.last_chassis_status.disc_speed_target))
+            feedback = self._pillar_feedback(rospy.Time.now().to_sec(), time.monotonic())
+            if feedback is not None:
+                report.disc_measured_rpm = int(round(feedback.rpm))
+        report.disc_control_mode = self._disc_control.mode(
+            active, self.state == SchedulerState.PAUSED, self._disc_motion_guard_stopped,
+            self._disc_last_mode, self._pillar_grinding if self._pillar_control_enabled else None,
+            connected and report.disc_enabled)
+
     def build_device_status_report(self):
         pb = self.sl_link_server.pb
         report = pb.DeviceStatusReport()
@@ -7502,6 +7557,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             report.disc_enabled = self.last_chassis_status.disc_enabled
             report.light_enabled = self.last_chassis_status.light_enabled
             report.chassis_enabled = self.last_chassis_status.enabled
+        if hasattr(report, "disc_control_mode") and getattr(self, "_disc_control", None) is not None:
+            self._fill_disc_telemetry(report, chassis_connected)
         wheel_feedback = self._wheel_speed_feedback_snapshot()
         report.left_wheel_speed = float(wheel_feedback["left_mps"])
         report.right_wheel_speed = float(wheel_feedback["right_mps"])
@@ -9130,6 +9187,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if self.state == SchedulerState.RUNNING and self._disc_auto_cover_desired:
                 target = self._task_cover_disc_speed_rpm(rpm)
                 self.disc_speed_pub.publish(Int16(data=target))
+                control = getattr(self, "_disc_control", None)
+                if control is not None and control.waiting:
+                    control.wait_target = target
+                    control.command_stamp = rospy.Time.now().to_sec()
+                    control.first_match = None
                 if getattr(self, "_field_log", None) is not None:
                     self._record_field_event("disc_runtime_command", requested_rpm=target)
 

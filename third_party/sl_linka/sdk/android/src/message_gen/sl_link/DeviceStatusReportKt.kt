@@ -685,6 +685,131 @@ public object DeviceStatusReportKt {
     public fun hasSystemHealth(): kotlin.Boolean {
       return _builder.hasSystemHealth()
     }
+
+    /**
+     * <pre>
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * </pre>
+     *
+     * <code>optional uint32 disc_setpoint_rpm = 29;</code>
+     */
+    public var discSetpointRpm: kotlin.Int
+      @JvmName("getDiscSetpointRpm")
+      get() = _builder.getDiscSetpointRpm()
+      @JvmName("setDiscSetpointRpm")
+      set(value) {
+        _builder.setDiscSetpointRpm(value)
+      }
+    /**
+     * ```
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * ```
+     *
+     * `optional uint32 disc_setpoint_rpm = 29;`
+     */
+    public fun clearDiscSetpointRpm() {
+      _builder.clearDiscSetpointRpm()
+    }
+    /**
+     * ```
+     * Optional disc telemetry. Absence indicates an older controller or unavailable data.
+     * ```
+     *
+     * `optional uint32 disc_setpoint_rpm = 29;`
+     * @return Whether the discSetpointRpm field is set.
+     */
+    public fun hasDiscSetpointRpm(): kotlin.Boolean {
+      return _builder.hasDiscSetpointRpm()
+    }
+
+    /**
+     * <code>optional uint32 disc_target_rpm = 30;</code>
+     */
+    public var discTargetRpm: kotlin.Int
+      @JvmName("getDiscTargetRpm")
+      get() = _builder.getDiscTargetRpm()
+      @JvmName("setDiscTargetRpm")
+      set(value) {
+        _builder.setDiscTargetRpm(value)
+      }
+    /**
+     * `optional uint32 disc_target_rpm = 30;`
+     */
+    public fun clearDiscTargetRpm() {
+      _builder.clearDiscTargetRpm()
+    }
+    /**
+     * `optional uint32 disc_target_rpm = 30;`
+     * @return Whether the discTargetRpm field is set.
+     */
+    public fun hasDiscTargetRpm(): kotlin.Boolean {
+      return _builder.hasDiscTargetRpm()
+    }
+
+    /**
+     * <code>optional uint32 disc_measured_rpm = 31;</code>
+     */
+    public var discMeasuredRpm: kotlin.Int
+      @JvmName("getDiscMeasuredRpm")
+      get() = _builder.getDiscMeasuredRpm()
+      @JvmName("setDiscMeasuredRpm")
+      set(value) {
+        _builder.setDiscMeasuredRpm(value)
+      }
+    /**
+     * `optional uint32 disc_measured_rpm = 31;`
+     */
+    public fun clearDiscMeasuredRpm() {
+      _builder.clearDiscMeasuredRpm()
+    }
+    /**
+     * `optional uint32 disc_measured_rpm = 31;`
+     * @return Whether the discMeasuredRpm field is set.
+     */
+    public fun hasDiscMeasuredRpm(): kotlin.Boolean {
+      return _builder.hasDiscMeasuredRpm()
+    }
+
+    /**
+     * `string disc_control_mode = 32;`
+     */
+    public var discControlMode: kotlin.String
+      @JvmName("getDiscControlMode")
+      get() = _builder.getDiscControlMode()
+      @JvmName("setDiscControlMode")
+      set(value) {
+        _builder.setDiscControlMode(value)
+      }
+    /**
+     * `string disc_control_mode = 32;`
+     */
+    public fun clearDiscControlMode() {
+      _builder.clearDiscControlMode()
+    }
+
+    /**
+     * <code>optional bool disc_feedback_valid = 33;</code>
+     */
+    public var discFeedbackValid: kotlin.Boolean
+      @JvmName("getDiscFeedbackValid")
+      get() = _builder.getDiscFeedbackValid()
+      @JvmName("setDiscFeedbackValid")
+      set(value) {
+        _builder.setDiscFeedbackValid(value)
+      }
+    /**
+     * `optional bool disc_feedback_valid = 33;`
+     */
+    public fun clearDiscFeedbackValid() {
+      _builder.clearDiscFeedbackValid()
+    }
+    /**
+     * `optional bool disc_feedback_valid = 33;`
+     * @return Whether the discFeedbackValid field is set.
+     */
+    public fun hasDiscFeedbackValid(): kotlin.Boolean {
+      return _builder.hasDiscFeedbackValid()
+    }
   }
 }
 public inline fun sl_link.SlLink.DeviceStatusReport.copy(block: `sl_link`.DeviceStatusReportKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.DeviceStatusReport =

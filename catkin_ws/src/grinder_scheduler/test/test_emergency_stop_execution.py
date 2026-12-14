@@ -90,6 +90,7 @@ class ExecutionTest(unittest.TestCase):
         node._is_editing_draft = lambda _map: False
         node._drawing_ensure_map = lambda: None
         node._drawing_preflight = lambda: True
+        node._disc_control = SimpleNamespace(waiting=False)
         node._drawing_forget_task = lambda: None
         return node, ros
 
@@ -99,6 +100,10 @@ class ExecutionTest(unittest.TestCase):
         node._set_cmd_vel_forward_runtime_active(True)
         self.assertFalse(node.task_enable_pub.messages)
         node._pillar_grinding.hold_started = None
+        node._disc_control.waiting = True
+        node._set_cmd_vel_forward_runtime_active(True)
+        self.assertFalse(node.task_enable_pub.messages)
+        node._disc_control.waiting = False
         node._set_cmd_vel_forward_runtime_active(True)
         self.assertTrue(node.task_enable_pub.messages[-1].data)
 

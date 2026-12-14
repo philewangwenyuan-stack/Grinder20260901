@@ -17,6 +17,11 @@ from grinder_scheduler.pillar_grinding import (
 class PillarGrindingMixin:
     def _init_pillar_grinding(self):
         self._pillar_grinding = None
+        self._pillar_status = None
+        self._pillar_actual_speed = None
+        self._pillar_speed_source = ""
+        self._pillar_control_enabled = False
+        self._last_pillar_reason = None
         params = rospy.get_param("~pillar_grinding", {})
         try:
             settings = GrindingSettings.from_params(params)
@@ -26,13 +31,12 @@ class PillarGrindingMixin:
             if source not in ("joint_state", "verified_chassis_status"):
                 raise ValueError("Invalid actual_speed_source")
         except (AttributeError, TypeError, ValueError, OverflowError) as exc:
+            if self._disc_control.verify:
+                raise ValueError("Invalid configured disc feedback") from exc
             rospy.logwarn("Pillar grinding disabled: %s", exc)
             return
-        if settings.mode == "off":
-            return
-        self._pillar_grinding = GrindingExecution(settings)
-        self._pillar_status = None
-        self._pillar_actual_speed = None
+        if settings.mode != "off":
+            self._pillar_grinding = GrindingExecution(settings)
         self._pillar_speed_source = source
         self._pillar_speed_joint = joint
         source_ready = source == "verified_chassis_status" or bool(topic and joint)
@@ -40,6 +44,8 @@ class PillarGrindingMixin:
         if source == "joint_state" and topic and joint:
             self._pillar_speed_sub = rospy.Subscriber(
                 topic, JointState, self._pillar_actual_speed_callback, queue_size=10)
+        if self._disc_control.verify and not source_ready:
+            raise ValueError("disc_control.verify_start requires a configured RPM source")
         if settings.mode == "active" and not self._pillar_control_enabled:
             rospy.logwarn("Pillar grinding running in observation only: missing calibration or verified RPM source")
 
@@ -56,6 +62,7 @@ class PillarGrindingMixin:
     def _build_pillar_grinding(self, grid, info, task, skip_first_edge):
         runtime = self._pillar_grinding
         if not runtime.settings.geometry_ready:
+            self._record_field_event("pillar_plan", reason="missing_disc_geometry")
             return
         try:
             speed_limit = float(self._max_chassis_run_speed)
@@ -68,9 +75,14 @@ class PillarGrindingMixin:
                 work_axis_deg_by_region=self.current_path.work_axis_deg_by_region,
                 drawing_foundations=planning_foundations(task.obstacle_regions))
             self.current_path.pillar_grinding = plan
+            self._record_field_event("pillar_plan", reason=plan.reason, pillars=len(plan.pillars),
+                                     candidate_m=plan.candidate_m, low_m=plan.low_m,
+                                     gap_limit_m=runtime.settings.max_track_gap_m,
+                                     control_enabled=self._pillar_control_enabled)
             rospy.loginfo("Pillar grinding: mode=%s pillars=%d candidate=%.3fm low=%.3fm",
                           runtime.settings.mode, len(plan.pillars), plan.candidate_m, plan.low_m)
         except Exception as exc:
+            self._record_field_event("pillar_plan", reason="plan_error", error=str(exc))
             rospy.logwarn("Pillar grinding table unavailable; using normal process: %s", exc)
 
     def _begin_pillar_grinding(self, checkpoint=None):
@@ -150,6 +162,11 @@ class PillarGrindingMixin:
             profile = (rpm, float(self._chassis_settings["run_speed"]), epoch, localization.get("map_revision"), recipe)
             _, low_rpm = self._task_disc_adjustments(runtime.settings.low_rpm)
             action = runtime.step(now, clock, sample, self._pillar_feedback(now, clock), profile, scope, low_rpm=low_rpm)
+            if runtime.reason != self._last_pillar_reason:
+                self._last_pillar_reason = runtime.reason
+                self._record_field_event("pillar_state", reason=runtime.reason, scope=scope,
+                                         progress_m=projection["progress_s"], confirmed=len(runtime.completed),
+                                         control_enabled=self._pillar_control_enabled)
             if self._pillar_control_enabled and action.rpm is not None:
                 self.disc_speed_pub.publish(Int16(data=action.rpm))
                 if getattr(self, "_field_log", None) is not None:

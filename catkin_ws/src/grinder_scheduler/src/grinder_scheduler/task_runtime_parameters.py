@@ -54,6 +54,9 @@ class TaskRuntimeParameters:
                 raise ValueError("Run speed must be positive and within the navigation limit")
             if disc_speed is not None and not 0 <= disc_speed <= rpm_limit:
                 raise ValueError("Disc speed is outside the configured limit")
+            control = getattr(node, "_disc_control", None)
+            if control is not None and control.waiting and disc_speed == 0:
+                raise ValueError("起转核验中，请先暂停任务再将转速设为零")
             default_ratio = node._disc_uturn_speed_ratio
             pillar = getattr(node, "_pillar_grinding", None)
             pillar_settings = pillar.settings if getattr(node, "_pillar_control_enabled", False) else None

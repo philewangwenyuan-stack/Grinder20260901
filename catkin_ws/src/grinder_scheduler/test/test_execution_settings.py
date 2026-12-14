@@ -15,6 +15,8 @@ from unittest import mock
 SOURCE = Path(__file__).resolve().parents[1] / "src/grinder_scheduler/scheduler_node.py"
 sys.path.insert(0, str(SOURCE.parent.parent))
 from grinder_scheduler.models import SchedulerState, TaskConfigModel
+from grinder_scheduler.disc_control import DiscControl
+from grinder_scheduler.pillar_grinding import DiscFeedback
 from grinder_scheduler.task_runtime_parameters import TaskRuntimeParameters
 from grinder_scheduler.region_process import base_region_id, point_region_id, capture_region_recipes
 sys.path.insert(0, str(SOURCE.parents[3] / 'grinder_chassis_driver/src'))
@@ -24,6 +26,9 @@ from sl_link.message_gen import sl_link_pb2 as pb
 
 
 class RosTime(float):
+    def to_sec(self):
+        return float(self)
+
     def __sub__(self, other):
         return SimpleNamespace(to_sec=lambda: float(self) - float(other))
 
@@ -36,7 +41,7 @@ def production_scheduler(params, writes):
         "_finish_path_execution", "_try_advance_to_next_region", "_set_error", "_resume_execution",
         "_task_cover_disc_speed_rpm", "_disc_uturn_active", "_publish_task_runtime_disc_speed", "_task_disc_adjustments",
         "_apply_disc_state_for_path_point", "_publish_disc_travel_state", "_rpp_line_corner_callback",
-        "handle_task_runtime_settings",
+        "handle_task_runtime_settings", "_tick_disc_start", "_tick_disc_motion_guard", "_fill_disc_telemetry",
         "_stop_execution", "handle_task_command", "handle_task_config", "_handle_settings_write_without_draft",
         "_rpp_values_from_message", "_fill_rpp_message", "handle_map_metrics_request",
         "handle_map_preview_request", "_map_service_for_preview", "_is_live_map_id",
@@ -141,6 +146,84 @@ class TaskStartSpeedTest(unittest.TestCase):
         self.node._rpp_line_corner_callback(SimpleNamespace(
             header=SimpleNamespace(frame_id=frame, stamp=stamp),
             point=SimpleNamespace(x=x, y=y)))
+
+    def test_start_requires_two_fresh_status_and_rpm_samples(self):
+        n = self.node
+        n._disc_control = DiscControl(dict(verify_start=True))
+        n._disc_last_mode = "transition"
+        n._nav_watch = mock.Mock()
+        n._record_field_event = mock.Mock()
+        n._collision_imminent_snapshot = lambda: False
+        n._apply_disc_state_for_path_point({"path_type": "work"})
+        self.assertTrue(n._disc_control.waiting)
+        self.assertFalse(n._set_cmd_vel_forward_runtime_active.call_args.args[0])
+        for stamp, status, target in [(10, 10, 1200), (11, 11, 300), (12, 12, 1200),
+                                      (12, 12, 1200), (13, 12, 1200), (13, 13, 1200)]:
+            n._pillar_feedback = lambda *_: DiscFeedback(stamp, 1199, target, status)
+            n._tick_disc_start()
+            self.assertEqual(status == 13, n._send_active_segment_goal.called)
+        self.assertTrue(n._set_cmd_vel_forward_runtime_active.call_args.args[0])
+        self.assertFalse(n._disc_control.waiting)
+
+    def test_missing_feedback_pauses_without_release(self):
+        n = self.node
+        n._disc_control = DiscControl(dict(verify_start=True))
+        n._disc_control.arm(1200, 1., 1.)
+        n._collision_imminent_snapshot = lambda: False
+        n._record_field_event = mock.Mock()
+        n._pillar_feedback = lambda *_: None
+        n._pause_execution = mock.Mock()
+        with mock.patch("time.monotonic", return_value=13.):
+            n._tick_disc_start()
+        n._pause_execution.assert_called_once_with(reason="disc_feedback_missing")
+        n._set_cmd_vel_forward_runtime_active.assert_not_called()
+        n._send_active_segment_goal.assert_not_called()
+
+    def test_corner_idle_is_bounded_and_wheel_stall_beats_motion_command(self):
+        n = self.node
+        n.state = SchedulerState.RUNNING
+        n._exec_active = n._disc_motion_guard_enabled = n._disc_auto_cover_desired = True
+        n._disc_control = DiscControl({})
+        n._disc_motion_guard_stopped = False
+        n._disc_stop_linear_threshold = n._disc_stop_angular_threshold = .01
+        n._disc_cmd_vel_stale_sec = 1.
+        n._disc_switch_min_interval = 2.
+        n._disc_stop_hold_sec = 3.
+        n._disc_last_switch_time = 0
+        n._last_cmd_vel_linear, n._last_cmd_vel_angular = .1, 0.
+        n._wheel_odom_snapshot = lambda: dict(available=True, linear_mps=0., angular_radps=0.)
+        n._record_field_event = mock.Mock()
+        n._disc_uturn_corners = [(3., 3., 0.)]
+        n._active_segment_last_progress_s = 3.
+        for stamp in (100., 103., 105.):
+            with mock.patch("time.monotonic", return_value=stamp):
+                n._last_cmd_vel_time = stamp
+                self.report_corner(3., 0.)
+                n._tick_disc_motion_guard()
+                self.assertEqual(stamp == 105., n._disc_motion_guard_stopped)
+        self.assertFalse(n.disc_enable_pub.publish.call_args.args[0].data)
+        with mock.patch("time.monotonic", return_value=106.):
+            self.assertFalse(n._disc_uturn_active())
+
+    def test_disc_telemetry_distinguishes_target_measured_and_missing(self):
+        n = self.node
+        n.state = SchedulerState.RUNNING
+        n._exec_active = True
+        n._disc_control = DiscControl({})
+        n._disc_motion_guard_stopped = n._pillar_control_enabled = False
+        n._disc_last_mode = "uturn"
+        n.last_chassis_status = SimpleNamespace(disc_speed_target=960)
+        n._pillar_feedback = lambda *_: DiscFeedback(10, 951, 960, 10)
+        report = pb.DeviceStatusReport()
+        n._fill_disc_telemetry(report, True)
+        result = pb.DeviceStatusReport.FromString(report.SerializeToString())
+        self.assertEqual((1200, 960, 951, "uturn"), (result.disc_setpoint_rpm, result.disc_target_rpm,
+                                                   result.disc_measured_rpm, result.disc_control_mode))
+        report = pb.DeviceStatusReport()
+        n._fill_disc_telemetry(report, False)
+        self.assertFalse(report.disc_feedback_valid)
+        self.assertFalse(report.HasField("disc_measured_rpm"))
+        self.assertFalse(report.HasField("disc_target_rpm"))
 
     def test_connection_starts_at_low_rpm_before_navigation_and_switches_to_cover(self):
         n = self.node
