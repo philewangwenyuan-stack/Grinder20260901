@@ -75,6 +75,32 @@ class GrinderLogsTest(unittest.TestCase):
         self.assertEqual(b"first event\n" * 10, events.read_bytes())
         self.assertFalse((current / "task_events.log.parts").exists())
 
+    def test_managed_rotation_preserves_boot_and_concurrent_snapshot(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/grinder_chassis_driver/src"))
+        from grinder_chassis_driver.raw_log import VolumeWriter
+        from unittest.mock import patch
+        current = self.run_directory(1, size=0)
+        raw = current / "rs485" / "raw.log"
+        with patch.dict(os.environ, GRINDER_RUN_LOG_DIR=str(current)):
+            writer = VolumeWriter(raw)
+        writer.limit = 8
+        writer.write(b"boot123\n")
+        with (self.root / ".grinder-log-maintenance.lock").open("a") as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            writer.write(b"next\n")
+            self.assertEqual(raw.read_bytes(), b"boot123\nnext\n")
+        writer.write(b"middle\n")
+        writer.write(b"latest\n")
+        parts = sorted(current.glob("rs485/raw.log.parts/batch-*/*.log"))
+        self.assertEqual(b"".join(p.read_bytes() for p in parts) + raw.read_bytes(),
+                         b"boot123\nnext\nmiddle\nlatest\n")
+        with (current / MARKER).open("rb") as marker:
+            fcntl.flock(marker, fcntl.LOCK_EX)
+            maintain(self.root, current, max_total_size=1, max_file_size=4)
+        self.assertTrue(parts[0].exists())
+        self.assertFalse(parts[1].exists())
+        self.assertEqual(raw.read_bytes(), b"latest\n")
+
     def test_disk_budget_removes_oldest_completed_as_a_whole(self):
         oldest, latest, current = [self.run_directory(i, size=40) for i in range(3)]
         for directory in (oldest, latest, current):

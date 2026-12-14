@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import os
+import sys
 import threading
 import time
 import math
@@ -742,11 +743,19 @@ class ChassisDriverNode:
                     self.transport.write_uint16(REGISTER_LIGHT, block[6])
                 else:
                     self.transport.write_register_block(address, wire_block)
-            except ModbusTransportError:
+            except ModbusTransportError as exc:
+                writer = getattr(self.transport, "_raw_log_writer", None)
+                if writer is not None:
+                    writer.append("WRITE_FAILED generation={} address={:#x} safe={} error={}".format(
+                        generation, address, safe, exc))
                 with self._lock:
                     self._invalidate_output_cache()
                     self._safe_write_confirmed = False
                 raise
+            writer = getattr(self.transport, "_raw_log_writer", None)
+            if writer is not None and (kind == "all" or address in (REGISTER_DISC_ENABLE, REGISTER_DISC_SPEED)):
+                writer.append("DISC_WRITE_ACK generation={} address={:#x} safe={} command={} wire={}".format(
+                    generation, address, safe, block[:4], wire_block[:4]))
             if kind == "motion":
                 self._motion_write_ack_ms = (time.monotonic() - serial_started) * 1000.0
             with self._motion.lock, self._lock:
@@ -789,6 +798,9 @@ class ChassisDriverNode:
         return self._submit_output("all", force=force)
 
     def _issue_safe_stop(self):
+        writer = getattr(self.transport, "_raw_log_writer", None)
+        if writer is not None:
+            writer.append("DISC_RESET source={} target_rpm=0 enable=off".format(sys._getframe(1).f_code.co_name))
         self._motion.invalidate()
         with self._lock:
             self._safe_write_confirmed = False
@@ -1149,6 +1161,10 @@ class ChassisDriverNode:
             self.last_error = str(exc)
             self.consecutive_failures += 1
             failures = self.consecutive_failures
+        writer = getattr(self.transport, "_raw_log_writer", None)
+        if writer is not None:
+            writer.append("DISC_RESET source=transport_error failures={} target_rpm=0 enable=off error={}".format(
+                failures, exc))
         rospy.logwarn_throttle(2.0, "Modbus transport error: %s", exc)
         if failures >= self.max_retries and self.stop_on_timeout and self.enable_safe_stop_on_comm_error:
             self._issue_safe_stop_on_error()

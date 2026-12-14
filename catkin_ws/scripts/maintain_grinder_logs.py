@@ -47,7 +47,8 @@ def lock_ended(marker):
 
 def rotate_logs(directory, max_file_size):
     for path in list(files_in(directory)):
-        if (path.name == EVENT_LOG or path.suffix not in (".log", ".jsonl")
+        if (path.name in (EVENT_LOG, "indicator_events.log") or path.suffix not in (".log", ".jsonl")
+                or path.with_name("." + path.name + ".managed").exists()
                 or any(parent.endswith(".parts") for parent in path.relative_to(directory).parts[:-1])
                 or path.stat().st_size <= max_file_size):
             continue
@@ -61,7 +62,8 @@ def rotate_logs(directory, max_file_size):
         # Preserve the open writer's inode. Publish the full batch before
         # truncating, so a partial copy or full disk leaves the source intact.
         with path.open("r+b") as stream:
-            remaining = os.fstat(stream.fileno()).st_size
+            original = os.fstat(stream.fileno())
+            remaining = original.st_size
             temporary = Path(tempfile.mkdtemp(dir=volumes, prefix=".rotation-"))
             try:
                 part = 1
@@ -78,10 +80,39 @@ def rotate_logs(directory, max_file_size):
                     remaining -= size
                     part += 1
                 temporary.rename(batch)
+                # Compatibility logs may still be open in an external process.
+                # Abandon this pass if the writer appended during the copy.
+                latest = os.fstat(stream.fileno())
+                if (latest.st_size, latest.st_mtime_ns) != (original.st_size, original.st_mtime_ns):
+                    shutil.rmtree(batch)
+                    continue
                 stream.truncate(0)
             finally:
                 if temporary.exists():
                     shutil.rmtree(temporary)
+
+
+def trim_volumes(directory, excess):
+    # Only immutable writer-owned batches can be removed during a live run.
+    batches = []
+    for path in files_in(directory):
+        if path.name != "volume.json" or not re.fullmatch(r"batch-\d+", path.parent.name):
+            continue
+        if not path.parent.parent.name.endswith(".log.parts"):
+            continue
+        batches.append(path.parent)
+    batches.sort(key=lambda batch: batch.stat().st_mtime_ns)
+    boot = next((batch for batch in batches if directory / "rs485" in batch.parents), None)
+    for batch in batches:
+        if excess <= 0:
+            break
+        if batch == boot:
+            continue
+        size = sum(path.stat().st_size for path in files_in(batch))
+        shutil.rmtree(batch)
+        excess -= size
+        print("Grinder log budget removed {} ({} bytes)".format(batch, size), file=sys.stderr)
+    return excess
 
 
 def maintain(root, current, max_sessions=MAX_COMPLETED_RUNS, max_total_size=DEFAULT_TOTAL_MIB * MIB,
@@ -89,7 +120,8 @@ def maintain(root, current, max_sessions=MAX_COMPLETED_RUNS, max_total_size=DEFA
     with (root / ".grinder-log-maintenance.lock").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
         ended = []
-        total = 0
+        cache = root / ".grinder-log-exports"
+        total = 0 if cache.is_symlink() else sum(path.stat().st_size for path in files_in(cache))
         markers = sorted(sessions(root), key=lambda marker: (marker.stat().st_mtime_ns, marker.parent.name))
         for marker in markers:
             size = sum(path.stat().st_size for path in files_in(marker.parent))
@@ -99,8 +131,10 @@ def maintain(root, current, max_sessions=MAX_COMPLETED_RUNS, max_total_size=DEFA
                 lease.close()
                 ended.append((marker, size))
         ended_count = len(ended)
+        reserve = min(max_total_size // 10, 256 * MIB)
+        free = shutil.disk_usage(root).free
         for marker, size in ended:
-            if ended_count <= max_sessions and total <= max_total_size:
+            if ended_count <= max_sessions and total <= max_total_size and free >= reserve:
                 break
             lease = lock_ended(marker)
             if lease is not None:
@@ -108,8 +142,14 @@ def maintain(root, current, max_sessions=MAX_COMPLETED_RUNS, max_total_size=DEFA
                     shutil.rmtree(marker.parent)
                 total -= size
                 ended_count -= 1
+                if free < reserve:
+                    free = shutil.disk_usage(root).free
         if current.exists():
             rotate_logs(current, max_file_size)
+            space = shutil.disk_usage(root)
+            excess = max(total - max_total_size, reserve - space.free)
+            if excess > 0 and trim_volumes(current, excess) > 0:
+                print("Grinder log budget exhausted, preserving boot and task evidence", file=sys.stderr)
 
 
 def positive_env(name, default, multiplier=1):

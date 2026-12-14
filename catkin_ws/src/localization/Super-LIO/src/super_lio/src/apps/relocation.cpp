@@ -564,6 +564,7 @@ bool SuperLIOReLoc::handleSensorTimeReset() {
   const auto generation = data_wrapper_->localizationTimeGeneration();
   if (sensor_time_generation_ == generation) return false;
   sensor_time_generation_ = generation;
+  checking_new_epoch_ = true;
   time_anchor_pending_ = true;
   propagate_states_.clear();
   data_wrapper_->setWheelInitialized(false);
@@ -593,6 +594,14 @@ void SuperLIOReLoc::process(){
 
   Propagation_Undistort();
   const double stamp = kf_->GetTime();
+  const double ros_now = ros::Time::now().toSec();
+  // Only a confirmed stream reset AND a matching ROS epoch can lower the watermark.
+  if (checking_new_epoch_ && validLocalizationStamp(stamp) && stamp == measures_.lidar.end_time &&
+      stamp <= last_output_time_ && ros_now < last_output_ros_time_ &&
+      ros_now >= stamp && ros_now - stamp < 0.5) {
+    ROS_WARN_STREAM("New localization epoch: previous=" << last_output_time_ << " current=" << stamp);
+    last_output_time_ = 0.0;
+  }
   if (!validLocalizationStamp(stamp) || stamp <= last_output_time_ ||
       stamp != measures_.lidar.end_time) {
     ROS_WARN_STREAM_THROTTLE(1.0, "Super-LIO waiting for valid localization time: filter="
@@ -629,6 +638,8 @@ void SuperLIOReLoc::process(){
 
   Output();
   last_output_time_ = stamp;
+  last_output_ros_time_ = ros_now;
+  checking_new_epoch_ = false;
   data_wrapper_->setLocalizationForwardReady(true);
 
 }

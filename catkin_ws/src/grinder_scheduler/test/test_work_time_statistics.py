@@ -40,6 +40,7 @@ def scheduler_class():
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'SchedulerNode')
     names = {'build_task_execution_history_chunks', 'handle_task_execution_delete_request',
              '_save_task_registry_state', '_begin_task_execution_record', '_finalize_task_result'}
+    cls.bases = []  # Compile the selected methods without ROS-dependent mixins.
     cls.body = [node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name in names]
     namespace = dict(json=json, math=math, os=os, re=re, shutil=shutil, time=time,
                      rospy=types.SimpleNamespace(loginfo=lambda *a: None, logwarn=lambda *a: None,
@@ -190,6 +191,7 @@ class WorkTimeStatisticsTest(unittest.TestCase):
 
     def node(self, ledger):
         node = scheduler_class()()
+        node._drawing_forget_task = mock.Mock()
         node.sl_link_server = types.SimpleNamespace(pb=pb)
         node._work_time_statistics = ledger
         node._task_execution_records = [self.record()]

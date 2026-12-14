@@ -115,5 +115,5 @@ echo "[INFO] Local RTSP:  rtsp://<host>:8554/left and /right"
 source "${WORKSPACE}/scripts/grinder_logs.sh"
 configure_grinder_logs "${WORKSPACE}" sim
 echo "[INFO] logs: ${LOG_DIR}"
-exec > >(tee -a "${LOG_DIR}/roslaunch.log") 2>&1
+exec > >(python3 "$GRINDER_LOG_WRITER" "${LOG_DIR}/roslaunch.log" --echo) 2>&1
 exec roslaunch --screen grinder_gazebo grinder_sim.launch "$@"

@@ -81,7 +81,7 @@ class StatusIndicatorNode:
             value = json.loads(msg.data)
             if not isinstance(value, dict) or any(type(value.get(k)) is not bool for k in ("automatic_active", "manual_active")):
                 raise ValueError("missing boolean activity fields")
-            if value.get("pause_reason", "") not in ("", "manual", "collision", "localization"):
+            if value.get("pause_reason", "") not in ("", "manual", "collision", "localization", "navigation"):
                 raise ValueError("invalid pause reason")
             self._update("activity", value)
         except (ValueError, TypeError):
@@ -162,6 +162,7 @@ class StatusIndicatorNode:
                 "manual_active": activity.get("manual_active"),
                 "pause_reason": activity.get("pause_reason"),
                 "disc_enabled": chassis.get("disc_enabled"),
+                "disc_request": activity.get("disc_request"),
                 "chassis_connected": chassis.get("connected"),
                 "stale_or_missing": [name for name in self.resolver.REQUIRED
                                      if not (self.resolver.ignore_chassis_status
@@ -183,13 +184,17 @@ class StatusIndicatorNode:
             "clear_pending": clear_pending, "clear_requested": clear, "error": self.transport.last_error,
             **context,
         }
-        if self._event_log is not None and status_payload != self._last_logged_status:
+        persistent = (reason == "disc_enabled_outside_automatic_task" or not acknowledged)
+        repeat = persistent and now - getattr(self, "_last_indicator_event", 0.0) >= 30.0
+        if self._event_log is not None and (status_payload != self._last_logged_status or repeat):
             self._event_log.append(json.dumps(
                 dict(status_payload, event="indicator_state", timestamp_ms=time.time_ns() // 1000000,
+                     previous_state=(self._last_logged_status or {}).get("state"),
                      usb_sequence=self.transport.sequence),
                 ensure_ascii=True,
             ))
             self._last_logged_status = status_payload
+            self._last_indicator_event = now
         self.status_pub.publish(String(data=json.dumps(status_payload)))
         diagnostic = DiagnosticStatus()
         diagnostic.name = "grinder/status_indicator"

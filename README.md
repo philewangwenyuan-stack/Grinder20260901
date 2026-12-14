@@ -1674,11 +1674,11 @@ ROS/Catkin 环境加载期间临时关闭未定义变量检查，避免全新 sy
 灯带 launch 保留自身 `respawn`；同一工作区的重复启动由启动脚本锁拒绝。
 服务启动成功只代表进程已启动，ROS 状态是否完整应查看灯带与 `/indicator/state`。
 
-管理日志见 journal。Super-LIO、Aurora 和 Gazebo 启动脚本会在 `catkin_ws/logs/` 下为每次启动创建独立目录，启动时打印路径。该目录收纳节点输出、ROS 日志、RS485 原始日志、`metrics/` 和 `rtsp/`，按启用的模块生成。若显式配置 `metrics_export_dir`、`rs485_raw_log_file` 或 `local_rtsp_log_dir`，对应模块继续使用指定路径。APP 日志保存在平板。
+Super-LIO、Aurora 和 Gazebo 启动脚本在 `catkin_ws/logs/` 下按启动建目录。受管启动将 485 原始日志写入 `rs485/`，显式指定的文件名保留为前缀。独立底盘启动沿用配置路径。服务管理日志见 journal。
 
-每次启动算一份归档，日志维护进程每 5 秒检查一次。已结束归档超过 400 份（`GRINDER_LOG_KEEP_RUNS` 可调低）或受管目录总量超过 30 GiB（`GRINDER_LOG_TOTAL_MIB=30720`）时，按启动时间从最早的已结束目录开始整份删除。正在运行的目录、分卷和任务事件受保护。如果只剩正在运行的目录，容量可能暂时超过目标，直到有可清理的已结束归档。旧启动目录和显式移出受管目录的文件需单独管理。
+维护进程每 5 秒检查一次。已结束归档超过 400 份（`GRINDER_LOG_KEEP_RUNS` 可调低）、受管目录连同 ZIP 缓存超过 30 GiB（`GRINDER_LOG_TOTAL_MIB=30720`），或磁盘剩余空间低于预留值时，先按启动时间删除最早的已结束归档。仍超限时清理当前启动中最旧的受管高频分卷，保护首卷 485、当前写入文件、`task_events.log` 和 `indicator_events.log`。仅剩受保护数据时会报警，容量可超过预算。
 
-485、ROS、RTSP 等普通日志超过 16 MiB 时写入对应的 `*.log.parts/batch-*/`，每个分卷最多 16 MiB（`GRINDER_LOG_FILE_MIB` 可配置）。每批分卷落盘后原日志继续写入，分卷随启动目录保留。活跃文件采用复制后截断，写入并发时有丢失少量尾部日志的可能。关键事件 `task_events.log` 按任务 ID 记录完整任务过程，随整份启动归档保留。
+485、启动控制台和受管 RTSP 日志由写入端按 16 MiB 目标（`GRINDER_LOG_FILE_MIB`）切换文件，分卷目录 `*.log.parts/batch-*/` 中的 `volume.json` 记录序号、时间、字节和换行数。快照持锁期间推迟换卷。其他外部 ROS 日志沿用复制截断，检测到复制期间内容变化时放弃本轮，外部写入仍有竞态窗口。
 
 `task_events.log` 记录任务启停、暂停和急停、APP 修改参数及板端结果（含指令序号）、掉头或绕柱目标转速，以及任务执行中的底盘目标和实际转速。成功的只读轮询不写入此文件。需要逐帧复盘时，可用 `catkin_ws/scripts/capture_field_diagnostics.py` 指定新的输出目录，另采集导航速度、角点活动、磨盘指令及底盘反馈。
 自启关闭且从未通信时，ESP32 通电显示启动黄灯；已经通信后停止节点且 USB 保持供电，
@@ -2072,10 +2072,15 @@ bash third_party/sl_linka/scripts/generate_proto.sh kotlin
 rosnode info /grinder_scheduler
 ```
 
-查看导航目标发布：
+调度默认使用带目标 ID 的 move_base Action。匹配当前段的失败结果会暂停任务，继续需要人工确认。无路径进展时默认每 8 秒最多重发一次，累计最多 2 次，连续停滞 25 秒触发暂停。RPP 角点活动期间抑制重发，转向净角度推进也可刷新进展。参数见 `scheduler.yaml` 的 `active_segment_goal_refresh_s` 和 `navigation_recovery`。自定义 `path_goal_topic` 保留 PoseStamped 输出，仅按进度监控。关闭 `navigation_recovery.enabled` 恢复原目标发送和刷新方式。
+
+离线预览只生成规划。执行、续跑和跨区启动前，调度核对规划时的地图 ID、版本、几何和栅格摘要。默认请求 `/change_map` 后等待新地图，实时地图模式可设 `reload_navigation_map_on_plan: false`，使用订阅到的栅格核验。旧缓存路径缺少地图摘要时需重新规划。
+
+查看默认导航目标和结果
 
 ```bash
-rostopic echo /move_base_simple/goal
+rostopic echo /move_base/goal
+rostopic echo /move_base/result
 ```
 
 查看底盘任务使能：

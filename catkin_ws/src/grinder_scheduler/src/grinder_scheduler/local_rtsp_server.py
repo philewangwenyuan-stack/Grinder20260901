@@ -13,6 +13,18 @@ import rospy
 from grinder_scheduler.models import VideoStreamState
 
 
+def _video_log(path):
+    if not os.environ.get("GRINDER_RUN_LOG_DIR"):
+        return open(path, "ab")
+    from grinder_chassis_driver.raw_log import drain_stream
+    read_fd, write_fd = os.pipe()
+    def consume():
+        with os.fdopen(read_fd, "rb") as stream:
+            drain_stream(stream, path)
+    threading.Thread(target=consume, name="video_log", daemon=True).start()
+    return os.fdopen(write_fd, "wb")
+
+
 class _RtspPublisherWorker:
     def __init__(
         self,
@@ -102,7 +114,7 @@ class _RtspPublisherWorker:
             return
         os.makedirs(self._log_dir, exist_ok=True)
         log_path = os.path.join(self._log_dir, "ffmpeg_{}.log".format(self._name))
-        self._log_fp = open(log_path, "ab")
+        self._log_fp = _video_log(log_path)
         if not self._encoder_candidates:
             self._encoder_candidates = ["libx264"]
         attempts = 0
@@ -473,7 +485,7 @@ class LocalRtspStreamServer:
         os.makedirs(self._log_dir, exist_ok=True)
         self._write_config_file()
         log_path = os.path.join(self._log_dir, "mediamtx.log")
-        self._server_log_fp = open(log_path, "ab")
+        self._server_log_fp = _video_log(log_path)
         rospy.loginfo("Starting mediamtx on rtsp://%s:%s using %s", self._public_host, self._port, self._mediamtx_path)
         self._server_process = subprocess.Popen(
             [self._mediamtx_path, self._config_path],

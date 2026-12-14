@@ -303,6 +303,13 @@ active_segment_publish_hz: 3.0
 # 仅路径/窗口变化时重建，定时发布复用缓存。全局保存和协议路径不补点。
 active_segment_point_spacing: 0.3
 active_segment_goal_refresh_s: 8.0
+navigation_recovery:
+  enabled: true
+  max_retries: 2
+  retry_interval_sec: 2.0
+  max_stall_duration_sec: 25.0
+# map_server 模式在实际执行前加载并核对规划栅格，实时发布模式设为 false。
+reload_navigation_map_on_plan: true
 active_segment_progress_epsilon_m: 0.03
 path_segment_switch_distance_m: 2.8
 path_segment_short_progress_ratio: 0.85

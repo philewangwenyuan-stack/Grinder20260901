@@ -274,7 +274,7 @@ class LogArchives:
             with ExitStack() as lease:
                 rotation = lease.enter_context(ExitStack())
                 # The maintainer only briefly holds this lock when scanning files.
-                # For a live export it also protects the copy/truncate boundary.
+                # Keep active filenames stable while a snapshot is being read.
                 rotation.enter_context(maintenance_lock(self.root))
                 marker = lease.enter_context(open_log(run / MARKER))
                 try:
@@ -314,7 +314,8 @@ class LogArchives:
                 rotated = len(parts) > 1 and parts[0].endswith(".parts")
                 return (parts[0][:-6] if rotated else parts[0], not rotated, parts[1:])
 
-            boot_rs485 = min((path for path, info in paths if rs485 in path.parents and info.st_size),
+            boot_rs485 = min((path for path, info in paths
+                              if rs485 in path.parents and path.suffix == ".log" and info.st_size),
                              key=rs485_chronology, default=None)
 
             def priority(item):
@@ -325,10 +326,14 @@ class LogArchives:
                     rank = 1
                 elif path == boot_rs485:
                     rank = 2
-                elif rs485 in path.parents:
+                elif rs485 in path.parents and path.parent == rs485:
                     rank = 3
-                else:
+                elif path.name in ("scheduler.log", "move_base_rpp.log", "chassis.log"):
                     rank = 4
+                elif rs485 in path.parents and path.suffix == ".log":
+                    rank = 5
+                else:
+                    rank = 6
                 return rank, -info.st_mtime_ns
 
             paths.sort(key=priority)

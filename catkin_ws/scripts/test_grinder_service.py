@@ -158,6 +158,11 @@ class LauncherTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         (self.root / 'scripts').mkdir()
+        for script in ('grinder_logs.sh', 'maintain_grinder_logs.py'):
+            (self.root / 'scripts' / script).symlink_to(HERE / script)
+        writer = Path('src/grinder_chassis_driver/src/grinder_chassis_driver/raw_log.py')
+        (self.root / writer).parent.mkdir(parents=True)
+        (self.root / writer).symlink_to(HERE.parent / writer)
         (self.root / 'devel').mkdir()
         # Reproduce ROS setup referencing a variable absent in systemd's env.
         (self.root / 'devel/setup.bash').write_text('test -z "$MOCK_UNSET_CATKIN"\n')

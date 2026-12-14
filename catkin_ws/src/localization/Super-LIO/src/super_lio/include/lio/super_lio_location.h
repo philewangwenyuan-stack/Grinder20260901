@@ -60,6 +60,8 @@ private:
   bool time_anchor_pending_ = true;
   unsigned long sensor_time_generation_ = 0;
   double last_output_time_ = 0.0;
+  double last_output_ros_time_ = 0.0;
+  bool checking_new_epoch_ = false;
 
   bool kf_init();
   bool map_init();

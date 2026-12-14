@@ -72,7 +72,7 @@ launch_bg() {
   echo "[INFO] launch ${name}"
   echo "       ${cmd}"
   setsid bash -lc "source /opt/ros/noetic/setup.bash && source ${WORKSPACE}/devel/setup.bash && ${cmd}" \
-    >>"${logfile}" 2>&1 &
+    > >(python3 "$GRINDER_LOG_WRITER" "$logfile") 2>&1 &
   local pid=$!
   PIDS+=("${pid}")
   PGIDS+=("${pid}")

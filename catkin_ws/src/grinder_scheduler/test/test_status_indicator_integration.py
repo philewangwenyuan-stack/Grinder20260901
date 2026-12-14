@@ -307,6 +307,12 @@ class NodeIntegrationTest(unittest.TestCase):
         self.node._activity(Message(data='{"automatic_active":false,"manual_active":false,"pause_reason":"manual"}'))
         self.assertEqual("PAUSED", self.latest()["state"])
 
+    def test_navigation_pause_records_navigation_reason(self):
+        self.publish_ready()
+        self.node._scheduler(Message(state="PAUSED"))
+        self.node._activity(Message(data='{"automatic_active":false,"manual_active":false,"pause_reason":"navigation"}'))
+        self.assertEqual("navigation_pause", self.latest()["reason"])
+
     def test_localization_pause_uses_existing_fault_wire_state(self):
         self.publish_ready()
         self.node._scheduler(Message(state="PAUSED"))

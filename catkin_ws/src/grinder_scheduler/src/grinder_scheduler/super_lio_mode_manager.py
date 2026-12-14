@@ -353,8 +353,12 @@ class SuperLioModeManager:
             reason = "registration_diagnostics_stale"
         if not reason and not self._tf_is_valid(timeout_sec=0.0):
             reason = "map_to_base_tf_invalid"
-        if (reason and self._localization_reason != "sensor_time_discontinuity"
-                and (self._localization_ready or self._localization_reason != reason)):
+        if self._localization_reason == "sensor_time_discontinuity":
+            if time.monotonic() - getattr(self, "_clock_reset_at", time.monotonic()) >= 15.0:
+                self._clock_reset_timeout = True
+                self._message = "传感器时间同步超时，请检查雷达时钟并重新定位"
+            return
+        if reason and (self._localization_ready or self._localization_reason != reason):
             self._invalidate_localization(reason)
 
     def _localization_status_tick(self, _event):
@@ -365,12 +369,14 @@ class SuperLioModeManager:
             status.name = "super_lio_localization"
             status.level = DiagnosticStatus.OK if self._localization_ready else DiagnosticStatus.WARN
             status.message = self._localization_reason
+            if status.message == "sensor_time_discontinuity" and getattr(self, "_clock_reset_timeout", False):
+                status.message = self._message
             values = {
                 "ready": str(bool(self._localization_ready)).lower(),
                 "state": self._state,
                 "map_id": self._active_map_id,
                 "map_revision": self._active_map_revision,
-                "reason": self._localization_reason,
+                "reason": status.message,
                 "good_frames": str(self._localization_good_frames),
                 "bad_frames": str(self._localization_bad_frames),
                 "quality_valid": str(bool(self._registration_quality_valid)).lower(),
@@ -463,6 +469,11 @@ class SuperLioModeManager:
                         for samples in self._stream_samples.values():
                             samples.clear()
                         self._last_quality_stamp = 0.0
+                    if self._localization_reason != "sensor_time_discontinuity":
+                        self._clock_reset_at = arrival
+                        self._clock_reset_timeout = False
+                    # Keep the spatial jump guard across clock epochs.
+                    self._last_good_pose_stamp = 0.0
                     self._invalidate_localization("sensor_time_discontinuity")
                     self._message = "传感器时间中断，等待重新同步"
             return

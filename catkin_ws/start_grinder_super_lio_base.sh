@@ -96,7 +96,7 @@ launch_bg() {
   echo "[INFO] launch ${name}"
   # The environment is already sourced. Preserve each argument and release
   # the launcher lock in children; only the supervising shell owns it.
-  setsid "$@" 9>&- >>"${logfile}" 2>&1 &
+  setsid "$@" 9>&- > >(python3 "$GRINDER_LOG_WRITER" "$logfile" 9>&-) 2>&1 &
   local pid=$!
   PIDS+=("${pid}")
   PGIDS+=("${pid}")

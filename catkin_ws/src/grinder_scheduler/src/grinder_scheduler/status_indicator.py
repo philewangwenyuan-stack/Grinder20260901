@@ -65,6 +65,8 @@ class StateResolver:
             return LightState.AUTOMATIC, "automatic_task_active"
         if state == "PAUSED" and activity.get("pause_reason") == "localization":
             return LightState.FAULT, "localization_pause"
+        if state == "PAUSED" and activity.get("pause_reason") == "navigation":
+            return LightState.FAULT, "navigation_pause"
         if state == "PAUSED" and activity.get("pause_reason") == "collision":
             return LightState.COLLISION_PAUSED, "collision_pause"
         if activity.get("manual_active"):

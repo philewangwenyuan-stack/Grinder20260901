@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import struct
+import sys
 import secrets
 import threading
 import time
@@ -29,6 +30,7 @@ except Exception:
     DynamicReconfigureClient = None
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from actionlib_msgs.msg import GoalID
+from grinder_scheduler.navigation_watch import NavigationWatch, map_identity, matches_grid
 from geometry_msgs.msg import PointStamped, PoseStamped, PoseWithCovarianceStamped, Twist
 from grinder_chassis_driver.msg import ChassisStatus, WheelSpeedCommand, WheelSpeedState
 from grinder_chassis_driver.srv import EnableChassis
@@ -207,6 +209,26 @@ def _resolve_runtime_path(path_value, base_dir):
     return os.path.normpath(os.path.join(base_dir, normalized))
 
 
+class DiscEventPublisher:
+    """Record only requests accepted by the existing guarded publisher."""
+    def __init__(self, node, publisher, field):
+        self.node = node
+        self.publisher = publisher
+        self.field = field
+
+    def publish(self, message):
+        with self.node._motion.lock:
+            self.publisher.publish(message)
+            source = sys._getframe(1).f_code.co_name
+            request = dict(self.node._disc_request, source=source, generation=self.node._motion.generation)
+            request[self.field] = message.data
+            self.node._disc_request = request
+            self.node._record_field_event("disc_request", changed=self.field, **request)
+
+    def __getattr__(self, name):
+        return getattr(self.publisher, name)
+
+
 class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     @staticmethod
     def _sanitize_preview_edge(value, default_edge=PREVIEW_MAX_EDGE_CAP, cap_edge=PREVIEW_MAX_EDGE_CAP):
@@ -348,7 +370,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             0.0, float(rospy.get_param("~path_segment_overlap_behind_m", 0.3))
         )
         self._active_segment_goal_refresh_s = max(
-            0.0, float(rospy.get_param("~active_segment_goal_refresh_s", 2.0))
+            0.0, float(rospy.get_param("~active_segment_goal_refresh_s", 8.0))
         )
         self._active_segment_progress_epsilon_m = max(
             0.001, float(rospy.get_param("~active_segment_progress_epsilon_m", 0.1))
@@ -901,6 +923,14 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.active_segment_plan_pub = rospy.Publisher(
             self._active_segment_plan_topic, Path, queue_size=1, latch=True
         )
+        self._nav_watch = NavigationWatch(self._active_segment_goal_refresh_s,
+                                          rospy.get_param("~navigation_recovery", {}))
+        self._action_goal_pub = None
+        if self._exec_goal_topic == "/move_base_simple/goal" and self._nav_watch.enabled:
+            from move_base_msgs.msg import MoveBaseActionGoal, MoveBaseActionResult
+            self._action_goal_type = MoveBaseActionGoal
+            self._action_goal_pub = rospy.Publisher("/move_base/goal", MoveBaseActionGoal, queue_size=1)
+            rospy.Subscriber("/move_base/result", MoveBaseActionResult, self._nav_watch.result, queue_size=10)
         self.goal_pub = rospy.Publisher(self._exec_goal_topic, PoseStamped, queue_size=10)
         self.move_base_cancel_pub = rospy.Publisher("/move_base/cancel", GoalID, queue_size=1)
         self.task_enable_pub = rospy.Publisher(self._task_enable_topic, Bool, queue_size=10, latch=True)
@@ -930,6 +960,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                            ("goal_pub", lambda msg: False), ("global_plan_pub", lambda msg: False),
                            ("active_segment_plan_pub", lambda msg: False)):
             setattr(self, name, GuardedPublisher(getattr(self, name), self._motion, safe))
+        self._disc_request = {}
+        self.disc_enable_pub = DiscEventPublisher(self, self.disc_enable_pub, "requested_enable")
+        self.disc_speed_pub = DiscEventPublisher(self, self.disc_speed_pub, "requested_rpm")
         self.motion_safety_pub = rospy.Publisher("/scheduler/motion_safety", String, queue_size=1, latch=True)
         self._restore_indicator_reset()
         rospy.Service("/scheduler/reset_emergency_stop", Trigger, self._reset_emergency_stop)
@@ -1061,6 +1094,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if changed or not enabled:
                 self._task_enable_runtime_active = enabled
                 self.task_enable_pub.publish(Bool(data=enabled))
+                if not enabled and getattr(self, "_nav_watch", None) is not None and reason in (
+                        "task_pause", "task_stop", "task_complete", "scheduler_error", "task_replan"):
+                    previous = self._nav_watch.cancel()
+                    if previous and self._action_goal_pub is not None:
+                        self.move_base_cancel_pub.publish(GoalID(id=previous))
                 rospy.loginfo(
                     "task_enable runtime %s%s",
                     "enabled" if enabled else "disabled",
@@ -1474,7 +1512,23 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         endpoint = self._interpolate_path_point_at_s(goal_s)
         goal_index = self._index_at_arc_length(goal_s)
         quat = self._path_tangent_quaternion_at_s(goal_s)
-        self.goal_pub.publish(self._build_navigation_goal_msg(endpoint, goal_index, quat))
+        target = self._build_navigation_goal_msg(endpoint, goal_index, quat)
+        watch = getattr(self, "_nav_watch", None)
+        if watch is None:
+            self.goal_pub.publish(target)
+        else:
+            with self._motion.commit():
+                goal_id = watch.sent(retry=reason in ("stalled_goal_refresh", "last_segment_stalled_refresh"))
+                if self._action_goal_pub is None:
+                    self.goal_pub.publish(target)
+                else:
+                    goal = self._action_goal_type()
+                    goal.header.stamp = rospy.Time.now()
+                    goal.goal_id = GoalID(stamp=goal.header.stamp, id=goal_id)
+                    goal.goal.target_pose = target
+                    self._action_goal_pub.publish(goal)
+            self._record_field_event("navigation_goal", goal_id=goal_id, segment=segment_index,
+                                     reason=reason, retries=watch.retries)
         self._active_segment_goal_sent_index = segment_index
         self._exec_goal_start_time = time.time()
         rospy.loginfo(
@@ -1628,6 +1682,23 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
 
     def _refresh_active_segment_goal_if_stalled(self, now, reason="stalled_goal_refresh"):
+        watch = getattr(self, "_nav_watch", None)
+        if watch is not None and watch.enabled:
+            corner = self._rpp_line_corner
+            turning = corner is not None and 0 <= (rospy.Time.now() - corner.header.stamp).to_sec() <= 0.4
+            heading = self.ros_data_bridge.get_pose().get("heading_deg") if turning else None
+            decision = watch.decision(turning, heading)
+            if decision == "retry":
+                self._publish_active_segment_plan(reason=reason)
+                self._send_active_segment_goal(force=True, reason=reason)
+                return True
+            if decision:
+                self._record_field_event("navigation_failure", goal_id=watch.goal, reason=decision,
+                                         retries=watch.retries, segment=self._active_segment_index)
+                self._pause_execution(reason="navigation")
+                self.last_error = "导航异常，任务已暂停 " + decision
+                rospy.logerr("%s", self.last_error)
+            return False
         if float(self._active_segment_goal_refresh_s) <= 0.0:
             return False
         stalled_for = float(now) - float(self._active_segment_last_progress_update_time)
@@ -3092,16 +3163,56 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
         return out_grid, float(min_x), float(min_y)
 
+    def _navigation_map_identity(self, info, grid):
+        map_id = self._current_map_id()
+        record = self._find_recorded_map_by_id(map_id) or {}
+        return map_identity(map_id, record.get("map_revision", ""), info, grid)
+
+    def _navigation_preflight(self):
+        try:
+            info = self.map_service.get_map_info()
+            grid = self.map_service.compose_map()
+            planned = getattr(self.current_path, "navigation_identity", None)
+            if not planned or planned != self._navigation_map_identity(info, grid):
+                raise ValueError("地图或障碍物已更新，请重新规划")
+            if self._reload_navigation_map_on_plan:
+                path, _ = self._export_runtime_map(
+                    None, os.path.dirname(self._nav_map_yaml_path), os.path.basename(self._nav_map_yaml_path),
+                    "map1.pgm", grid_override=grid, map_info_override=info,
+                    align_to_initial_yaw=False, crop_to_free_space=False)
+                loaded = self._reload_navigation_map(path)
+            else:
+                loaded = self.ros_data_bridge.get_map()
+            if loaded is None or not matches_grid(loaded, info, grid):
+                raise ValueError("导航地图加载失败或内容不一致")
+            if self._action_goal_pub is not None and not self._action_goal_pub.get_num_connections():
+                raise ValueError("导航目标服务未连接")
+            self._record_field_event("navigation_map_verified", **planned)
+            return ""
+        except Exception as exc:
+            self._record_field_event("navigation_map_blocked", reason=str(exc))
+            rospy.logerr("Navigation preflight failed: %s", exc)
+            return str(exc) or "导航地图校验失败"
+
     def _reload_navigation_map(self, yaml_path):
         try:
             if self._change_map_proxy is None:
                 self._change_map_proxy = rospy.ServiceProxy(self._change_map_service, LoadMap)
+            _, previous = self.ros_data_bridge.get_map_with_seq()
             response = self._change_map_proxy(map_url=yaml_path)
-            result_code = int(response.result)
-            return result_code == 0, result_code
+            if int(response.result) != 0:
+                return None
+            # The bundled ROS1 server sets only result. Verify its latched /map instead.
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline and not rospy.is_shutdown():
+                message, sequence = self.ros_data_bridge.get_map_with_seq()
+                if message is not None and sequence > previous:
+                    return message
+                time.sleep(0.02)
+            return None
         except Exception as exc:
             rospy.logwarn("Failed to reload navigation map via %s: %s", self._change_map_service, exc)
-            return False, None
+            return None
 
     def _ensure_super_lio_proxies(self):
         service_names = (
@@ -3404,6 +3515,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if self._persist_runtime_task_state and self.current_path is not None:
                 payload["current_path"] = {
                     "planning_schema": PERSISTED_PATH_SCHEMA,
+                    "navigation_identity": getattr(self.current_path, "navigation_identity", None),
                     "task_id": self.current_path.task_id,
                     "path_version": int(self.current_path.path_version),
                     "length_m": float(self.current_path.length_m),
@@ -3608,6 +3720,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             path_payload = payload.get("current_path")
             if (self._persist_runtime_task_state and isinstance(path_payload, dict)
                     and path_payload.get("planning_schema") == PERSISTED_PATH_SCHEMA
+                    and path_payload.get("navigation_identity")
                     and path_payload.get("points")):
                 nav_path = self._build_nav_path_from_points(path_payload.get("points", []), path_payload.get("frame_id", "map"))
                 self.current_path = PlannerPath(
@@ -3616,6 +3729,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     points=path_payload.get("points", []),
                     nav_path=nav_path,
                     length_m=float(path_payload.get("length_m", 0.0)),
+                    navigation_identity=path_payload["navigation_identity"],
                 )
                 self.current_path_index = 0
                 self._rebuild_active_segments()
@@ -3877,6 +3991,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._field_log.close()
 
     def _record_field_event(self, event, **details):
+        if self._field_log is None:
+            return
         self._field_log.append(json.dumps(dict(event=event, task_id=self.task_config.task_id,
                                                timestamp_ms=time.time_ns() // 1000000,
                                                **details), ensure_ascii=True))
@@ -3884,14 +4000,16 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _chassis_status_callback(self, msg):
         self._chassis_status_received_monotonic = time.monotonic()
         self.last_chassis_status = msg
-        if getattr(self, "_field_log", None) is not None and self._exec_active:
-            key = (msg.connected, msg.disc_speed_target)
+        if getattr(self, "_field_log", None) is not None:
+            key = (msg.connected, msg.disc_speed_target, msg.disc_enabled, msg.disc_speed_feedback == 0)
             previous, recorded_at = self._last_disc_feedback_log
             now = self._chassis_status_received_monotonic
-            if key != previous or now - recorded_at >= 1.0:
+            if key != previous or (self._exec_active and now - recorded_at >= 1.0):
                 self._last_disc_feedback_log = (key, now)
                 self._record_field_event("disc_feedback", connected=msg.connected,
-                                         target_rpm=msg.disc_speed_target, actual_rpm=msg.disc_speed_feedback)
+                                         target_rpm=msg.disc_speed_target, actual_rpm=msg.disc_speed_feedback,
+                                         feedback_valid=msg.connected, disc_enabled=msg.disc_enabled,
+                                         **getattr(self, "_disc_request", {}))
         if getattr(self, "_pillar_grinding", None) is not None:
             self._pillar_status = (msg.header.stamp.to_sec(), self._chassis_status_received_monotonic,
                                    msg.connected, msg.disc_speed_target, msg.disc_speed_feedback)
@@ -4713,49 +4831,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         self._sync_task_map_binding(update_binding=True)
         t_plan_sync = time.perf_counter()
-        if self._reload_navigation_map_on_plan:
-            try:
-                current_map_id = self._current_map_id()
-                raw_map_for_nav = None
-                if self._is_live_map_id(current_map_id):
-                    raw_map_for_nav = self.ros_data_bridge.get_map()
-                    if raw_map_for_nav is not None:
-                        # Keep live map_service raw cache in sync before export.
-                        self.map_service.set_raw_map(raw_map_for_nav)
-                    rospy.loginfo(
-                        "Navigation map refresh source before planning: source=live map_id=%s",
-                        current_map_id,
-                    )
-                else:
-                    rospy.loginfo(
-                        "Navigation map refresh source before planning: source=offline_raw_grid map_id=%s",
-                        current_map_id,
-                    )
-                map_info_for_nav = self.map_service.get_map_info()
-                composed_for_nav = self.map_service.compose_map()
-                if map_info_for_nav is None or composed_for_nav is None:
-                    raise RuntimeError("composed map unavailable")
-                nav_dir = os.path.dirname(self._nav_map_yaml_path)
-                nav_yaml_name = os.path.basename(self._nav_map_yaml_path)
-                nav_image_name = "map1.pgm"
-                nav_yaml_path, _ = self._export_runtime_map(
-                    raw_map_for_nav,
-                    nav_dir,
-                    nav_yaml_name,
-                    nav_image_name,
-                    grid_override=composed_for_nav,
-                    map_info_override=map_info_for_nav,
-                )
-                reloaded, result_code = self._reload_navigation_map(nav_yaml_path)
-                if reloaded:
-                    rospy.loginfo("Navigation map refreshed before planning from composed_map: %s", nav_yaml_path)
-                else:
-                    rospy.logwarn(
-                        "Navigation map refresh before planning failed (code=%s), continue planning with current map",
-                        str(result_code),
-                    )
-            except Exception as exc:
-                rospy.logwarn("Navigation map refresh before planning failed: %s", exc)
+        # Offline preview must never replace the active navigation map.
+        if self._is_live_map_id(self._current_map_id()):
+            raw_map_for_nav = self.ros_data_bridge.get_map()
+            if raw_map_for_nav is not None:
+                self.map_service.set_raw_map(raw_map_for_nav)
         t_plan_nav_refresh = time.perf_counter()
         selected_work_regions = self._resolve_plan_work_regions(force_use_all_regions=force_use_all_regions)
         has_task_info = bool(list(self.task_config.selected_work_region_ids or [])) or bool(
@@ -4903,6 +4983,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             t_plan_algorithm = time.perf_counter()
             t_plan_path_transform = time.perf_counter()
             with self._motion.commit():
+                if planned_path is not None:
+                    planned_path.navigation_identity = self._navigation_map_identity(map_info, composed_map)
                 self.current_path = planned_path
             self._invalidate_path_preview_payload_cache()
             # Disable synthetic prepended start point:
@@ -6133,6 +6215,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         else:
             self._exec_region_index = -1
         mark("prepare_region_order")
+        if getattr(self, "_nav_watch", None) is not None:
+            issue = self._navigation_preflight()
+            if issue:
+                return False, issue
         self._init_segment_execution_cursor()
         try:
             self._prepare_region_process_execution()
@@ -6154,6 +6240,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         heartbeat_ready, heartbeat_reason, _ = self._localization_motion_status()
         if not heartbeat_ready:
             return False, "Super-LIO localization is not ready: {}".format(heartbeat_reason)
+        if self._collision_imminent_active:
+            return False, "Cannot start while navigation collision is imminent"
         checkpoint = getattr(self, "_continuation_checkpoint", None)
         if getattr(self, "_pillar_grinding", None) is not None:
             self._begin_pillar_grinding(checkpoint.get("pillar_grinding") if checkpoint else None)
@@ -6268,7 +6356,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         # or stop ends this pause indication. This does not change stop logic.
         old_reason = getattr(self, "_indicator_pause_reason", "") if self.state == SchedulerState.PAUSED else ""
         pause_reason = ("localization" if "localization" in (reason, old_reason) else
-                        "collision" if "collision" in (reason, old_reason) else "manual")
+                        "collision" if "collision" in (reason, old_reason) else
+                        "navigation" if "navigation" in (reason, old_reason) else "manual")
         self._exec_active = False
         grinding = getattr(self, "_pillar_grinding", None)
         if grinding is not None:
@@ -6306,6 +6395,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return False, "Super-LIO localization is not ready: {}".format(heartbeat_reason)
         if not self._drawing_preflight():
             return False, self.last_error
+        if getattr(self, "_nav_watch", None) is not None:
+            issue = self._navigation_preflight()
+            if issue:
+                return False, issue
+            ready, reason, _ = self._localization_motion_status()
+            if not ready or self._collision_imminent_active:
+                return False, reason or "Navigation collision imminent"
         self._init_segment_execution_cursor()
         if 0 <= self.current_path_index < len(self.current_path.points):
             if not self._apply_region_process_for_path_point(self.current_path.points[self.current_path_index]):
@@ -6330,6 +6426,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self.state = SchedulerState.RUNNING
         self._indicator_pause_reason = ""
         self._localization_pause_reason = ""
+        if getattr(self, "last_error", "").startswith("导航异常，任务已暂停"):
+            self.last_error = ""
         return True, "Task resumed"
 
     def _stop_execution(self):
@@ -6755,6 +6853,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return False
 
         self._init_segment_execution_cursor()
+        if getattr(self, "_nav_watch", None) is not None:
+            issue = self._navigation_preflight()
+            ready, reason, _ = self._localization_motion_status()
+            if issue or not ready or self._collision_imminent_active:
+                self._set_error(issue or reason or "Navigation collision imminent")
+                return False
         # Apply the next region's recipe before enabling its work tool.
         if not self._apply_region_process_for_path_point({"path_type": next_region_id}, restore_motion=False):
             return False
@@ -6784,8 +6888,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return
         if not self._exec_active:
             return
+        watch = getattr(self, "_nav_watch", None)
+        if watch is not None and watch.failure:
+            self._refresh_active_segment_goal_if_stalled(time.time())
+            return
         if self.current_path is None or not self.current_path.points:
-            self._exec_active = False
+            self._pause_execution(reason="navigation_path_missing")
             return
         grinding = getattr(self, "_pillar_grinding", None)
         if grinding is not None and grinding.hold_started is not None:
@@ -6794,7 +6902,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if not self._active_segments:
             self._rebuild_active_segments()
         if not self._active_segments:
-            self._exec_active = False
+            self._pause_execution(reason="navigation_segment_missing")
             return
         self._active_segment_index = max(
             0, min(int(self._active_segment_index), len(self._active_segments) - 1)
@@ -6811,6 +6919,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if progress_s > float(self._active_segment_stall_progress_s) + float(self._active_segment_progress_epsilon_m):
             self._active_segment_stall_progress_s = progress_s
             self._active_segment_last_progress_update_time = now
+            if getattr(self, "_nav_watch", None) is not None:
+                self._nav_watch.progress()
         self._active_segment_last_progress_s = progress_s
         self.current_path_index = max(self.current_path_index, int(projection.get("index", self.current_path_index)))
         if 0 <= self.current_path_index < len(self.current_path.points):
@@ -7058,6 +7168,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.control_activity_pub.publish(String(data=json.dumps({
             "automatic_active": bool(self._exec_active and self.state == SchedulerState.RUNNING),
             "manual_active": bool(self._manual_command_active and 0 <= manual_age <= self._manual_command_timeout_sec),
+            "disc_request": getattr(self, "_disc_request", {}),
             "pause_reason": self._indicator_pause_reason if self.state == SchedulerState.PAUSED else "",
         })))
 
