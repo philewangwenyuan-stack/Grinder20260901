@@ -31,6 +31,7 @@ except Exception:
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from actionlib_msgs.msg import GoalID
 from grinder_scheduler.disc_control import DiscControl
+from grinder_scheduler.disc_coverage import DiscCoverage
 from grinder_scheduler.navigation_watch import NavigationWatch, map_identity, matches_grid
 from geometry_msgs.msg import PointStamped, PoseStamped, PoseWithCovarianceStamped, Twist
 from grinder_chassis_driver.msg import ChassisStatus, WheelSpeedCommand, WheelSpeedState
@@ -451,6 +452,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._task_bindings = {}
         self._task_execution_records = []
         self._active_task_execution_id = ""
+        self._coverage = None
         self._task_trajectory_lock = threading.RLock()
         self._task_trajectory_sample_interval_sec = max(
             0.1,
@@ -1937,6 +1939,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
         self._tick_path_execution()
         self._tick_disc_motion_guard()
+        self._sample_disc_coverage()
         self._update_progress()
         self._record_task_trajectory_sample()
         self._publish_status()
@@ -3830,6 +3833,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 for item in list(raw_executions or [])
                 if isinstance(item, dict) and str(item.get("execution_id", "") or "").strip()
             ]
+            for execution in self._task_execution_records:
+                # The in-memory union cannot be resumed after process loss.
+                if ("coverage_partial" in execution and execution.get("final_state") == "RUNNING"
+                        and not execution.get("finished_at")):
+                    execution["coverage_partial"] = True
             restored = 0
             for map_id, item in map_tasks.items():
                 if not isinstance(item, dict):
@@ -6377,6 +6385,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="task_pause")
         self._safe_stop_motion()
         self.disc_enable_pub.publish(Bool(data=False))
+        if getattr(self, "_coverage", None) is not None:
+            self._coverage.interrupt()
         self._indicator_pause_reason = pause_reason
         self.state = SchedulerState.STOPPED if self._motion.latched else SchedulerState.PAUSED
         if getattr(self, "_field_log", None) is not None:
@@ -7218,7 +7228,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         pose = self.ros_data_bridge.get_pose()
         map_info = self.map_service.get_map_info() or {}
         progress = max(0.0, min(1.0, float(self._task_progress())))
-        total_area = float(self._total_work_area_m2())
+        total_area = float(self._selected_task_work_area_m2())
         chassis = self.last_chassis_status
         current_map_id = self._current_map_id()
         map_record = self._find_recorded_map_by_id(current_map_id)
@@ -7262,7 +7272,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "discLiftState": int(chassis.disc_lift_state) if chassis is not None else 0,
             "lightEnabled": bool(chassis.light_enabled) if chassis is not None else False,
             "totalWorkArea": total_area,
-            "finishedWorkArea": total_area * progress,
+            "finishedWorkArea": self._coverage_snapshot()[0],
             "remainingWorkArea": max(0.0, total_area * (1.0 - progress)),
             "remainingTime": float(self._estimate_remaining_time_s(progress)),
             "pathVersion": int(current_path.path_version) if current_path else 0,
@@ -7610,10 +7620,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         report.replan_requested = self.replan_requested
         report.path_point_count = len(self.current_path.points) if self.current_path else 0
         report.path_version = self.current_path.path_version if self.current_path else 0
-        total_area = self._total_work_area_m2()
+        total_area = self._selected_task_work_area_m2()
         remaining_area = max(0.0, total_area * (1.0 - progress))
         report.total_work_area_m2 = float(total_area)
         report.remaining_work_area_m2 = float(remaining_area)
+        if hasattr(report, "covered_area_m2"):
+            (report.covered_area_m2, report.coverage_segment, report.coverage_started_at_ms,
+             report.coverage_partial) = self._coverage_snapshot()
         report.remaining_time_s = float(self._estimate_remaining_time_s(progress))
         region_id, repeat_index, repeat_total = self._current_region_repeat_progress()
         report.current_region_id = region_id
@@ -7935,8 +7948,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     def _finalize_task_result(self, stop_reason=""):
         self._drawing_forget_task()
+        coverage = self._coverage
+        executed_area_m2 = coverage.finish() if coverage is not None else 0.0
         if getattr(self, "_field_log", None) is not None:
-            self._record_field_event("task_finish", reason=stop_reason)
+            self._record_field_event("task_finish", reason=stop_reason, covered_area_m2=executed_area_m2,
+                                     coverage_partial=bool(coverage and coverage.snapshot()[3]))
         statistics = getattr(self, "_work_time_statistics", None)
         if statistics is not None:
             statistics.finish()
@@ -7978,13 +7994,17 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                         "unfinished_reason": "" if completed else str(stop_reason or self.last_error or "not_finished"),
                     }
                 )
-            image_format, image_data, image_width, image_height = self._build_task_result_image()
+            try:
+                image_format, image_data, image_width, image_height = self._build_task_result_image()
+            except Exception as exc:
+                rospy.logwarn("Task preview unavailable, preserving execution statistics: %s", exc)
+                image_format, image_data, image_width, image_height = "", b"", 0, 0
             finished_at = int(time.time())
             execution_progress = max(0.0, min(1.0, float(self._task_progress())))
             planned_area_m2 = float(self._selected_task_work_area_m2())
             if self.state == SchedulerState.COMPLETED and all_completed:
                 execution_progress = 1.0
-            executed_area_m2 = planned_area_m2 * execution_progress
+            # Completion is path progress, never a substitute for measured geometry.
             execution_record = self._finalize_active_task_execution_record(
                 final_state=str(self.state.value),
                 stop_reason=str(stop_reason or self.last_error or ""),
@@ -8045,6 +8065,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._save_local_state()
         except Exception as exc:
             rospy.logwarn("Failed to finalize task result: %s", exc)
+            # A preview or binding failure must not lose an execution's area.
+            if coverage is not None and coverage.record.get("execution_id") == self._active_task_execution_id:
+                coverage.record.update(final_state=str(self.state.value), finished_at=int(time.time()),
+                                       stop_reason=stop_reason or "result_unavailable")
+                self._active_task_execution_id = ""
+            self._save_task_registry_state()
 
     def _selected_task_work_area_m2(self):
         regions = [item for item in list(self.task_config.work_regions or []) if isinstance(item, dict)]
@@ -8065,6 +8091,33 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             str(execution_id or "").strip(),
         )
         return os.path.join("task_executions", safe_execution_id, "trajectory.pbstream")
+
+    def _coverage_snapshot(self):
+        coverage = self._coverage
+        if (coverage is None or coverage.record["task_id"] != self.task_config.task_id
+                or self.state in (SchedulerState.IDLE, SchedulerState.PLANNING, SchedulerState.READY)):
+            return 0.0, 0, 0, False
+        return coverage.snapshot()
+
+    def _sample_disc_coverage(self):
+        coverage = self._coverage
+        if coverage is None or self._active_task_execution_id != coverage.record["execution_id"]:
+            return
+        try:
+            command = self._disc_request
+            if (self.state != SchedulerState.RUNNING or not self._exec_active
+                    or not self._disc_auto_cover_desired or not self._task_enable_runtime_active
+                    or self._disc_motion_guard_stopped or not command.get("requested_enable")
+                    or not command.get("requested_rpm") or self._motion.latched):
+                coverage.interrupt()
+                return
+            if not self._localization_motion_status()[0]:
+                coverage.interrupt(partial=True)
+                return
+            coverage.sample(self._pose_for_sl_link_report(), time.monotonic())
+        except Exception as exc:
+            coverage.interrupt(partial=True)
+            rospy.logwarn_throttle(5.0, "Disc coverage sample skipped: %s", exc)
 
     def _record_task_trajectory_sample(self):
         execution_id = str(self._active_task_execution_id or "").strip()
@@ -8181,6 +8234,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 execution_id,
                 exc,
             )
+        self._coverage = DiscCoverage(record, self._robot_footprint)
         self._task_execution_records.append(record)
         self._active_task_execution_id = execution_id
         self._task_trajectory_next_sample_monotonic = 0.0
@@ -10453,6 +10507,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                         "finished_at": int(source.get("finished_at", 0) or 0),
                         "planned_area_m2": float(source.get("planned_area_m2", 0.0) or 0.0),
                         "executed_area_m2": float(source.get("executed_area_m2", 0.0) or 0.0),
+                        "coverage_partial": bool(source.get("coverage_partial", False)),
                         "progress": float(source.get("progress", 0.0) or 0.0),
                         "path_version": int(source.get("path_version", 0) or 0),
                         "all_completed": bool(source.get("all_completed", False)),

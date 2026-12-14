@@ -336,6 +336,93 @@ public object TaskStatusReportKt {
     public fun hasLocalizationCovariance(): kotlin.Boolean {
       return _builder.hasLocalizationCovariance()
     }
+
+    /**
+     * <pre>
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * </pre>
+     *
+     * <code>optional double covered_area_m2 = 18;</code>
+     */
+    public var coveredAreaM2: kotlin.Double
+      @JvmName("getCoveredAreaM2")
+      get() = _builder.getCoveredAreaM2()
+      @JvmName("setCoveredAreaM2")
+      set(value) {
+        _builder.setCoveredAreaM2(value)
+      }
+    /**
+     * ```
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * ```
+     *
+     * `optional double covered_area_m2 = 18;`
+     */
+    public fun clearCoveredAreaM2() {
+      _builder.clearCoveredAreaM2()
+    }
+    /**
+     * ```
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * ```
+     *
+     * `optional double covered_area_m2 = 18;`
+     * @return Whether the coveredAreaM2 field is set.
+     */
+    public fun hasCoveredAreaM2(): kotlin.Boolean {
+      return _builder.hasCoveredAreaM2()
+    }
+
+    /**
+     * <code>uint32 coverage_segment = 19;</code>
+     */
+    public var coverageSegment: kotlin.Int
+      @JvmName("getCoverageSegment")
+      get() = _builder.getCoverageSegment()
+      @JvmName("setCoverageSegment")
+      set(value) {
+        _builder.setCoverageSegment(value)
+      }
+    /**
+     * `uint32 coverage_segment = 19;`
+     */
+    public fun clearCoverageSegment() {
+      _builder.clearCoverageSegment()
+    }
+
+    /**
+     * <code>uint64 coverage_started_at_ms = 20;</code>
+     */
+    public var coverageStartedAtMs: kotlin.Long
+      @JvmName("getCoverageStartedAtMs")
+      get() = _builder.getCoverageStartedAtMs()
+      @JvmName("setCoverageStartedAtMs")
+      set(value) {
+        _builder.setCoverageStartedAtMs(value)
+      }
+    /**
+     * `uint64 coverage_started_at_ms = 20;`
+     */
+    public fun clearCoverageStartedAtMs() {
+      _builder.clearCoverageStartedAtMs()
+    }
+
+    /**
+     * <code>bool coverage_partial = 21;</code>
+     */
+    public var coveragePartial: kotlin.Boolean
+      @JvmName("getCoveragePartial")
+      get() = _builder.getCoveragePartial()
+      @JvmName("setCoveragePartial")
+      set(value) {
+        _builder.setCoveragePartial(value)
+      }
+    /**
+     * `bool coverage_partial = 21;`
+     */
+    public fun clearCoveragePartial() {
+      _builder.clearCoveragePartial()
+    }
   }
 }
 public inline fun sl_link.SlLink.TaskStatusReport.copy(block: `sl_link`.TaskStatusReportKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.TaskStatusReport =

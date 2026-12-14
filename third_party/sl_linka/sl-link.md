@@ -1083,7 +1083,11 @@ UTF-8 解析完整 JSON。完整 JSON 中的 `records[]` 按 `started_at` 从新
 |------|------|
 | `progress` | 任务进度（0~1 小数，不是百分比） |
 | `total_work_area_m2` | 工作区总面积（平方米） |
-| `remaining_work_area_m2` | 剩余待覆盖面积（平方米） |
+| `remaining_work_area_m2` | 按路径进度估算的计划剩余面积（平方米） |
+| `covered_area_m2` (18) | 本次执行的磨盘几何覆盖并集（平方米）。有值时直接显示，旧端无此字段时才能回退到计划进度估计 |
+| `coverage_segment` (19) | 0 表示不绘制覆盖，非零编号变化时断开笔画 |
+| `coverage_started_at_ms` (20) | 本次执行开始时间戳，变化时清除上次轨迹 |
+| `coverage_partial` (21) | 采样不完整，历史 JSON 同名字段标记 `executed_area_m2` 只含已采集部分 |
 | `remaining_time_s` | 预计剩余时间（秒，`<0` 表示暂不可估计） |
 | `current_region_id` | 当前执行中的基础工作区 `region_id`（不带 `__lap_N` 后缀） |
 | `current_region_repeat_index` | 当前区域执行到第几遍（从 `1` 开始） |

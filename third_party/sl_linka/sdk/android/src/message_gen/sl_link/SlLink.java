@@ -32393,6 +32393,43 @@ public final class SlLink {
      * @return The localizationCovariance.
      */
     sl_link.SlLink.LocalizationCovariance getLocalizationCovariance();
+
+    /**
+     * <pre>
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * </pre>
+     *
+     * <code>optional double covered_area_m2 = 18;</code>
+     * @return Whether the coveredAreaM2 field is set.
+     */
+    boolean hasCoveredAreaM2();
+    /**
+     * <pre>
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * </pre>
+     *
+     * <code>optional double covered_area_m2 = 18;</code>
+     * @return The coveredAreaM2.
+     */
+    double getCoveredAreaM2();
+
+    /**
+     * <code>uint32 coverage_segment = 19;</code>
+     * @return The coverageSegment.
+     */
+    int getCoverageSegment();
+
+    /**
+     * <code>uint64 coverage_started_at_ms = 20;</code>
+     * @return The coverageStartedAtMs.
+     */
+    long getCoverageStartedAtMs();
+
+    /**
+     * <code>bool coverage_partial = 21;</code>
+     * @return The coveragePartial.
+     */
+    boolean getCoveragePartial();
   }
   /**
    * Protobuf type {@code sl_link.TaskStatusReport}
@@ -32967,6 +33004,134 @@ public final class SlLink {
      */
     private void clearLocalizationCovariance() {  localizationCovariance_ = null;
       bitField0_ = (bitField0_ & ~0x00000002);
+    }
+
+    public static final int COVERED_AREA_M2_FIELD_NUMBER = 18;
+    private double coveredAreaM2_;
+    /**
+     * <pre>
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * </pre>
+     *
+     * <code>optional double covered_area_m2 = 18;</code>
+     * @return Whether the coveredAreaM2 field is set.
+     */
+    @java.lang.Override
+    public boolean hasCoveredAreaM2() {
+      return ((bitField0_ & 0x00000004) != 0);
+    }
+    /**
+     * <pre>
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * </pre>
+     *
+     * <code>optional double covered_area_m2 = 18;</code>
+     * @return The coveredAreaM2.
+     */
+    @java.lang.Override
+    public double getCoveredAreaM2() {
+      return coveredAreaM2_;
+    }
+    /**
+     * <pre>
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * </pre>
+     *
+     * <code>optional double covered_area_m2 = 18;</code>
+     * @param value The coveredAreaM2 to set.
+     */
+    private void setCoveredAreaM2(double value) {
+      bitField0_ |= 0x00000004;
+      coveredAreaM2_ = value;
+    }
+    /**
+     * <pre>
+     * Union of disc sweeps within this execution. Zero segment means no active stroke.
+     * </pre>
+     *
+     * <code>optional double covered_area_m2 = 18;</code>
+     */
+    private void clearCoveredAreaM2() {
+      bitField0_ = (bitField0_ & ~0x00000004);
+      coveredAreaM2_ = 0D;
+    }
+
+    public static final int COVERAGE_SEGMENT_FIELD_NUMBER = 19;
+    private int coverageSegment_;
+    /**
+     * <code>uint32 coverage_segment = 19;</code>
+     * @return The coverageSegment.
+     */
+    @java.lang.Override
+    public int getCoverageSegment() {
+      return coverageSegment_;
+    }
+    /**
+     * <code>uint32 coverage_segment = 19;</code>
+     * @param value The coverageSegment to set.
+     */
+    private void setCoverageSegment(int value) {
+
+      coverageSegment_ = value;
+    }
+    /**
+     * <code>uint32 coverage_segment = 19;</code>
+     */
+    private void clearCoverageSegment() {
+
+      coverageSegment_ = 0;
+    }
+
+    public static final int COVERAGE_STARTED_AT_MS_FIELD_NUMBER = 20;
+    private long coverageStartedAtMs_;
+    /**
+     * <code>uint64 coverage_started_at_ms = 20;</code>
+     * @return The coverageStartedAtMs.
+     */
+    @java.lang.Override
+    public long getCoverageStartedAtMs() {
+      return coverageStartedAtMs_;
+    }
+    /**
+     * <code>uint64 coverage_started_at_ms = 20;</code>
+     * @param value The coverageStartedAtMs to set.
+     */
+    private void setCoverageStartedAtMs(long value) {
+
+      coverageStartedAtMs_ = value;
+    }
+    /**
+     * <code>uint64 coverage_started_at_ms = 20;</code>
+     */
+    private void clearCoverageStartedAtMs() {
+
+      coverageStartedAtMs_ = 0L;
+    }
+
+    public static final int COVERAGE_PARTIAL_FIELD_NUMBER = 21;
+    private boolean coveragePartial_;
+    /**
+     * <code>bool coverage_partial = 21;</code>
+     * @return The coveragePartial.
+     */
+    @java.lang.Override
+    public boolean getCoveragePartial() {
+      return coveragePartial_;
+    }
+    /**
+     * <code>bool coverage_partial = 21;</code>
+     * @param value The coveragePartial to set.
+     */
+    private void setCoveragePartial(boolean value) {
+
+      coveragePartial_ = value;
+    }
+    /**
+     * <code>bool coverage_partial = 21;</code>
+     */
+    private void clearCoveragePartial() {
+
+      coveragePartial_ = false;
     }
 
     public static sl_link.SlLink.TaskStatusReport parseFrom(
@@ -33661,6 +33826,142 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <pre>
+       * Union of disc sweeps within this execution. Zero segment means no active stroke.
+       * </pre>
+       *
+       * <code>optional double covered_area_m2 = 18;</code>
+       * @return Whether the coveredAreaM2 field is set.
+       */
+      @java.lang.Override
+      public boolean hasCoveredAreaM2() {
+        return instance.hasCoveredAreaM2();
+      }
+      /**
+       * <pre>
+       * Union of disc sweeps within this execution. Zero segment means no active stroke.
+       * </pre>
+       *
+       * <code>optional double covered_area_m2 = 18;</code>
+       * @return The coveredAreaM2.
+       */
+      @java.lang.Override
+      public double getCoveredAreaM2() {
+        return instance.getCoveredAreaM2();
+      }
+      /**
+       * <pre>
+       * Union of disc sweeps within this execution. Zero segment means no active stroke.
+       * </pre>
+       *
+       * <code>optional double covered_area_m2 = 18;</code>
+       * @param value The coveredAreaM2 to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCoveredAreaM2(double value) {
+        copyOnWrite();
+        instance.setCoveredAreaM2(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Union of disc sweeps within this execution. Zero segment means no active stroke.
+       * </pre>
+       *
+       * <code>optional double covered_area_m2 = 18;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearCoveredAreaM2() {
+        copyOnWrite();
+        instance.clearCoveredAreaM2();
+        return this;
+      }
+
+      /**
+       * <code>uint32 coverage_segment = 19;</code>
+       * @return The coverageSegment.
+       */
+      @java.lang.Override
+      public int getCoverageSegment() {
+        return instance.getCoverageSegment();
+      }
+      /**
+       * <code>uint32 coverage_segment = 19;</code>
+       * @param value The coverageSegment to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCoverageSegment(int value) {
+        copyOnWrite();
+        instance.setCoverageSegment(value);
+        return this;
+      }
+      /**
+       * <code>uint32 coverage_segment = 19;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearCoverageSegment() {
+        copyOnWrite();
+        instance.clearCoverageSegment();
+        return this;
+      }
+
+      /**
+       * <code>uint64 coverage_started_at_ms = 20;</code>
+       * @return The coverageStartedAtMs.
+       */
+      @java.lang.Override
+      public long getCoverageStartedAtMs() {
+        return instance.getCoverageStartedAtMs();
+      }
+      /**
+       * <code>uint64 coverage_started_at_ms = 20;</code>
+       * @param value The coverageStartedAtMs to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCoverageStartedAtMs(long value) {
+        copyOnWrite();
+        instance.setCoverageStartedAtMs(value);
+        return this;
+      }
+      /**
+       * <code>uint64 coverage_started_at_ms = 20;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearCoverageStartedAtMs() {
+        copyOnWrite();
+        instance.clearCoverageStartedAtMs();
+        return this;
+      }
+
+      /**
+       * <code>bool coverage_partial = 21;</code>
+       * @return The coveragePartial.
+       */
+      @java.lang.Override
+      public boolean getCoveragePartial() {
+        return instance.getCoveragePartial();
+      }
+      /**
+       * <code>bool coverage_partial = 21;</code>
+       * @param value The coveragePartial to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCoveragePartial(boolean value) {
+        copyOnWrite();
+        instance.setCoveragePartial(value);
+        return this;
+      }
+      /**
+       * <code>bool coverage_partial = 21;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearCoveragePartial() {
+        copyOnWrite();
+        instance.clearCoveragePartial();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.TaskStatusReport)
     }
     @java.lang.Override
@@ -33695,12 +33996,16 @@ public final class SlLink {
               "currentRegionRepeatTotal_",
               "alignmentYawDeg_",
               "localizationCovariance_",
+              "coveredAreaM2_",
+              "coverageSegment_",
+              "coverageStartedAtMs_",
+              "coveragePartial_",
             };
             java.lang.String info =
-                "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+                "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0000\u0000\u0001\u0208\u0002\f" +
                 "\u0003\u0001\u0004\u000b\u0005\u0208\u0006\u1009\u0000\u0007\u0007\b\u000b\t\u000b" +
                 "\n\u0001\u000b\u0001\f\u0001\r\u0208\u000e\u000b\u000f\u000b\u0010\u0001\u0011\u1009" +
-                "\u0001";
+                "\u0001\u0012\u1000\u0002\u0013\u000b\u0014\u0003\u0015\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through

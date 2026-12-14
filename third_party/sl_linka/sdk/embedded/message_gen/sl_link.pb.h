@@ -717,6 +717,12 @@ typedef struct _sl_link_TaskStatusReport {
     float alignment_yaw_deg;
     bool has_localization_covariance;
     sl_link_LocalizationCovariance localization_covariance;
+    /* Union of disc sweeps within this execution. Zero segment means no active stroke. */
+    bool has_covered_area_m2;
+    double covered_area_m2;
+    uint32_t coverage_segment;
+    uint64_t coverage_started_at_ms;
+    bool coverage_partial;
 } sl_link_TaskStatusReport;
 
 typedef struct _sl_link_PathPointPlanResponse {
@@ -1973,7 +1979,7 @@ extern "C" {
 #define sl_link_TaskCommandResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskRuntimeSettingsRequest_init_default {{{NULL}, NULL}, false, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskRuntimeSettingsResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0, false, 0, false, 0, false, 0}
-#define sl_link_TaskStatusReport_init_default    {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_default, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_default}
+#define sl_link_TaskStatusReport_init_default    {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_default, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_default, false, 0, 0, 0, 0}
 #define sl_link_PathPointPlanRequest_init_default {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_default, false, sl_link_Pose2D_init_default, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_default, 0}
 #define sl_link_PathPointPlanResponse_init_default {{{NULL}, NULL}, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
 #define sl_link_MapPreviewRequest_init_default   {0, {{NULL}, NULL}, 0, {{NULL}, NULL}}
@@ -2084,7 +2090,7 @@ extern "C" {
 #define sl_link_TaskCommandResponse_init_zero    {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskRuntimeSettingsRequest_init_zero {{{NULL}, NULL}, false, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskRuntimeSettingsResponse_init_zero {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0, false, 0, false, 0, false, 0}
-#define sl_link_TaskStatusReport_init_zero       {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_zero, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_zero}
+#define sl_link_TaskStatusReport_init_zero       {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_zero, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_zero, false, 0, 0, 0, 0}
 #define sl_link_PathPointPlanRequest_init_zero   {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_zero, false, sl_link_Pose2D_init_zero, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_zero, 0}
 #define sl_link_PathPointPlanResponse_init_zero  {{{NULL}, NULL}, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
 #define sl_link_MapPreviewRequest_init_zero      {0, {{NULL}, NULL}, 0, {{NULL}, NULL}}
@@ -2438,6 +2444,10 @@ extern "C" {
 #define sl_link_TaskStatusReport_current_region_repeat_total_tag 15
 #define sl_link_TaskStatusReport_alignment_yaw_deg_tag 16
 #define sl_link_TaskStatusReport_localization_covariance_tag 17
+#define sl_link_TaskStatusReport_covered_area_m2_tag 18
+#define sl_link_TaskStatusReport_coverage_segment_tag 19
+#define sl_link_TaskStatusReport_coverage_started_at_ms_tag 20
+#define sl_link_TaskStatusReport_coverage_partial_tag 21
 #define sl_link_PathPointPlanResponse_task_id_tag 1
 #define sl_link_PathPointPlanResponse_chunk_index_tag 2
 #define sl_link_PathPointPlanResponse_total_chunks_tag 3
@@ -3451,7 +3461,11 @@ X(a, CALLBACK, SINGULAR, STRING,   current_region_id,  13) \
 X(a, STATIC,   SINGULAR, UINT32,   current_region_repeat_index,  14) \
 X(a, STATIC,   SINGULAR, UINT32,   current_region_repeat_total,  15) \
 X(a, STATIC,   SINGULAR, FLOAT,    alignment_yaw_deg,  16) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  localization_covariance,  17)
+X(a, STATIC,   OPTIONAL, MESSAGE,  localization_covariance,  17) \
+X(a, STATIC,   OPTIONAL, DOUBLE,   covered_area_m2,  18) \
+X(a, STATIC,   SINGULAR, UINT32,   coverage_segment,  19) \
+X(a, STATIC,   SINGULAR, UINT64,   coverage_started_at_ms,  20) \
+X(a, STATIC,   SINGULAR, BOOL,     coverage_partial,  21)
 #define sl_link_TaskStatusReport_CALLBACK pb_default_field_callback
 #define sl_link_TaskStatusReport_DEFAULT NULL
 #define sl_link_TaskStatusReport_position_MSGTYPE sl_link_Pose2D

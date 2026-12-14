@@ -656,6 +656,11 @@ message TaskStatusReport {
   uint32 current_region_repeat_total = 15;
   float alignment_yaw_deg = 16;
   LocalizationCovariance localization_covariance = 17;
+  // Union of disc sweeps within this execution. Zero segment means no active stroke.
+  optional double covered_area_m2 = 18;
+  uint32 coverage_segment = 19;
+  uint64 coverage_started_at_ms = 20;
+  bool coverage_partial = 21;
 }
 
 message PathPointPlanRequest {
