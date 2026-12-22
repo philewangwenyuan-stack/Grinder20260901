@@ -2,6 +2,8 @@
 
 本工程支持在 `x86_64` 和 `aarch64(RK3588)` 上按平台自动编译与启动。
 
+同架构构建机只编译一次。新板使用 `init`，已部署设备使用 `install`，共用同一份签名包，详见[初始化、发布与回滚](../README.md#offline-release)。
+
 控制盒 USB 状态灯带默认关闭。ESP32-S3-Zero + 10 cm WS2812B 的接线、
 烧录、模拟验证及启用参数见 [`firmware/status_strip/README.md`](../firmware/status_strip/README.md)。
 新增灯带入口后需重新构建调度运行包；有 Aurora 链接库时可执行 `PROFILE=runtime ./build_grinder_platform.sh`。

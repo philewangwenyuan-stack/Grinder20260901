@@ -86,6 +86,7 @@ MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
 | APP 消息中心的设备/定位告警 | `scheduler_node.py` 中 `build_device_status_report` | `third_party/sl_linka/proto/sl_link.proto` 的 `DeviceStatusReport`；`test/test_chassis_connection_report.py`；APP 展示逻辑需到 APP 仓库定位 |
 | 平板单按钮急停/解除状态 | `scheduler_node.py` 中 `build_device_status_report` / `_reset_emergency_stop` | `DeviceStatusReport.emergency_stop_latched=22` 上报调度运动锁存；协议生成 Python/Android/nanopb SDK 同步 |
 | 导航结果、停滞与地图核验 | scheduler `navigation_watch.py`、`scheduler_node.py` 中 `_navigation_preflight` | 标准 move_base Action 目标与结果按 ID 匹配，`navigation_recovery` 控制重试；`test_navigation_watch.py` |
+| MID-360S 签名发布、新板初始化、首装升级和回滚 | `catkin_ws/scripts/grinder_release.py` | `init` 安装依赖及 grinder.service，`install` 复用同一签名包，`catkin_ws/scripts/test/test_grinder_release.py`，根 README 的 offline-release |
 | 启动日志、归档保留、现场排障 | `catkin_ws/scripts/grinder_logs.sh`、`maintain_grinder_logs.py`、底盘 `raw_log.py` | 485、控制台和视频写入端按 16 MiB 切卷，400 份或 30 GiB 优先清理已结束归档；`scripts/test/test_grinder_logs.py` |
 | APP 日志管理、分块 ZIP 导出 | scheduler `log_archive.py`、`sl_linka_adapter.py` | 数据口 0x053E/0x053F；运行快照优先保留灯态事件和开机 485；归档 `rs485/` 由底盘 `raw_log.py` 定位；`test/test_log_archive.py`、`test/test_dual_channel.py`；APP 独立仓库 `LogArchiveScreen.kt` |
 | 协议定义与说明、地图请求结果/快照分片 | `third_party/sl_linka/proto/sl_link.proto` | `third_party/sl_linka/sl-link.md`、`third_party/sl_linka/scripts/generate_proto.sh` |

@@ -2,6 +2,8 @@
 
 本文档用于说明研磨机项目的工程结构、核心链路、启动方式与联调要点。
 
+已部署的 MID-360S 板端可使用[离线签名发布、安装和回滚](#offline-release)。
+
 ## 项目目标
 
 本项目用于实现研磨机的：
@@ -530,7 +532,7 @@ jemalloc 是程序的内存分配库。[STVL 上游说明](https://github.com/St
 当天 ARM64 插件加载/销毁探针在未预加载时退出码为 139，预加载后为 0；
 因此板端仅给 `move_base` 加载该库，不把 `LD_PRELOAD` 全局写入所有 ROS 进程。
 
-**当前 main 的 launch 尚未包含下述环境透传；这是本次板端额外修改，新板需补齐。**
+使用下文签名包 `init` 首装时会为 move_base 单独加载 libjemalloc.so.2。手工源码部署需要下述环境透传。
 在 `catkin_ws/src/2-dnavigation-package/2dnavigation/teb_local_planner_tutorials/launch/robot_diff_drive.launch`
 的 `move_base` 节点内部加入一行（保留原有参数和节点内容）：
 
@@ -2168,3 +2170,73 @@ catkin_make -DCMAKE_BUILD_TYPE=Release \
   -DPYTHON_EXECUTABLE=/usr/bin/python3 \
   -j4 -l4 \
   --make-args regulated_pure_pursuit_controller
+
+<a id="offline-release"></a>
+## MID-360S 离线签名发布与回滚
+
+适用于 Ubuntu 20.04 / ROS Noetic。新板首装与老板升级共用同一签名包。只有构建机需要编译。包中包含应用程序、Catkin 运行空间、配套源码和配置，构建工具还会从工业回环程序的动态依赖中复制 GTSAM 和 fast_gicp 等专用运行库。操作系统、通用系统依赖、固件、设备标定、网络配置和云端升级服务不在包内。
+
+### 构建机
+
+使用与目标机同架构、同 Python ABI、同系统和相同依赖的独立 Linux 构建环境。RK3588 使用 ARM64 构建机。需要 Git、OpenSSL、Noetic 编译依赖、GTSAM 4.2、pybind11 等。只打包当前 Git HEAD 已提交的代码，先核对提交号。首次在受信任的构建机执行密钥生成，后续复用，私钥保存在仓库外且不下发。
+
+~~~bash
+(umask 077; test ! -e "$HOME/grinder-release.key" && openssl genrsa -out "$HOME/grinder-release.key" 3072)
+openssl rsa -in "$HOME/grinder-release.key" -pubout -out "$HOME/release.pub"
+git log -1 --oneline
+python3 catkin_ws/scripts/grinder_release.py build 1.2.0 --key "$HOME/grinder-release.key"
+~~~
+
+默认并行度 2。可追加 `--jobs 4` 或 `--cache /path/to/grinder_livox_sources` 使用已缓存的两个固定版本 Livox 压缩包，缺少缓存时尝试下载并验证 SHA-256。输出为当前目录的 `Grinder-1.2.0-aarch64.tar.gz` 和同名追加 `.sig` 的签名。每次发布使用唯一版本号。
+
+Catkin 生成的 Python 入口和库包含绝对路径。构建与安装都使用 `/home/ztl/work/releases/<版本>`，构建过程创建空目录、完成后清理。其他路径需在各命令的子命令前一致传入 `--base /home/其他用户/work`。禁止将已发布的版本目录搬家。
+
+### 新板首次安装
+
+同批次板子使用相同系统、CPU 架构和安装路径。准备 Ubuntu 20.04 ARM64、Python 3.8、OpenSSL、systemd、可使用 sudo 的普通用户 ztl，配置上网和雷达专用网口。先核对网口实际地址及到雷达的路由。工具只写 Livox JSON，不修改网卡、热点、SSH 或 4G 设置。不要把仓库复制到新板的 `/home/ztl/work/Grinder`，该入口必须尚不存在。
+
+将可信渠道核验过的 `catkin_ws/scripts/grinder_release.py`、`release.pub` 以及同一份 `.tar.gz` 和 `.tar.gz.sig` 放进板端临时目录。物理隔离车轮与磨盘动力后，以 ztl 用户在该目录运行以下命令。示例中的 IP 和波特率应按本机修改，`--host-ip` 是板端雷达网口，`--lidar-ip` 是雷达。已连接灯带时可追加 `--indicator 实际USB序列号`，省略时关闭灯带。
+
+~~~bash
+/usr/bin/python3 grinder_release.py init Grinder-1.2.0-aarch64.tar.gz \
+  --public-key release.pub --host-ip 192.168.1.50 --lidar-ip 192.168.1.178 \
+  --port /dev/ttyS3 --baud 57600 --isolated
+grinder-release status
+grinder-service status
+~~~
+
+- `init` 先验签和验证平台、路径，再通过 APT 安装 Noetic、STVL、jemalloc 等依赖。没有 ROS 软件源时尝试添加官方 focal 源。系统 Python 使用 pip 安装 protobuf 4.25.1 二进制轮子。首次需要可用的 Ubuntu、ROS 软件源及 PyPI。已经预装全部依赖的标准镜像可追加 `--preinstalled` 跳过 APT、pip。两种方式均不在板端运行 Catkin 或 CMake。
+- 安装命令和公钥、配置 `/etc/grinder/startup.conf`、保存 `/etc/grinder/first-install.json`，从包中安装服务。首次以全未知占位图满足启动文件要求，必须再建图或加载真实地图并定位。保持动力隔离，核对设备标定、雷达和底盘状态，按需配置设备唯一 MQTT 身份。四个节点通过启动检查后自动启用开机自启。
+- 首装没有上一版。启动失败并确认服务停止后撤销入口，保留共享数据和系统依赖。可修复依赖后使用同一包重试原命令。已初始化但尚未激活时也可使用下面的 `install`。若应用已启动且仅自启设置失败，核对状态后执行 `sudo grinder-service enable`。已安装设备禁止重复初始化，使用下面的升级流程。
+
+### 已有板端升级
+
+已经用 `init` 初始化的设备跳过本段。已有源码部署首次接入时，通过可信渠道核对并安装公钥和本仓库的工具脚本。示例假定两文件均已放入当前目录。仅使用公钥，拒绝临时替换信任密钥。
+
+~~~bash
+sudo install -m 0755 grinder_release.py /usr/local/bin/grinder-release
+sudo install -m 0644 release.pub /etc/grinder/release.pub
+~~~
+
+将包和签名放在同一目录，使用 startup.conf 的普通 RUN_USER 操作，需有工作目录写权限和 sudo 管理 grinder.service 的权限。先验证包，再通过 APP 结束任务，确认车轮和磨盘都已停止，物理隔离驱动和磨盘动力，退出其他手工启动的 ROS 实例。保持隔离直到启动检查和人工复核结束。参数 `--isolated` 是操作员确认，工具无法测量物理断电状态。
+
+~~~bash
+grinder-release status
+grinder-release verify Grinder-1.2.0-aarch64.tar.gz
+sudo grinder-service stop
+grinder-release install Grinder-1.2.0-aarch64.tar.gz --isolated
+grinder-release status
+~~~
+
+需要回滚时，同样先停任务并隔离，再执行以下命令。
+
+~~~bash
+sudo grinder-service stop
+grinder-release rollback --isolated
+grinder-release status
+~~~
+
+- 工具拒绝在服务运行时切换。已有源码部署用 Linux renameat2 原子交换原目录与入口链接，要求同一文件系统。原部署保留为 `releases/original`，新板该目录仅存共享数据。后续每版记录上一版本，可逐级回退。不要删除 original 或旧版本，暂不自动清理。
+- 原路径 `Grinder/maps`、`Grinder/temp`、`Grinder/tools`、`Grinder/catkin_ws/logs` 和 `Grinder/catkin_ws/temp` 由各版本共享。安装继承已有同路径 YAML、JSON、launch、config 文件及 scheduler.local.yaml。外置 Livox 按 LIVOX_SETUP 查找 MID360s 配置与启动文件。配置按版本保留，回滚恢复该版配置，不倒退共享任务和地图数据。发布前需评估配置和数据格式兼容性，另做备份。
+- 启动后检查 systemd 和调度、模式管理、底盘、move_base 四个节点连续三次响应。检查失败且确认服务停止后自动恢复原入口并保持停机。若停止失败，保持隔离，检查 `systemctl status grinder.service` 与 `journalctl -u grinder.service`，勿继续操作。切换过程异常断电、强制杀进程时需人工核对入口和服务。节点响应无法证明传感器、定位或运动正常。
+- 离线测试执行 `python3 -B catkin_ws/scripts/test/test_grinder_release.py`。在 Linux 临时目录使用测试密钥和模拟服务，无需连接实机。
