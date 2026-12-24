@@ -277,6 +277,7 @@ def scheduler_fixture(map_service_class=None):
     instance = namespace['SchedulerNode']()
     instance.sl_link_server = NS(pb=pb)
     instance._live_map_id = 'LIVE_MAP'
+    instance._current_map_id = lambda: instance._live_map_id
     instance._is_live_map_id = lambda value: not value or value == 'LIVE_MAP'
     instance._map_request_encoding = 'png'
     instance._preview_max_edge_cap = 640

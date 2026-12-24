@@ -810,6 +810,91 @@ public object DeviceStatusReportKt {
     public fun hasDiscFeedbackValid(): kotlin.Boolean {
       return _builder.hasDiscFeedbackValid()
     }
+
+    /**
+     * `string localization_map_id = 34;`
+     */
+    public var localizationMapId: kotlin.String
+      @JvmName("getLocalizationMapId")
+      get() = _builder.getLocalizationMapId()
+      @JvmName("setLocalizationMapId")
+      set(value) {
+        _builder.setLocalizationMapId(value)
+      }
+    /**
+     * `string localization_map_id = 34;`
+     */
+    public fun clearLocalizationMapId() {
+      _builder.clearLocalizationMapId()
+    }
+
+    /**
+     * `string localization_map_revision = 35;`
+     */
+    public var localizationMapRevision: kotlin.String
+      @JvmName("getLocalizationMapRevision")
+      get() = _builder.getLocalizationMapRevision()
+      @JvmName("setLocalizationMapRevision")
+      set(value) {
+        _builder.setLocalizationMapRevision(value)
+      }
+    /**
+     * `string localization_map_revision = 35;`
+     */
+    public fun clearLocalizationMapRevision() {
+      _builder.clearLocalizationMapRevision()
+    }
+
+    /**
+     * `string localization_lifecycle = 36;`
+     */
+    public var localizationLifecycle: kotlin.String
+      @JvmName("getLocalizationLifecycle")
+      get() = _builder.getLocalizationLifecycle()
+      @JvmName("setLocalizationLifecycle")
+      set(value) {
+        _builder.setLocalizationLifecycle(value)
+      }
+    /**
+     * `string localization_lifecycle = 36;`
+     */
+    public fun clearLocalizationLifecycle() {
+      _builder.clearLocalizationLifecycle()
+    }
+
+    /**
+     * <code>uint64 map_session = 37;</code>
+     */
+    public var mapSession: kotlin.Long
+      @JvmName("getMapSession")
+      get() = _builder.getMapSession()
+      @JvmName("setMapSession")
+      set(value) {
+        _builder.setMapSession(value)
+      }
+    /**
+     * `uint64 map_session = 37;`
+     */
+    public fun clearMapSession() {
+      _builder.clearMapSession()
+    }
+
+    /**
+     * `string last_activation_id = 38;`
+     */
+    public var lastActivationId: kotlin.String
+      @JvmName("getLastActivationId")
+      get() = _builder.getLastActivationId()
+      @JvmName("setLastActivationId")
+      set(value) {
+        _builder.setLastActivationId(value)
+      }
+    /**
+     * `string last_activation_id = 38;`
+     */
+    public fun clearLastActivationId() {
+      _builder.clearLastActivationId()
+    }
   }
 }
 public inline fun sl_link.SlLink.DeviceStatusReport.copy(block: `sl_link`.DeviceStatusReportKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.DeviceStatusReport =

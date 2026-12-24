@@ -35,7 +35,8 @@ from grinder_scheduler.srv import (
     StartSuperLioLocalizationResponse,
 )
 from super_lio.srv import GetMap, GetMapRequest
-from grinder_scheduler.map_asset_revision import compute_map_asset_revision, get_or_compute_map_asset_revision
+from grinder_scheduler.map_asset_revision import (compute_map_asset_revision, get_or_compute_map_asset_revision,
+                                                   validate_pcd, validate_grid)
 from grinder_scheduler.metrics_registry import MetricsRegistry
 from grinder_scheduler.metrics_exporter import MetricsExporter
 
@@ -1205,37 +1206,8 @@ class SuperLioModeManager:
         self._clear_localization_quality()
         return self._message
 
-    @staticmethod
-    def _validate_pcd(path):
-        if not os.path.isfile(path) or os.path.getsize(path) <= 0:
-            raise RuntimeError("PCD is missing or empty: {}".format(path))
-        points = 0
-        with open(path, "rb") as handle:
-            for _ in range(80):
-                line = handle.readline()
-                if not line:
-                    break
-                text = line.decode("ascii", errors="ignore").strip()
-                if text.upper().startswith("POINTS "):
-                    try:
-                        points = int(text.split(None, 1)[1])
-                    except Exception:
-                        points = 0
-                if text.upper().startswith("DATA "):
-                    break
-        if points <= 0:
-            raise RuntimeError("PCD contains no valid points: {}".format(path))
-
-    @staticmethod
-    def _validate_grid(yaml_path, image_path):
-        if not os.path.isfile(yaml_path) or os.path.getsize(yaml_path) <= 0:
-            raise RuntimeError("map YAML is missing or empty: {}".format(yaml_path))
-        if not os.path.isfile(image_path) or os.path.getsize(image_path) <= 0:
-            raise RuntimeError("map image is missing or empty: {}".format(image_path))
-        with open(yaml_path, "r", encoding="utf-8") as handle:
-            yaml_text = handle.read()
-        if not re.search(r"(?m)^\s*image\s*:\s*map\.pgm\s*$", yaml_text):
-            raise RuntimeError("map YAML must reference map.pgm")
+    _validate_pcd = staticmethod(validate_pcd)
+    _validate_grid = staticmethod(validate_grid)
 
     def _validate_bundle(self, bundle_dir):
         paths = {
@@ -1271,7 +1243,6 @@ class SuperLioModeManager:
         self._fsync_directory(bundle_dir)
 
     def _start_localization_locked(self, map_id):
-        self._publish_safe()
         bundle = self._bundle_path(map_id)
         self._validate_bundle(bundle)
         map_revision = get_or_compute_map_asset_revision(bundle)
@@ -1282,6 +1253,7 @@ class SuperLioModeManager:
             and self._active_map_revision == map_revision
         ):
             return bundle, "localization already active"
+        self._publish_safe()
         self._stop_owned_launch()
         self._assert_no_unowned_nodes()
         self._assert_livox_single_owner()

@@ -10,6 +10,7 @@ import shutil
 import re
 import uuid
 
+from grinder_scheduler.map_activation import exclusive
 from grinder_scheduler.drawing_scheduler import DrawingObstacleMixin
 
 _INIT_LOCK = threading.Lock()
@@ -135,6 +136,7 @@ class MapEditDraftMixin(DrawingObstacleMixin):
                 binding.edit_version != expected["edit_version"]):
             raise ValueError("地图编辑版本已变化，请重新打开草稿后继续")
 
+    @exclusive("MapDraft")
     def handle_map_draft_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapDraftRequest.FromString(payload)
@@ -143,7 +145,7 @@ class MapEditDraftMixin(DrawingObstacleMixin):
             if not request.request_id:
                 raise ValueError("地图草稿操作缺少请求编号")
             store = self._edit_drafts()
-            with self._edit_lock(), store.lock, self._map_mode_delete_lock:
+            with self._edit_lock(), store.lock:
                 map_id = str(request.map_id or store.data.get("active", ""))
                 if request.operation == pb.MAP_DRAFT_RESTART:
                     if request.request_id not in store.data["restarts"]:
@@ -248,6 +250,7 @@ class MapEditDraftMixin(DrawingObstacleMixin):
             response.message = str(exc)
         return response.SerializeToString(), pb.MSG_ID_MAP_DRAFT_RESPONSE, pb.COMP_SCHEDULER
 
+    @exclusive("MapEdit", "MapEditCommand")
     def handle_map_edit_command(self, payload):
         pb = self.sl_link_server.pb
         with self._edit_lock():
@@ -285,6 +288,7 @@ class MapEditDraftMixin(DrawingObstacleMixin):
                 response = pb.MapEditResponse(result=pb.RESULT_INVALID_PARAM, message=str(exc))
                 return response.SerializeToString(), pb.MSG_ID_MAP_EDIT_RESPONSE, pb.COMP_SCHEDULER
 
+    @exclusive("SettingsWrite")
     def handle_settings_write_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.SettingsWriteRequest.FromString(payload)
@@ -307,11 +311,14 @@ class MapEditDraftMixin(DrawingObstacleMixin):
                 response = pb.SettingsWriteResponse(result=pb.RESULT_INVALID_PARAM, message=str(exc))
                 return response.SerializeToString(), pb.MSG_ID_SETTINGS_WRITE_RESPONSE, pb.COMP_SETTINGS
 
+    @exclusive("DrawingDraft")
     def handle_drawing_draft_request(self, payload):
         pb = self.sl_link_server.pb
         with self._edit_lock():
             try:
-                self._check_edit_binding(pb.DrawingDraftRequest.FromString(payload))
+                request = pb.DrawingDraftRequest.FromString(payload)
+                if request.operation != pb.DRAWING_CAPABILITIES:
+                    self._check_edit_binding(request)
             except ValueError as exc:
                 response = pb.DrawingDraftResponse(result=pb.RESULT_INVALID_PARAM, message=str(exc))
                 return response.SerializeToString(), pb.MSG_ID_DRAWING_DRAFT_RESPONSE, pb.COMP_SCHEDULER
@@ -327,6 +334,7 @@ class MapEditDraftMixin(DrawingObstacleMixin):
                 return response.SerializeToString(), pb.MSG_ID_PATH_PLAN_RESPONSE, pb.COMP_SCHEDULER
             return super()._handle_path_plan_request_impl_core(payload, task_scoped, include_preview)
 
+    @exclusive("MapSave")
     def handle_map_save_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapSaveRequest.FromString(payload)

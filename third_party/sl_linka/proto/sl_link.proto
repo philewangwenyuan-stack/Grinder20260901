@@ -483,6 +483,11 @@ message DeviceStatusReport {
   optional uint32 disc_measured_rpm = 31;
   string disc_control_mode = 32;
   optional bool disc_feedback_valid = 33;
+  string localization_map_id = 34;
+  string localization_map_revision = 35;
+  string localization_lifecycle = 36;
+  uint64 map_session = 37;
+  string last_activation_id = 38;
 }
 
 // Linux board telemetry. Optional fields distinguish unsupported/read failure from zero.
@@ -595,6 +600,8 @@ message TaskConfig {
   repeated RegionRepeatItem region_repeats = 10;
   bool skip_stale_drawing_layer = 11;
   uint32 expected_drawing_layer_version = 12;
+  string expected_map_revision = 13;
+  uint64 expected_map_session = 14;
 }
 
 message TaskConfigResponse {
@@ -903,6 +910,10 @@ message MapModeRequest {
   MapModeType mode = 1;
   bool enabled = 2;
   int32 map_kind = 3;
+  string target_map_id = 4;
+  string expected_map_revision = 5;
+  string activation_id = 6;
+  uint64 expected_map_session = 7;
 }
 
 message MapModeResponse {
@@ -1343,7 +1354,7 @@ message ChannelSessionRequest {
   ChannelRole role = 2;
   string token = 3;
   uint32 map_contract_version = 4;
-  uint32 map_capabilities = 5; // bit 0: read versioned map catalog
+  uint32 map_capabilities = 5; // bit 0: versioned catalog, bit 1: explicit map activation
 }
 
 message ChannelSessionResponse {

@@ -575,7 +575,8 @@ class SlLinkAServer:
                         getattr(negotiation, "map_contract_version", 0) == 1 and
                         negotiation.map_capabilities & 1):
                     response.map_contract_version = 1
-                    response.map_capabilities = 1  # read-only versioned catalog
+                    supported = 3 if getattr(outer._handler, "_map_activation_enabled", True) else 1
+                    response.map_capabilities = negotiation.map_capabilities & supported
                 if asynchronous:
                     # A control heartbeat must never wait for TX on the receive
                     # thread: that would hide fresh speeds behind an ACK write.

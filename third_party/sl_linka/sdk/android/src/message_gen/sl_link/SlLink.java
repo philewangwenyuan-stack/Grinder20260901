@@ -18614,6 +18614,60 @@ public final class SlLink {
      * @return The discFeedbackValid.
      */
     boolean getDiscFeedbackValid();
+
+    /**
+     * <code>string localization_map_id = 34;</code>
+     * @return The localizationMapId.
+     */
+    java.lang.String getLocalizationMapId();
+    /**
+     * <code>string localization_map_id = 34;</code>
+     * @return The bytes for localizationMapId.
+     */
+    com.google.protobuf.ByteString
+        getLocalizationMapIdBytes();
+
+    /**
+     * <code>string localization_map_revision = 35;</code>
+     * @return The localizationMapRevision.
+     */
+    java.lang.String getLocalizationMapRevision();
+    /**
+     * <code>string localization_map_revision = 35;</code>
+     * @return The bytes for localizationMapRevision.
+     */
+    com.google.protobuf.ByteString
+        getLocalizationMapRevisionBytes();
+
+    /**
+     * <code>string localization_lifecycle = 36;</code>
+     * @return The localizationLifecycle.
+     */
+    java.lang.String getLocalizationLifecycle();
+    /**
+     * <code>string localization_lifecycle = 36;</code>
+     * @return The bytes for localizationLifecycle.
+     */
+    com.google.protobuf.ByteString
+        getLocalizationLifecycleBytes();
+
+    /**
+     * <code>uint64 map_session = 37;</code>
+     * @return The mapSession.
+     */
+    long getMapSession();
+
+    /**
+     * <code>string last_activation_id = 38;</code>
+     * @return The lastActivationId.
+     */
+    java.lang.String getLastActivationId();
+    /**
+     * <code>string last_activation_id = 38;</code>
+     * @return The bytes for lastActivationId.
+     */
+    com.google.protobuf.ByteString
+        getLastActivationIdBytes();
   }
   /**
    * Protobuf type {@code sl_link.DeviceStatusReport}
@@ -18627,6 +18681,10 @@ public final class SlLink {
       radarSystemStatus_ = "";
       localizationStatusReason_ = "";
       discControlMode_ = "";
+      localizationMapId_ = "";
+      localizationMapRevision_ = "";
+      localizationLifecycle_ = "";
+      lastActivationId_ = "";
     }
     private int bitField0_;
     public static final int UTC_TIME_FIELD_NUMBER = 1;
@@ -19904,6 +19962,220 @@ public final class SlLink {
     private void clearDiscFeedbackValid() {
       bitField0_ = (bitField0_ & ~0x00001000);
       discFeedbackValid_ = false;
+    }
+
+    public static final int LOCALIZATION_MAP_ID_FIELD_NUMBER = 34;
+    private java.lang.String localizationMapId_;
+    /**
+     * <code>string localization_map_id = 34;</code>
+     * @return The localizationMapId.
+     */
+    @java.lang.Override
+    public java.lang.String getLocalizationMapId() {
+      return localizationMapId_;
+    }
+    /**
+     * <code>string localization_map_id = 34;</code>
+     * @return The bytes for localizationMapId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLocalizationMapIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(localizationMapId_);
+    }
+    /**
+     * <code>string localization_map_id = 34;</code>
+     * @param value The localizationMapId to set.
+     */
+    private void setLocalizationMapId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      localizationMapId_ = value;
+    }
+    /**
+     * <code>string localization_map_id = 34;</code>
+     */
+    private void clearLocalizationMapId() {
+
+      localizationMapId_ = getDefaultInstance().getLocalizationMapId();
+    }
+    /**
+     * <code>string localization_map_id = 34;</code>
+     * @param value The bytes for localizationMapId to set.
+     */
+    private void setLocalizationMapIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      localizationMapId_ = value.toStringUtf8();
+
+    }
+
+    public static final int LOCALIZATION_MAP_REVISION_FIELD_NUMBER = 35;
+    private java.lang.String localizationMapRevision_;
+    /**
+     * <code>string localization_map_revision = 35;</code>
+     * @return The localizationMapRevision.
+     */
+    @java.lang.Override
+    public java.lang.String getLocalizationMapRevision() {
+      return localizationMapRevision_;
+    }
+    /**
+     * <code>string localization_map_revision = 35;</code>
+     * @return The bytes for localizationMapRevision.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLocalizationMapRevisionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(localizationMapRevision_);
+    }
+    /**
+     * <code>string localization_map_revision = 35;</code>
+     * @param value The localizationMapRevision to set.
+     */
+    private void setLocalizationMapRevision(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      localizationMapRevision_ = value;
+    }
+    /**
+     * <code>string localization_map_revision = 35;</code>
+     */
+    private void clearLocalizationMapRevision() {
+
+      localizationMapRevision_ = getDefaultInstance().getLocalizationMapRevision();
+    }
+    /**
+     * <code>string localization_map_revision = 35;</code>
+     * @param value The bytes for localizationMapRevision to set.
+     */
+    private void setLocalizationMapRevisionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      localizationMapRevision_ = value.toStringUtf8();
+
+    }
+
+    public static final int LOCALIZATION_LIFECYCLE_FIELD_NUMBER = 36;
+    private java.lang.String localizationLifecycle_;
+    /**
+     * <code>string localization_lifecycle = 36;</code>
+     * @return The localizationLifecycle.
+     */
+    @java.lang.Override
+    public java.lang.String getLocalizationLifecycle() {
+      return localizationLifecycle_;
+    }
+    /**
+     * <code>string localization_lifecycle = 36;</code>
+     * @return The bytes for localizationLifecycle.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLocalizationLifecycleBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(localizationLifecycle_);
+    }
+    /**
+     * <code>string localization_lifecycle = 36;</code>
+     * @param value The localizationLifecycle to set.
+     */
+    private void setLocalizationLifecycle(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      localizationLifecycle_ = value;
+    }
+    /**
+     * <code>string localization_lifecycle = 36;</code>
+     */
+    private void clearLocalizationLifecycle() {
+
+      localizationLifecycle_ = getDefaultInstance().getLocalizationLifecycle();
+    }
+    /**
+     * <code>string localization_lifecycle = 36;</code>
+     * @param value The bytes for localizationLifecycle to set.
+     */
+    private void setLocalizationLifecycleBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      localizationLifecycle_ = value.toStringUtf8();
+
+    }
+
+    public static final int MAP_SESSION_FIELD_NUMBER = 37;
+    private long mapSession_;
+    /**
+     * <code>uint64 map_session = 37;</code>
+     * @return The mapSession.
+     */
+    @java.lang.Override
+    public long getMapSession() {
+      return mapSession_;
+    }
+    /**
+     * <code>uint64 map_session = 37;</code>
+     * @param value The mapSession to set.
+     */
+    private void setMapSession(long value) {
+
+      mapSession_ = value;
+    }
+    /**
+     * <code>uint64 map_session = 37;</code>
+     */
+    private void clearMapSession() {
+
+      mapSession_ = 0L;
+    }
+
+    public static final int LAST_ACTIVATION_ID_FIELD_NUMBER = 38;
+    private java.lang.String lastActivationId_;
+    /**
+     * <code>string last_activation_id = 38;</code>
+     * @return The lastActivationId.
+     */
+    @java.lang.Override
+    public java.lang.String getLastActivationId() {
+      return lastActivationId_;
+    }
+    /**
+     * <code>string last_activation_id = 38;</code>
+     * @return The bytes for lastActivationId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLastActivationIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(lastActivationId_);
+    }
+    /**
+     * <code>string last_activation_id = 38;</code>
+     * @param value The lastActivationId to set.
+     */
+    private void setLastActivationId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      lastActivationId_ = value;
+    }
+    /**
+     * <code>string last_activation_id = 38;</code>
+     */
+    private void clearLastActivationId() {
+
+      lastActivationId_ = getDefaultInstance().getLastActivationId();
+    }
+    /**
+     * <code>string last_activation_id = 38;</code>
+     * @param value The bytes for lastActivationId to set.
+     */
+    private void setLastActivationIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      lastActivationId_ = value.toStringUtf8();
+
     }
 
     public static sl_link.SlLink.DeviceStatusReport parseFrom(
@@ -21351,6 +21623,230 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>string localization_map_id = 34;</code>
+       * @return The localizationMapId.
+       */
+      @java.lang.Override
+      public java.lang.String getLocalizationMapId() {
+        return instance.getLocalizationMapId();
+      }
+      /**
+       * <code>string localization_map_id = 34;</code>
+       * @return The bytes for localizationMapId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLocalizationMapIdBytes() {
+        return instance.getLocalizationMapIdBytes();
+      }
+      /**
+       * <code>string localization_map_id = 34;</code>
+       * @param value The localizationMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLocalizationMapId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLocalizationMapId(value);
+        return this;
+      }
+      /**
+       * <code>string localization_map_id = 34;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLocalizationMapId() {
+        copyOnWrite();
+        instance.clearLocalizationMapId();
+        return this;
+      }
+      /**
+       * <code>string localization_map_id = 34;</code>
+       * @param value The bytes for localizationMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLocalizationMapIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLocalizationMapIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string localization_map_revision = 35;</code>
+       * @return The localizationMapRevision.
+       */
+      @java.lang.Override
+      public java.lang.String getLocalizationMapRevision() {
+        return instance.getLocalizationMapRevision();
+      }
+      /**
+       * <code>string localization_map_revision = 35;</code>
+       * @return The bytes for localizationMapRevision.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLocalizationMapRevisionBytes() {
+        return instance.getLocalizationMapRevisionBytes();
+      }
+      /**
+       * <code>string localization_map_revision = 35;</code>
+       * @param value The localizationMapRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLocalizationMapRevision(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLocalizationMapRevision(value);
+        return this;
+      }
+      /**
+       * <code>string localization_map_revision = 35;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLocalizationMapRevision() {
+        copyOnWrite();
+        instance.clearLocalizationMapRevision();
+        return this;
+      }
+      /**
+       * <code>string localization_map_revision = 35;</code>
+       * @param value The bytes for localizationMapRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLocalizationMapRevisionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLocalizationMapRevisionBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string localization_lifecycle = 36;</code>
+       * @return The localizationLifecycle.
+       */
+      @java.lang.Override
+      public java.lang.String getLocalizationLifecycle() {
+        return instance.getLocalizationLifecycle();
+      }
+      /**
+       * <code>string localization_lifecycle = 36;</code>
+       * @return The bytes for localizationLifecycle.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLocalizationLifecycleBytes() {
+        return instance.getLocalizationLifecycleBytes();
+      }
+      /**
+       * <code>string localization_lifecycle = 36;</code>
+       * @param value The localizationLifecycle to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLocalizationLifecycle(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLocalizationLifecycle(value);
+        return this;
+      }
+      /**
+       * <code>string localization_lifecycle = 36;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLocalizationLifecycle() {
+        copyOnWrite();
+        instance.clearLocalizationLifecycle();
+        return this;
+      }
+      /**
+       * <code>string localization_lifecycle = 36;</code>
+       * @param value The bytes for localizationLifecycle to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLocalizationLifecycleBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLocalizationLifecycleBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 map_session = 37;</code>
+       * @return The mapSession.
+       */
+      @java.lang.Override
+      public long getMapSession() {
+        return instance.getMapSession();
+      }
+      /**
+       * <code>uint64 map_session = 37;</code>
+       * @param value The mapSession to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapSession(long value) {
+        copyOnWrite();
+        instance.setMapSession(value);
+        return this;
+      }
+      /**
+       * <code>uint64 map_session = 37;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapSession() {
+        copyOnWrite();
+        instance.clearMapSession();
+        return this;
+      }
+
+      /**
+       * <code>string last_activation_id = 38;</code>
+       * @return The lastActivationId.
+       */
+      @java.lang.Override
+      public java.lang.String getLastActivationId() {
+        return instance.getLastActivationId();
+      }
+      /**
+       * <code>string last_activation_id = 38;</code>
+       * @return The bytes for lastActivationId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLastActivationIdBytes() {
+        return instance.getLastActivationIdBytes();
+      }
+      /**
+       * <code>string last_activation_id = 38;</code>
+       * @param value The lastActivationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLastActivationId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLastActivationId(value);
+        return this;
+      }
+      /**
+       * <code>string last_activation_id = 38;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLastActivationId() {
+        copyOnWrite();
+        instance.clearLastActivationId();
+        return this;
+      }
+      /**
+       * <code>string last_activation_id = 38;</code>
+       * @param value The bytes for lastActivationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLastActivationIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLastActivationIdBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.DeviceStatusReport)
     }
     @java.lang.Override
@@ -21401,14 +21897,20 @@ public final class SlLink {
               "discMeasuredRpm_",
               "discControlMode_",
               "discFeedbackValid_",
+              "localizationMapId_",
+              "localizationMapRevision_",
+              "localizationLifecycle_",
+              "mapSession_",
+              "lastActivationId_",
             };
             java.lang.String info =
-                "\u0000!\u0000\u0001\u0001!!\u0000\u0000\u0000\u0001\u000b\u0002\f\u0003\f\u0004\f" +
+                "\u0000&\u0000\u0001\u0001&&\u0000\u0000\u0000\u0001\u000b\u0002\f\u0003\f\u0004\f" +
                 "\u0005\u0001\u0006\u0001\u0007\u000b\b\u0007\t\f\n\u0007\u000b\u1009\u0000\f\u0007" +
                 "\r\u0001\u000e\u1009\u0001\u000f\u0007\u0010\u000b\u0011\u0007\u0012\u0007\u0013" +
                 "\u0208\u0014\u0001\u0015\u1007\u0002\u0016\u1007\u0003\u0017\u1007\u0004\u0018\u1007" +
                 "\u0005\u0019\u0208\u001a\u1004\u0006\u001b\u1004\u0007\u001c\u1009\b\u001d\u100b" +
-                "\t\u001e\u100b\n\u001f\u100b\u000b \u0208!\u1007\f";
+                "\t\u001e\u100b\n\u001f\u100b\u000b \u0208!\u1007\f\"\u0208#\u0208$\u0208%\u0003&" +
+                "\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -27621,6 +28123,24 @@ public final class SlLink {
      * @return The expectedDrawingLayerVersion.
      */
     int getExpectedDrawingLayerVersion();
+
+    /**
+     * <code>string expected_map_revision = 13;</code>
+     * @return The expectedMapRevision.
+     */
+    java.lang.String getExpectedMapRevision();
+    /**
+     * <code>string expected_map_revision = 13;</code>
+     * @return The bytes for expectedMapRevision.
+     */
+    com.google.protobuf.ByteString
+        getExpectedMapRevisionBytes();
+
+    /**
+     * <code>uint64 expected_map_session = 14;</code>
+     * @return The expectedMapSession.
+     */
+    long getExpectedMapSession();
   }
   /**
    * Protobuf type {@code sl_link.TaskConfig}
@@ -27637,6 +28157,7 @@ public final class SlLink {
       mapId_ = "";
       selectedWorkRegionIds_ = com.google.protobuf.GeneratedMessageLite.emptyProtobufList();
       regionRepeats_ = emptyProtobufList();
+      expectedMapRevision_ = "";
     }
     public static final int TASK_ID_FIELD_NUMBER = 1;
     private java.lang.String taskId_;
@@ -28261,6 +28782,79 @@ public final class SlLink {
     private void clearExpectedDrawingLayerVersion() {
 
       expectedDrawingLayerVersion_ = 0;
+    }
+
+    public static final int EXPECTED_MAP_REVISION_FIELD_NUMBER = 13;
+    private java.lang.String expectedMapRevision_;
+    /**
+     * <code>string expected_map_revision = 13;</code>
+     * @return The expectedMapRevision.
+     */
+    @java.lang.Override
+    public java.lang.String getExpectedMapRevision() {
+      return expectedMapRevision_;
+    }
+    /**
+     * <code>string expected_map_revision = 13;</code>
+     * @return The bytes for expectedMapRevision.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExpectedMapRevisionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(expectedMapRevision_);
+    }
+    /**
+     * <code>string expected_map_revision = 13;</code>
+     * @param value The expectedMapRevision to set.
+     */
+    private void setExpectedMapRevision(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      expectedMapRevision_ = value;
+    }
+    /**
+     * <code>string expected_map_revision = 13;</code>
+     */
+    private void clearExpectedMapRevision() {
+
+      expectedMapRevision_ = getDefaultInstance().getExpectedMapRevision();
+    }
+    /**
+     * <code>string expected_map_revision = 13;</code>
+     * @param value The bytes for expectedMapRevision to set.
+     */
+    private void setExpectedMapRevisionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      expectedMapRevision_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXPECTED_MAP_SESSION_FIELD_NUMBER = 14;
+    private long expectedMapSession_;
+    /**
+     * <code>uint64 expected_map_session = 14;</code>
+     * @return The expectedMapSession.
+     */
+    @java.lang.Override
+    public long getExpectedMapSession() {
+      return expectedMapSession_;
+    }
+    /**
+     * <code>uint64 expected_map_session = 14;</code>
+     * @param value The expectedMapSession to set.
+     */
+    private void setExpectedMapSession(long value) {
+
+      expectedMapSession_ = value;
+    }
+    /**
+     * <code>uint64 expected_map_session = 14;</code>
+     */
+    private void clearExpectedMapSession() {
+
+      expectedMapSession_ = 0L;
     }
 
     public static sl_link.SlLink.TaskConfig parseFrom(
@@ -29024,6 +29618,83 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>string expected_map_revision = 13;</code>
+       * @return The expectedMapRevision.
+       */
+      @java.lang.Override
+      public java.lang.String getExpectedMapRevision() {
+        return instance.getExpectedMapRevision();
+      }
+      /**
+       * <code>string expected_map_revision = 13;</code>
+       * @return The bytes for expectedMapRevision.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExpectedMapRevisionBytes() {
+        return instance.getExpectedMapRevisionBytes();
+      }
+      /**
+       * <code>string expected_map_revision = 13;</code>
+       * @param value The expectedMapRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedMapRevision(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExpectedMapRevision(value);
+        return this;
+      }
+      /**
+       * <code>string expected_map_revision = 13;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExpectedMapRevision() {
+        copyOnWrite();
+        instance.clearExpectedMapRevision();
+        return this;
+      }
+      /**
+       * <code>string expected_map_revision = 13;</code>
+       * @param value The bytes for expectedMapRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedMapRevisionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExpectedMapRevisionBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 expected_map_session = 14;</code>
+       * @return The expectedMapSession.
+       */
+      @java.lang.Override
+      public long getExpectedMapSession() {
+        return instance.getExpectedMapSession();
+      }
+      /**
+       * <code>uint64 expected_map_session = 14;</code>
+       * @param value The expectedMapSession to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedMapSession(long value) {
+        copyOnWrite();
+        instance.setExpectedMapSession(value);
+        return this;
+      }
+      /**
+       * <code>uint64 expected_map_session = 14;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExpectedMapSession() {
+        copyOnWrite();
+        instance.clearExpectedMapSession();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.TaskConfig)
     }
     @java.lang.Override
@@ -29055,11 +29726,13 @@ public final class SlLink {
               sl_link.SlLink.RegionRepeatItem.class,
               "skipStaleDrawingLayer_",
               "expectedDrawingLayerVersion_",
+              "expectedMapRevision_",
+              "expectedMapSession_",
             };
             java.lang.String info =
-                "\u0000\f\u0000\u0000\u0001\f\f\u0000\u0004\u0000\u0001\u0208\u0002\u001b\u0003\u001b" +
-                "\u0004\u0001\u0005\u0001\u0006\u0001\u0007\u0001\b\u0208\t\u021a\n\u001b\u000b\u0007" +
-                "\f\u000b";
+                "\u0000\u000e\u0000\u0000\u0001\u000e\u000e\u0000\u0004\u0000\u0001\u0208\u0002\u001b" +
+                "\u0003\u001b\u0004\u0001\u0005\u0001\u0006\u0001\u0007\u0001\b\u0208\t\u021a\n\u001b" +
+                "\u000b\u0007\f\u000b\r\u0208\u000e\u0003";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -52727,6 +53400,48 @@ public final class SlLink {
      * @return The mapKind.
      */
     int getMapKind();
+
+    /**
+     * <code>string target_map_id = 4;</code>
+     * @return The targetMapId.
+     */
+    java.lang.String getTargetMapId();
+    /**
+     * <code>string target_map_id = 4;</code>
+     * @return The bytes for targetMapId.
+     */
+    com.google.protobuf.ByteString
+        getTargetMapIdBytes();
+
+    /**
+     * <code>string expected_map_revision = 5;</code>
+     * @return The expectedMapRevision.
+     */
+    java.lang.String getExpectedMapRevision();
+    /**
+     * <code>string expected_map_revision = 5;</code>
+     * @return The bytes for expectedMapRevision.
+     */
+    com.google.protobuf.ByteString
+        getExpectedMapRevisionBytes();
+
+    /**
+     * <code>string activation_id = 6;</code>
+     * @return The activationId.
+     */
+    java.lang.String getActivationId();
+    /**
+     * <code>string activation_id = 6;</code>
+     * @return The bytes for activationId.
+     */
+    com.google.protobuf.ByteString
+        getActivationIdBytes();
+
+    /**
+     * <code>uint64 expected_map_session = 7;</code>
+     * @return The expectedMapSession.
+     */
+    long getExpectedMapSession();
   }
   /**
    * Protobuf type {@code sl_link.MapModeRequest}
@@ -52737,6 +53452,9 @@ public final class SlLink {
       // @@protoc_insertion_point(message_implements:sl_link.MapModeRequest)
       MapModeRequestOrBuilder {
     private MapModeRequest() {
+      targetMapId_ = "";
+      expectedMapRevision_ = "";
+      activationId_ = "";
     }
     public static final int MODE_FIELD_NUMBER = 1;
     private int mode_;
@@ -52830,6 +53548,173 @@ public final class SlLink {
     private void clearMapKind() {
 
       mapKind_ = 0;
+    }
+
+    public static final int TARGET_MAP_ID_FIELD_NUMBER = 4;
+    private java.lang.String targetMapId_;
+    /**
+     * <code>string target_map_id = 4;</code>
+     * @return The targetMapId.
+     */
+    @java.lang.Override
+    public java.lang.String getTargetMapId() {
+      return targetMapId_;
+    }
+    /**
+     * <code>string target_map_id = 4;</code>
+     * @return The bytes for targetMapId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTargetMapIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(targetMapId_);
+    }
+    /**
+     * <code>string target_map_id = 4;</code>
+     * @param value The targetMapId to set.
+     */
+    private void setTargetMapId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      targetMapId_ = value;
+    }
+    /**
+     * <code>string target_map_id = 4;</code>
+     */
+    private void clearTargetMapId() {
+
+      targetMapId_ = getDefaultInstance().getTargetMapId();
+    }
+    /**
+     * <code>string target_map_id = 4;</code>
+     * @param value The bytes for targetMapId to set.
+     */
+    private void setTargetMapIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      targetMapId_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXPECTED_MAP_REVISION_FIELD_NUMBER = 5;
+    private java.lang.String expectedMapRevision_;
+    /**
+     * <code>string expected_map_revision = 5;</code>
+     * @return The expectedMapRevision.
+     */
+    @java.lang.Override
+    public java.lang.String getExpectedMapRevision() {
+      return expectedMapRevision_;
+    }
+    /**
+     * <code>string expected_map_revision = 5;</code>
+     * @return The bytes for expectedMapRevision.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExpectedMapRevisionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(expectedMapRevision_);
+    }
+    /**
+     * <code>string expected_map_revision = 5;</code>
+     * @param value The expectedMapRevision to set.
+     */
+    private void setExpectedMapRevision(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      expectedMapRevision_ = value;
+    }
+    /**
+     * <code>string expected_map_revision = 5;</code>
+     */
+    private void clearExpectedMapRevision() {
+
+      expectedMapRevision_ = getDefaultInstance().getExpectedMapRevision();
+    }
+    /**
+     * <code>string expected_map_revision = 5;</code>
+     * @param value The bytes for expectedMapRevision to set.
+     */
+    private void setExpectedMapRevisionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      expectedMapRevision_ = value.toStringUtf8();
+
+    }
+
+    public static final int ACTIVATION_ID_FIELD_NUMBER = 6;
+    private java.lang.String activationId_;
+    /**
+     * <code>string activation_id = 6;</code>
+     * @return The activationId.
+     */
+    @java.lang.Override
+    public java.lang.String getActivationId() {
+      return activationId_;
+    }
+    /**
+     * <code>string activation_id = 6;</code>
+     * @return The bytes for activationId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getActivationIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(activationId_);
+    }
+    /**
+     * <code>string activation_id = 6;</code>
+     * @param value The activationId to set.
+     */
+    private void setActivationId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      activationId_ = value;
+    }
+    /**
+     * <code>string activation_id = 6;</code>
+     */
+    private void clearActivationId() {
+
+      activationId_ = getDefaultInstance().getActivationId();
+    }
+    /**
+     * <code>string activation_id = 6;</code>
+     * @param value The bytes for activationId to set.
+     */
+    private void setActivationIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      activationId_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXPECTED_MAP_SESSION_FIELD_NUMBER = 7;
+    private long expectedMapSession_;
+    /**
+     * <code>uint64 expected_map_session = 7;</code>
+     * @return The expectedMapSession.
+     */
+    @java.lang.Override
+    public long getExpectedMapSession() {
+      return expectedMapSession_;
+    }
+    /**
+     * <code>uint64 expected_map_session = 7;</code>
+     * @param value The expectedMapSession to set.
+     */
+    private void setExpectedMapSession(long value) {
+
+      expectedMapSession_ = value;
+    }
+    /**
+     * <code>uint64 expected_map_session = 7;</code>
+     */
+    private void clearExpectedMapSession() {
+
+      expectedMapSession_ = 0L;
     }
 
     public static sl_link.SlLink.MapModeRequest parseFrom(
@@ -53031,6 +53916,181 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>string target_map_id = 4;</code>
+       * @return The targetMapId.
+       */
+      @java.lang.Override
+      public java.lang.String getTargetMapId() {
+        return instance.getTargetMapId();
+      }
+      /**
+       * <code>string target_map_id = 4;</code>
+       * @return The bytes for targetMapId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getTargetMapIdBytes() {
+        return instance.getTargetMapIdBytes();
+      }
+      /**
+       * <code>string target_map_id = 4;</code>
+       * @param value The targetMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setTargetMapId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setTargetMapId(value);
+        return this;
+      }
+      /**
+       * <code>string target_map_id = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearTargetMapId() {
+        copyOnWrite();
+        instance.clearTargetMapId();
+        return this;
+      }
+      /**
+       * <code>string target_map_id = 4;</code>
+       * @param value The bytes for targetMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setTargetMapIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setTargetMapIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string expected_map_revision = 5;</code>
+       * @return The expectedMapRevision.
+       */
+      @java.lang.Override
+      public java.lang.String getExpectedMapRevision() {
+        return instance.getExpectedMapRevision();
+      }
+      /**
+       * <code>string expected_map_revision = 5;</code>
+       * @return The bytes for expectedMapRevision.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExpectedMapRevisionBytes() {
+        return instance.getExpectedMapRevisionBytes();
+      }
+      /**
+       * <code>string expected_map_revision = 5;</code>
+       * @param value The expectedMapRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedMapRevision(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExpectedMapRevision(value);
+        return this;
+      }
+      /**
+       * <code>string expected_map_revision = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExpectedMapRevision() {
+        copyOnWrite();
+        instance.clearExpectedMapRevision();
+        return this;
+      }
+      /**
+       * <code>string expected_map_revision = 5;</code>
+       * @param value The bytes for expectedMapRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedMapRevisionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExpectedMapRevisionBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string activation_id = 6;</code>
+       * @return The activationId.
+       */
+      @java.lang.Override
+      public java.lang.String getActivationId() {
+        return instance.getActivationId();
+      }
+      /**
+       * <code>string activation_id = 6;</code>
+       * @return The bytes for activationId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getActivationIdBytes() {
+        return instance.getActivationIdBytes();
+      }
+      /**
+       * <code>string activation_id = 6;</code>
+       * @param value The activationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setActivationId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setActivationId(value);
+        return this;
+      }
+      /**
+       * <code>string activation_id = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearActivationId() {
+        copyOnWrite();
+        instance.clearActivationId();
+        return this;
+      }
+      /**
+       * <code>string activation_id = 6;</code>
+       * @param value The bytes for activationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setActivationIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setActivationIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 expected_map_session = 7;</code>
+       * @return The expectedMapSession.
+       */
+      @java.lang.Override
+      public long getExpectedMapSession() {
+        return instance.getExpectedMapSession();
+      }
+      /**
+       * <code>uint64 expected_map_session = 7;</code>
+       * @param value The expectedMapSession to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedMapSession(long value) {
+        copyOnWrite();
+        instance.setExpectedMapSession(value);
+        return this;
+      }
+      /**
+       * <code>uint64 expected_map_session = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExpectedMapSession() {
+        copyOnWrite();
+        instance.clearExpectedMapSession();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.MapModeRequest)
     }
     @java.lang.Override
@@ -53050,10 +54110,14 @@ public final class SlLink {
               "mode_",
               "enabled_",
               "mapKind_",
+              "targetMapId_",
+              "expectedMapRevision_",
+              "activationId_",
+              "expectedMapSession_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\f\u0002\u0007" +
-                "\u0003\u0004";
+                "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0007" +
+                "\u0003\u0004\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0003";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -84670,7 +85734,7 @@ public final class SlLink {
 
     /**
      * <pre>
-     * bit 0: read versioned map catalog
+     * bit 0: versioned catalog, bit 1: explicit map activation
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -84850,7 +85914,7 @@ public final class SlLink {
     private int mapCapabilities_;
     /**
      * <pre>
-     * bit 0: read versioned map catalog
+     * bit 0: versioned catalog, bit 1: explicit map activation
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -84862,7 +85926,7 @@ public final class SlLink {
     }
     /**
      * <pre>
-     * bit 0: read versioned map catalog
+     * bit 0: versioned catalog, bit 1: explicit map activation
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -84874,7 +85938,7 @@ public final class SlLink {
     }
     /**
      * <pre>
-     * bit 0: read versioned map catalog
+     * bit 0: versioned catalog, bit 1: explicit map activation
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -85152,7 +86216,7 @@ public final class SlLink {
 
       /**
        * <pre>
-       * bit 0: read versioned map catalog
+       * bit 0: versioned catalog, bit 1: explicit map activation
        * </pre>
        *
        * <code>uint32 map_capabilities = 5;</code>
@@ -85164,7 +86228,7 @@ public final class SlLink {
       }
       /**
        * <pre>
-       * bit 0: read versioned map catalog
+       * bit 0: versioned catalog, bit 1: explicit map activation
        * </pre>
        *
        * <code>uint32 map_capabilities = 5;</code>
@@ -85178,7 +86242,7 @@ public final class SlLink {
       }
       /**
        * <pre>
-       * bit 0: read versioned map catalog
+       * bit 0: versioned catalog, bit 1: explicit map activation
        * </pre>
        *
        * <code>uint32 map_capabilities = 5;</code>

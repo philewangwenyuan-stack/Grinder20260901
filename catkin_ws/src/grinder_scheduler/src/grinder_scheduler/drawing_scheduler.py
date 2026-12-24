@@ -93,7 +93,8 @@ class DrawingObstacleMixin:
         store=self._drawings();map_id=self._current_map_id()
         context=getattr(store.local,"planning",None) or ("",0)
         try:
-            return store.effective(map_id,str(self.task_config.task_id or ""),self._drawing_binding(map_id),*context)[0]
+            return store.effective(map_id, str(self.task_config.task_id or ""), self._drawing_binding(map_id),
+                                   *context, read_only=getattr(self, "_editor_trial", False))[0]
         except ValueError:
             if strict:
                 raise
@@ -112,6 +113,9 @@ class DrawingObstacleMixin:
         if not request.map_id:
             request.map_id=self._current_map_id()
         try:
+            if request.operation == pb.DRAWING_CAPABILITIES:
+                response = self._drawings().request(request, pb, self._drawing_binding(request.map_id))
+                return response.SerializeToString(), pb.MSG_ID_DRAWING_DRAFT_RESPONSE, pb.COMP_SCHEDULER
             ok,_=self._validate_requested_map_id(request.map_id,"DrawingDraftRequest",keep_current_on_empty=False)
             if not ok:
                 raise ValueError("图纸所属地图与当前地图不一致")

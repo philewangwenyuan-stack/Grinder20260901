@@ -72,6 +72,7 @@ from google.protobuf.json_format import ParseDict
 from grinder_scheduler.map_grid_utils import MapGridSource, MapPayloadBuilder, occupancy_grid_array
 from grinder_scheduler.media_streamer import FFmpegMediaStreamer
 from grinder_scheduler.map_catalog_response import fill_map_catalog_response
+from grinder_scheduler.map_activation import activate, exclusive, new_session
 from grinder_scheduler.map_publications import MapPublicationStore
 from grinder_scheduler.map_asset_revision import get_or_compute_map_asset_revision
 from grinder_scheduler.models import (
@@ -491,6 +492,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         # SL-Link dispatch runs deletion separately so slow startup checks do
         # not starve it or unrelated commands.
         self._map_mode_delete_lock = threading.RLock()
+        new_session(self)
+        self._map_switching = False
+        self._navigation_refresh_pending = False
         self._max_chassis_run_speed = max(
             0.01,
             float(rospy.get_param("~max_chassis_run_speed", 0.2)),
@@ -744,6 +748,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._map_publications = MapPublicationStore(
             self._persist_state_dir, rospy.get_param("~platform_project_id", ""),
             rospy.get_param("~mqtt_dev_code", ""))
+        self._map_activation_enabled = bool(rospy.get_param("~map_activation_enabled", True))
         self._map_catalog_max_items = max(1, int(rospy.get_param("~map_catalog_max_items", 200)))
         self._map_catalog_include_thumbnails = bool(rospy.get_param("~map_catalog_include_thumbnails", True))
         self._map_catalog_max_thumbnail_b64_total = max(
@@ -3289,7 +3294,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     def _prepare_for_map_mode_switch(self, reason):
         if self._exec_active or self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED):
-            self._stop_execution()
+            raise RuntimeError("Task active; map switch rejected")
         else:
             self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason=reason)
             self._safe_stop_motion()
@@ -4168,12 +4173,17 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         with self._localization_status_lock:
             status = dict(self._localization_status or {})
             age = time.monotonic() - self._localization_status_at
+        if getattr(self, "_map_switching", False):
+            return False, "map_switching", status
+        if getattr(self, "_navigation_refresh_pending", False):
+            return False, "navigation_refresh_required", status
         if not status or age > self._localization_heartbeat_timeout_sec:
             return False, "localization_heartbeat_timeout", status
         if not status.get("ready") or status.get("state") != "READY":
             return False, status.get("reason") or "localization_not_ready", status
         expected_map = str(self.task_config.map_id or self._current_map_id()).strip()
-        if not expected_map or expected_map != status.get("map_id") or not status.get("map_revision"):
+        if (not expected_map or expected_map != self._current_map_id()
+                or expected_map != status.get("map_id") or not status.get("map_revision")):
             return False, "localization_map_identity_mismatch", status
         record = self._find_recorded_map_by_id(expected_map)
         recorded_revision = str((record or {}).get("map_revision", "") or "").strip()
@@ -4503,6 +4513,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     next_map_id,
                 )
 
+        if hasattr(self, "_map_session") and not self._map_switching and not migrate_bindings:
+            new_session(self)
         self._active_map_id = next_map_id
         self.task_config.map_id = next_map_id
         self._load_map_overlay_state_for_map(next_map_id)
@@ -4607,6 +4619,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _validate_requested_map_id(self, requested_map_id, op_name, keep_current_on_empty=False):
         req = str(requested_map_id or "").strip()
         current = self._current_map_id()
+        if op_name == "PathPlanRequest":
+            return (not req or req == current), current
         if not req:
             if keep_current_on_empty:
                 rospy.loginfo(
@@ -5045,6 +5059,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._set_error("Planning failed: empty path")
             return False
 
+        if getattr(self, "_editor_trial", False):
+            self.state = SchedulerState.READY
+            return True
         if getattr(self, "_pillar_grinding", None) is not None:
             self._build_pillar_grinding(planning_map, planning_map_info, planning_task_config,
                                         skip_first_edge=False)
@@ -6186,9 +6203,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             heartbeat_ready, heartbeat_reason, heartbeat_status = self._localization_motion_status()
             if not heartbeat_ready:
                 raise RuntimeError(heartbeat_reason)
+            configured = getattr(self, "_configured_session", None)
+            if configured and configured != (self._map_session, heartbeat_status.get("map_revision")):
+                raise RuntimeError("map_session_changed")
             self._ensure_super_lio_proxies()
             mode_status = self._super_lio_status_proxy()
-            if str(mode_status.state) not in ("LOCALIZING", "RELOCALIZING", "READY"):
+            if str(mode_status.state) != "READY":
                 raise RuntimeError("Super-LIO localization is not active")
             if not bool(mode_status.localization_ready):
                 raise RuntimeError("initial pose has not been received")
@@ -7492,6 +7512,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return ("", "", 0, 0)
 
     def _set_error(self, message):
+        if getattr(self, "_editor_trial", False):
+            self.last_error = str(message)
+            self.state = SchedulerState.ERROR
+            return
         self._motion.invalidate()
         self._exec_active = False
         self._disc_auto_cover_desired = False
@@ -7539,7 +7563,16 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if hasattr(report, "emergency_stop_latched"):
             report.emergency_stop_latched = bool(self._motion.latched)
         if hasattr(report, "localization_ready"):
-            ready, reason, _ = self._localization_motion_status()
+            session = getattr(self, "_map_session", 0)
+            ready, reason, snapshot = self._localization_motion_status()
+            if hasattr(report, "map_session") and session == getattr(self, "_map_session", 0):
+                report.map_session = session
+                report.last_activation_id = getattr(self, "_last_activation_id", "")
+                report.localization_map_id = snapshot.get("map_id", "")
+                report.localization_map_revision = snapshot.get("map_revision", "")
+                report.localization_lifecycle = ("READY" if ready else reason if reason in (
+                    "map_switching", "navigation_refresh_required", "localization_heartbeat_timeout",
+                    "localization_map_identity_mismatch") else snapshot.get("state", "UNKNOWN"))
             report.localization_ready = ready
             report.localization_pause_latched = (
                 self.state == SchedulerState.PAUSED and self._indicator_pause_reason == "localization"
@@ -9026,6 +9059,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._manual_drive_transition = transition
         with self._manual_drive_lock:
             self._motion.check()
+            if getattr(self, "_map_switching", False):
+                next_left = next_right = 0
             wheel.left_wheel_speed, wheel.right_wheel_speed = transition.apply(
                 next_left, next_right, time.monotonic(), float(rospy.Time.now().to_sec()), base_max)
         # If manual drive sends non-zero motion while chassis is disabled,
@@ -9041,6 +9076,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             with self._motion.commit():
                 # Publish and activity bookkeeping form one short commit: a
                 # disconnect cannot miss a command published just before its flag.
+                if getattr(self, "_map_switching", False):
+                    wheel.left_wheel_speed = wheel.right_wheel_speed = 0
+                    moving = False
                 self.wheel_cmd_pub.publish(wheel)
                 self._manual_last_left_cmd = int(wheel.left_wheel_speed)
                 self._manual_last_right_cmd = int(wheel.right_wheel_speed)
@@ -9075,6 +9113,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._manual_command_timeout_sec * 1000.0,
         )
 
+    @exclusive("TaskConfig", "TaskConfig")
     def handle_task_config(self, payload):
         pb = self.sl_link_server.pb
         request = pb.TaskConfig()
@@ -9088,6 +9127,15 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.result = pb.RESULT_INVALID_PARAM
             response.message = "task_id is required"
             return response.SerializeToString(), pb.MSG_ID_TASK_CONFIG_RESPONSE, pb.COMP_SCHEDULER
+        expected = getattr(request, "expected_map_revision", "")
+        session = getattr(request, "expected_map_session", 0)
+        if expected or session:
+            ready, reason, snapshot = self._localization_motion_status()
+            if (not ready or not session or session != self._map_session or
+                    request.map_id != self._current_map_id() or snapshot.get("map_revision") != expected):
+                response = pb.TaskConfigResponse(result=pb.RESULT_FAILED, task_id=task_id,
+                    message="地图会话或定位已变化，请重新确认")
+                return response.SerializeToString(), pb.MSG_ID_TASK_CONFIG_RESPONSE, pb.COMP_SCHEDULER
         previous_plan_identity = self._continuation_identity() if self.current_path is not None else None
         map_id_ok, current_map_id = self._validate_requested_map_id(getattr(request, "map_id", ""), "TaskConfig")
         if not map_id_ok:
@@ -9191,6 +9239,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             obstacle_corner_angle_deg=self.task_config.obstacle_corner_angle_deg,
             obstacle_avoidance_distance=self.task_config.obstacle_avoidance_distance,
         )
+        self._needs_task_configuration = True
+        self._configured_session = (session, expected) if session else None
         task_obstacle_key = self._task_obstacle_binding_key(current_map_id, task_id)
         with self._task_obstacle_regions_lock:
             if task_obstacle_regions:
@@ -9228,6 +9278,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             rospy.loginfo(
                 "TaskConfig accepted without auto planning; waiting for PathPlanRequest to avoid duplicate planning."
             )
+        self._needs_task_configuration = response.result != pb.RESULT_SUCCESS
         return response.SerializeToString(), pb.MSG_ID_TASK_CONFIG_RESPONSE, pb.COMP_SCHEDULER
 
     @motion_action(cancel_result=None, replace=False)
@@ -9287,6 +9338,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 rospy.loginfo("Task runtime settings: task=%s result=%s", request.task_id, response.result)
         return response.SerializeToString(), pb.MSG_ID_TASK_RUNTIME_SETTINGS_RESPONSE, pb.COMP_SCHEDULER
 
+    @exclusive("TaskCommand", "TaskCommand")
     def handle_task_command(self, payload, connection_valid=None, control_generation=None):
         pb = self.sl_link_server.pb
         request = pb.TaskCommand()
@@ -9304,6 +9356,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             rejection = pb.RESULT_INVALID_PARAM, "Invalid task command"
         elif request.command == pb.TASK_CMD_START and active:
             rejection = pb.RESULT_BUSY, "Task active; stop or resume the current task"
+        elif request.command == pb.TASK_CMD_START and getattr(self, "_needs_task_configuration", False):
+            rejection = pb.RESULT_INVALID_PARAM, "地图会话已变化，请重新配置任务"
         elif request.command == pb.TASK_CMD_START and (not request.task_id or request.task_id != self.task_config.task_id):
             rejection = pb.RESULT_INVALID_PARAM, "Start command does not match the configured task"
         elif request.command in (pb.TASK_CMD_PAUSE, pb.TASK_CMD_RESUME):
@@ -9755,7 +9809,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 chunk.map_version = max(0, int(map_version))
                 chunk.request_id = int(request.request_id)
                 chunk.snapshot_id = snapshot_id
-                self._apply_localization_covariance(chunk)
+                if (requested_map_id or self._live_map_id) == self._current_map_id():
+                    self._apply_localization_covariance(chunk)
                 self._apply_alignment_yaw_to_response(
                     chunk,
                     requested_map_id or self._live_map_id,
@@ -9767,6 +9822,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         metrics.counter("map_chunks_built").inc(len(outputs))
         return result.SerializeToString(), outputs
 
+    @exclusive("MapSync")
     def handle_map_sync_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapSyncRequest()
@@ -9810,7 +9866,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                         or record.get("map_revision", "")
                         or ""
                     )
-            self._save_local_state()
+            if not import_result.get("import_skipped"):
+                self._save_local_state()
             response.result = pb.RESULT_SUCCESS
             if hasattr(response, "map_id"):
                 response.map_id = str(saved_map_id or requested_map_id or "")
@@ -9832,45 +9889,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         return response.SerializeToString(), pb.MSG_ID_MAP_SYNC_RESPONSE, pb.COMP_SCHEDULER
 
     def _start_saved_map_localization(self, map_id, reason="map_localization_start"):
-        requested_map_id = str(map_id or "").strip()
-        if not requested_map_id:
-            raise RuntimeError("map_id is required")
-        record = self._find_recorded_map_by_id(requested_map_id)
-        if record is None:
-            raise RuntimeError("map_id not found: {}".format(requested_map_id))
-        map_name = str(record.get("name", "")).strip()
-        bundle_dir = os.path.abspath(str(record.get("bundle_dir", "") or "").strip())
-        current_map_id = str(self._current_map_id() or "").strip()
-        if not bundle_dir or not os.path.isdir(bundle_dir):
-            raise RuntimeError("map bundle not found: {}".format(bundle_dir))
-        self._prepare_for_map_mode_switch(reason)
-        self._ensure_super_lio_proxies()
-        result = self._super_lio_start_localization_proxy(map_id=requested_map_id)
-        if not result.success:
-            raise RuntimeError(result.message or "Super-LIO localization start failed")
-        map_revision = str(
-            getattr(result, "asset_revision", "")
-            or record.get("map_revision", "")
-            or get_or_compute_map_asset_revision(bundle_dir)
-        )
-        record["map_revision"] = map_revision
-        self._set_active_map_id(requested_map_id, reason=reason, migrate_bindings=False)
-        self._clear_navigation_costmaps()
-        rospy.loginfo(
-            "Super-LIO localization map selected: map_id=%s map_name=%s bundle=%s initial_pose_required=true",
-            requested_map_id,
-            map_name,
-            bundle_dir,
-        )
-        return {
-            "map_id": requested_map_id,
-            "map_name": map_name,
-            "map_revision": map_revision,
-            "bundle_dir": bundle_dir,
-            "relocalization_accepted": True,
-            "import_skipped": current_map_id == requested_map_id,
-        }
+        return activate(self, str(map_id or "").strip(), reason)
 
+    @exclusive("MapImportToRadar")
     def handle_map_import_to_radar_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapImportToRadarRequest()
@@ -9893,7 +9914,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.map_revision = str(import_result.get("map_revision", ""))
             response.imported = not import_skipped
             self._fill_super_lio_lifecycle_fields(response, include_identity=False)
-            self._save_local_state()
+            if not import_skipped:
+                self._save_local_state()
         except Exception as exc:
             response.result = pb.RESULT_FAILED
             response.message = str(exc)
@@ -10908,9 +10930,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         return outputs
 
+    @exclusive("MapMode")
     def handle_map_mode_request(self, payload):
-        with self._map_mode_delete_lock:
-            return self._handle_map_mode_request_locked(payload)
+        return self._handle_map_mode_request_locked(payload)
 
     def _handle_map_mode_request_locked(self, payload):
         pb = self.sl_link_server.pb
@@ -10953,16 +10975,18 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     response.message = "super_lio_mapping_stopped"
             elif request.mode == pb.MAP_MODE_LOCALIZATION:
                 if bool(request.enabled):
-                    target_map_id = self._current_map_id()
-                    if self._is_live_map_id(target_map_id):
-                        raise RuntimeError("saved map must be selected before localization")
-                    self._prepare_for_map_mode_switch("super_lio_localization_start")
-                    self._ensure_super_lio_proxies()
-                    result = self._super_lio_start_localization_proxy(map_id=target_map_id)
-                    if not result.success:
-                        raise RuntimeError(result.message or "failed to start Super-LIO localization")
-                    self._clear_navigation_costmaps()
-                    response.message = "super_lio_localization_started_initial_pose_required"
+                    target = getattr(request, "target_map_id", "").strip()
+                    expected = getattr(request, "expected_map_revision", "").strip()
+                    operation = getattr(request, "activation_id", "").strip()
+                    session = getattr(request, "expected_map_session", 0)
+                    if target and not getattr(self, "_map_activation_enabled", True):
+                        raise ValueError("显式地图激活已关闭")
+                    if any((target, expected, operation, session)) and not (
+                            target and expected and operation and len(operation) <= 128 and session):
+                        raise ValueError("地图激活参数不完整")
+                    result = activate(self, target or self._current_map_id(), "super_lio_localization_start",
+                                      expected, operation, session)
+                    response.message = "map_already_active" if result["import_skipped"] else "map_activated"
                 else:
                     self._prepare_for_map_mode_switch("super_lio_localization_stop")
                     self._ensure_super_lio_proxies()
@@ -10981,6 +11005,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._fill_super_lio_lifecycle_fields(response)
         return response.SerializeToString(), pb.MSG_ID_MAP_MODE_RESPONSE, pb.COMP_SCHEDULER
 
+    @exclusive("MapAlignment")
     def handle_map_alignment_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapAlignmentRequest()
@@ -11109,9 +11134,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.total_count = 0
         return response.SerializeToString(), pb.MSG_ID_MAP_CATALOG_RESPONSE, pb.COMP_SCHEDULER
 
+    @exclusive("MapDelete")
     def handle_map_delete_request(self, payload):
-        with self._map_mode_delete_lock:
-            return self._handle_map_delete_request_locked(payload)
+        return self._handle_map_delete_request_locked(payload)
 
     def _handle_map_delete_request_locked(self, payload):
         pb = self.sl_link_server.pb
@@ -11296,6 +11321,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             )
         return response.SerializeToString(), pb.MSG_ID_MAP_DELETE_RESPONSE, pb.COMP_SCHEDULER
 
+    @exclusive("LiveMapCacheClear")
     def handle_live_map_cache_clear_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.LiveMapCacheClearRequest()
@@ -11583,6 +11609,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             pb.COMP_SYSTEM,
         )
 
+    @exclusive("RadarMapCacheClear")
     def handle_radar_map_cache_clear_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.RadarMapCacheClearRequest()
@@ -11653,6 +11680,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             pb.COMP_SYSTEM,
         )
 
+    @exclusive("RadarRelocalization")
     def handle_radar_relocalization_request(self, payload):
         pb = self.sl_link_server.pb
         request = pb.RadarRelocalizationRequest()
@@ -11776,6 +11804,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 response.result = pb.RESULT_INVALID_PARAM if "identity" in str(accepted.message) else pb.RESULT_BUSY
                 raise RuntimeError(accepted.message or "Super-LIO rejected initial pose")
 
+            if hasattr(self, "_map_session"):
+                new_session(self)
+                # Do not allow the last pre-pose READY heartbeat to re-arm a task.
+                with self._localization_status_lock:
+                    self._localization_status = {}
+                    self._localization_status_at = 0.0
             response.accepted = True
             response.result = pb.RESULT_SUCCESS
             response.message = "initial_pose_accepted"
@@ -11829,6 +11863,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._ensure_super_lio_proxies()
             status = self._super_lio_status_proxy()
             lifecycle_state = str(status.state or "")
+            if lifecycle_state == "READY":
+                ready, reason, heartbeat = self._localization_motion_status()
+                if (not ready or not status.localization_ready or heartbeat.get("map_id") != status.active_map_id
+                        or heartbeat.get("map_revision") != status.active_map_revision):
+                    lifecycle_state = "RELOCALIZING" if reason == "localization_heartbeat_timeout" else "UNAVAILABLE"
             if lifecycle_state == "READY" and bool(status.localization_ready):
                 response.raw_status = "RelocalizationSuccess"
             elif lifecycle_state in ("LOCALIZING", "RELOCALIZING"):
@@ -11879,8 +11918,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             requested_edge = request.max_edge if request.max_edge > 0 else PREVIEW_MAX_EDGE_CAP
             max_edge = self._sanitize_preview_edge(requested_edge, cap_edge=self._preview_max_edge_cap)
             preview_service, offline_preview = self._map_service_for_preview(requested_map_id)
+            show_pose = requested_map_id == self._current_map_id()
             snapshot = preview_service.create_preview(
-                self.ros_data_bridge.get_pose(),
+                self.ros_data_bridge.get_pose() if show_pose else {},
                 max_edge,
                 request.image_format or "jpg",
                 request.include_overlay,
@@ -11907,7 +11947,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             preview_w, preview_h, _ = self._preview_meta(snapshot.width, snapshot.height, max_edge)
             response.preview_scale_x = float(preview_w) / float(max(1, snapshot.width))
             response.preview_scale_y = float(preview_h) / float(max(1, snapshot.height))
-            self._apply_localization_covariance(response)
+            if show_pose:
+                self._apply_localization_covariance(response)
             response_map_id = requested_map_id
             if hasattr(response, "map_id"):
                 response.map_id = str(response_map_id or "")
@@ -11931,7 +11972,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 requested_map_id or self._live_map_id,
                 exc,
             )
-            self._apply_localization_covariance(response)
             self._apply_alignment_yaw_to_response(
                 response,
                 requested_map_id or self._current_map_id(),
@@ -12013,7 +12053,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 )
             if hasattr(response, "drawing_layer"):
                 binding = self._drawing_binding(effective_map_id) if effective_map_id == self._current_map_id() else None
-                drawing = self._drawings().layer(effective_map_id, binding)
+                drawing = self._drawings().inspect_layer(effective_map_id, binding)
                 info = drawing.get("info", {})
                 if drawing.get("pending"):
                     info = dict(info, status=2, stale_reason="图纸层提交未完成，请重试保存")
@@ -12326,6 +12366,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.utc_time = local_state.last_update_utc
         return response.SerializeToString(), pb.MSG_ID_VIDEO_STREAM_INFO_RESPONSE, pb.COMP_SCHEDULER
 
+    @exclusive("PathPlan")
     def handle_path_plan_request(self, payload, include_preview=True):
         pb = self.sl_link_server.pb
         request = pb.PathPlanRequest()
@@ -12349,7 +12390,32 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "PathPlanRequest",
             keep_current_on_empty=False,
         )
-        if (not map_id_ok) or self._is_live_map_id(current_map_id):
+        if not map_id_ok:
+            response = pb.PathPlanResponse(request_id=request.request_id, task_id=request.task_id,
+                result=pb.RESULT_INVALID_PARAM, message="请先使用目标地图或恢复对应编辑草稿")
+            return response.SerializeToString(), pb.MSG_ID_PATH_PLAN_RESPONSE, pb.COMP_SCHEDULER
+        if request.task_id.strip() and (
+                getattr(self, "_needs_task_configuration", False) or
+                (getattr(self, "_configured_session", None) and request.task_id != self.task_config.task_id)):
+            response = pb.PathPlanResponse(request_id=request.request_id, task_id=request.task_id,
+                result=pb.RESULT_INVALID_PARAM, message="任务配置与当前地图会话不匹配")
+            return response.SerializeToString(), pb.MSG_ID_PATH_PLAN_RESPONSE, pb.COMP_SCHEDULER
+        if not request.task_id.strip():
+            # Keep the editor's service, path, caches and bindings off the live node.
+            trial = copy(self)
+            trial._editor_trial = True
+            trial._task_bindings = {}
+            trial._task_obstacle_regions = {}
+            trial._continuation_checkpoint = None
+            trial._path_plan_request_cache_key = None
+            trial._planned_path_preview_save_response_file = False
+            trial.current_path = None
+            if not self._is_live_map_id(current_map_id):
+                trial.map_service = self._build_offline_map_service_for_map(current_map_id)
+                trial._preview_snapshot_cache_key = None
+                trial._preview_snapshot_cache = None
+            return trial._handle_path_plan_request_impl(payload, include_preview=include_preview)
+        if self._is_live_map_id(current_map_id):
             return self._handle_path_plan_request_impl(payload, include_preview=include_preview)
 
         original_service = self.map_service
@@ -12387,9 +12453,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 include_preview=include_preview,
             )
 
-        # An ad-hoc request must not inherit selections, repeats or temporary
-        # obstacles from the last configured task. Keep the generated path,
-        # but restore the formal task configuration after building the reply.
         original_task_config = self.task_config
         self.task_config = deepcopy(original_task_config)
         self.task_config.task_id = ""

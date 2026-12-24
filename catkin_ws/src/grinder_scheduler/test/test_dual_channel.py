@@ -212,7 +212,7 @@ class PairedTcpTest(unittest.TestCase):
 
     def test_catalog_contract(self):
         response = self.handshake(self.connect(), version=1, capabilities=7)
-        self.assertEqual((1, 1), (response.map_contract_version, response.map_capabilities))
+        self.assertEqual((1, 3), (response.map_contract_version, response.map_capabilities))
 
     def test_unknown_contract_is_legacy(self):
         response = self.handshake(self.connect(), version=2, capabilities=1)

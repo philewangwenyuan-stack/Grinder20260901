@@ -313,9 +313,16 @@ class DrawingStore:
         with self.lock:
             value=self._get(map_id);info=value.get("info",{})
             if info and revision and info.get("binding",{}).get("map_revision") and revision!=info["binding"]["map_revision"]:
-                info.update(status=2,stale_reason="原始地图已替换，请重新对齐")
-                self._write(map_id,value)
+                return 2, int(info.get("version", 0))
             return (2 if value.get("pending") else int(info.get("status",0)),int(info.get("version",0)))
+
+    def inspect_layer(self, map_id, binding=None):
+        with self.lock:
+            value = deepcopy(self._get(map_id))
+        info = value.get("info", {})
+        if info and binding and not same_geometry(info.get("binding", {}), binding):
+            info.update(status=2, stale_reason="地图底图或坐标几何发生变化")
+        return value
 
     def layer(self, map_id, binding=None):
         with self.lock:
@@ -365,12 +372,13 @@ class DrawingStore:
         self.task_epoch += 1
         self.tasks.clear()
 
-    def effective(self, map_id, task_id, binding, draft_id="", draft_version=0):
+    def effective(self, map_id, task_id, binding, draft_id="", draft_version=0, read_only=False):
         with self.lock:
             if draft_id:
                 draft=self.draft(map_id,draft_id,draft_version,binding)
                 return deepcopy(draft["payload"].get("foundations",[])),draft["version"],0
-            layer=self.layer(map_id,binding);info=layer.get("info",{})
+            layer = (self.inspect_layer if read_only else self.layer)(map_id, binding)
+            info = layer.get("info", {})
             if layer.get("pending"):
                 raise ValueError("图纸层提交未完成")
             version=int(info.get("version",0))
@@ -401,7 +409,7 @@ class DrawingStore:
                 map_id=str(request.map_id)
                 if request.operation==pb.DRAWING_CAPABILITIES:
                     response.complete=True
-                    ParseDict(self.layer(map_id,binding).get("info",{}),response.layer)
+                    ParseDict(self.inspect_layer(map_id,binding).get("info",{}),response.layer)
                     return response
                 if not request.draft_id or len(request.draft_id)>128:
                     raise ValueError("无效草稿编号")

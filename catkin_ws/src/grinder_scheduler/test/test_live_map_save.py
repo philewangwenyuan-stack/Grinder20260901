@@ -84,15 +84,6 @@ _stub_module("grinder_scheduler.ros_data_bridge", RosDataBridge=_Dummy)
 _stub_module("grinder_scheduler.local_rtsp_server", LocalRtspStreamServer=_Dummy)
 _stub_module("grinder_scheduler.map_service", MapService=_Dummy)
 _stub_module("grinder_scheduler.media_streamer", FFmpegMediaStreamer=_Dummy)
-_stub_module(
-    "grinder_scheduler.models",
-    PlannerPath=_Dummy,
-    SchedulerState=_Dummy,
-    TaskConfigModel=_Dummy,
-    VideoStreamState=_Dummy,
-    is_planning_direction=lambda _value: False,
-    normalize_planning_direction=lambda value: value,
-)
 _stub_module("grinder_scheduler.planner_adapter", PlannerAdapter=_Dummy)
 _stub_module(
     "grinder_scheduler.platform_integration",
@@ -116,6 +107,196 @@ def _node(map_root=""):
     node._super_lio_map_root = map_root
     node._map_mode_delete_lock = threading.Lock()
     return node
+
+
+class MapActivationTest(unittest.TestCase):
+    def setUp(self):
+        import time
+        from grinder_scheduler.map_asset_revision import ASSET_FILES, compute_map_asset_revision
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        node = self.node = _node(tmp.name)
+        node.sl_link_server = SimpleNamespace(pb=pb)
+        for filename in ASSET_FILES:
+            with open(os.path.join(tmp.name, filename), "wb") as handle:
+                handle.write(b"POINTS 1\nDATA ascii\n0 0 0\n" if filename.endswith(".pcd")
+                             else b"image: map.pgm\n" if filename.endswith(".yaml") else b"grid")
+        self.rev = compute_map_asset_revision(tmp.name)
+        node._map_registry["m"] = {"map_id": "m", "map_revision": self.rev, "bundle_dir": tmp.name}
+        node._map_session = 1
+        node._localization_status_lock = threading.Lock()
+        node._manual_drive_lock = threading.Lock()
+        node.task_config = SimpleNamespace(map_id="LIVE_MAP", task_id="old")
+        node._localization_heartbeat_timeout_sec = 1
+        node._localization_status_at = time.monotonic()
+        node._localization_status = {}
+        node._ensure_super_lio_proxies = mock.Mock()
+        node._prepare_for_map_mode_switch = mock.Mock()
+        node._clear_navigation_costmaps = mock.Mock(return_value=True)
+        node._save_local_state = mock.Mock()
+        status = self.status = SimpleNamespace(state="IDLE", active_map_id="", active_map_revision="", residual_nodes=[])
+        node._super_lio_status_proxy = lambda: status
+
+        def start(map_id):
+            status.state, status.active_map_id, status.active_map_revision = "LOCALIZING", map_id, self.rev
+            return SimpleNamespace(success=True)
+
+        def select(map_id, **kwargs):
+            node._active_map_id = node.task_config.map_id = map_id
+
+        node._set_active_map_id = mock.Mock(side_effect=select)
+        node._super_lio_start_localization_proxy = mock.Mock(side_effect=start)
+        node._super_lio_set_initial_pose_proxy = mock.Mock()
+
+    def activate(self, operation="one", session=1, revision=None):
+        request = pb.MapModeRequest(mode=pb.MAP_MODE_LOCALIZATION, enabled=True, target_map_id="m",
+            expected_map_revision=revision or self.rev, activation_id=operation, expected_map_session=session)
+        return pb.MapModeResponse.FromString(self.node.handle_map_mode_request(request.SerializeToString())[0])
+
+    def ready(self):
+        import time
+        self.status.state = "READY"
+        self.node._localization_status_at = time.monotonic()
+        self.node._localization_status = dict(ready=True, state="READY", map_id="m", map_revision=self.rev)
+
+    def test_reuse_converging_ready_and_legacy_import(self):
+        node = self.node
+        self.assertEqual(pb.RESULT_SUCCESS, self.activate().result)
+        self.assertEqual(pb.RESULT_SUCCESS, self.activate().result)
+        self.ready()
+        for operation in ("second", "third"):
+            self.assertTrue(node._localization_motion_status()[0])
+            self.assertEqual(pb.RESULT_SUCCESS, self.activate(operation, node._map_session).result)
+        legacy = pb.MapImportToRadarRequest(map_id="m")
+        response = pb.MapImportToRadarResponse.FromString(
+            node.handle_map_import_to_radar_request(legacy.SerializeToString())[0])
+        self.assertFalse(response.imported)
+        self.assertEqual(pb.RESULT_SUCCESS, response.result)
+        node._super_lio_start_localization_proxy.assert_called_once()
+        node._prepare_for_map_mode_switch.assert_called_once()
+        node._set_active_map_id.assert_called_once()
+        node._clear_navigation_costmaps.assert_called_once()
+        node._super_lio_set_initial_pose_proxy.assert_not_called()
+        node._save_local_state.assert_not_called()
+
+    def test_delayed_configuration_plan_and_start_cannot_rearm(self):
+        node = self.node
+        node._exec_active = False
+        node.state = scheduler_module.SchedulerState.IDLE
+        self.assertEqual(pb.RESULT_SUCCESS, self.activate().result)
+        self.ready()
+        config = pb.TaskConfig(task_id="old", map_id="m", expected_map_revision=self.rev, expected_map_session=1)
+        reply = pb.TaskConfigResponse.FromString(node.handle_task_config(config.SerializeToString())[0])
+        self.assertEqual(pb.RESULT_FAILED, reply.result)
+        plan = pb.PathPlanRequest(task_id="old", map_id="m")
+        reply = pb.PathPlanResponse.FromString(node.handle_path_plan_request(plan.SerializeToString())[0])
+        self.assertEqual(pb.RESULT_INVALID_PARAM, reply.result)
+        node.task_config.task_id = "old"
+        node._start_execution = mock.Mock(side_effect=AssertionError("late START"))
+        command = pb.TaskCommand(task_id="old", command=pb.TASK_CMD_START)
+        reply = pb.TaskCommandResponse.FromString(node.handle_task_command(command.SerializeToString())[0])
+        self.assertEqual(pb.RESULT_INVALID_PARAM, reply.result)
+        node._start_execution.assert_not_called()
+
+    def test_disable_activation_keeps_old_import_available(self):
+        self.node._map_activation_enabled = False
+        self.assertEqual(pb.RESULT_FAILED, self.activate().result)
+        self.node._prepare_for_map_mode_switch.assert_not_called()
+        legacy = pb.MapImportToRadarRequest(map_id="m")
+        reply = pb.MapImportToRadarResponse.FromString(
+            self.node.handle_map_import_to_radar_request(legacy.SerializeToString())[0])
+        self.assertEqual(pb.RESULT_SUCCESS, reply.result, reply.message)
+
+    def test_busy_and_stale_requests_do_not_mutate(self):
+        node = self.node
+        for state in ("RUNNING", "PAUSED", "PLANNING"):
+            node.state = SimpleNamespace(value=state)
+            self.assertEqual(pb.RESULT_BUSY, self.activate().result)
+            for method, message, response in (
+                    (node.handle_map_import_to_radar_request, pb.MapImportToRadarRequest, pb.MapImportToRadarResponse),
+                    (node.handle_map_sync_request, pb.MapSyncRequest, pb.MapSyncResponse),
+                    (node.handle_map_delete_request, pb.MapDeleteRequest, pb.MapDeleteResponse),
+                    (node.handle_map_save_request, pb.MapSaveRequest, pb.MapSaveResponse),
+                    (node.handle_map_edit_command, pb.MapEditCommand, pb.MapEditResponse),
+                    (node.handle_map_alignment_request, pb.MapAlignmentRequest, pb.MapAlignmentResponse),
+                    (node.handle_live_map_cache_clear_request, pb.LiveMapCacheClearRequest, pb.LiveMapCacheClearResponse),
+                    (node.handle_radar_relocalization_request, pb.RadarRelocalizationRequest, pb.RadarRelocalizationResponse)):
+                self.assertEqual(pb.RESULT_BUSY, response.FromString(method(message().SerializeToString())[0]).result)
+            resume = pb.MapDraftRequest(operation=pb.MAP_DRAFT_RESUME, request_id="resume")
+            self.assertEqual(pb.RESULT_BUSY, pb.MapDraftResponse.FromString(
+                node.handle_map_draft_request(resume.SerializeToString())[0]).result)
+        node.state = None
+        with node._map_mode_delete_lock:
+            self.assertEqual(pb.RESULT_BUSY, self.activate().result)
+        node._manual_command_active = True
+        self.assertEqual(pb.RESULT_BUSY, self.activate().result)
+        node._manual_command_active = False
+        self.assertEqual(pb.RESULT_FAILED, self.activate(session=999).result)
+        self.assertEqual(pb.RESULT_FAILED, self.activate(revision="other").result)
+        os.unlink(os.path.join(node._super_lio_map_root, "map.pgm"))
+        self.assertEqual(pb.RESULT_FAILED, self.activate().result)
+        node._prepare_for_map_mode_switch.assert_not_called()
+        node._super_lio_start_localization_proxy.assert_not_called()
+
+    def test_editor_preview_does_not_replace_live_path_or_task(self):
+        node = self.node
+        node.state = None
+        node._exec_active = False
+        node._active_map_id = "m"
+        node.current_path = original = object()
+        node._task_bindings = {"m::old": {"task_id": "old"}}
+        node._build_offline_map_service_for_map = mock.Mock(return_value=object())
+        node._set_active_map_id = mock.Mock(side_effect=AssertionError("unexpected activation"))
+
+        def plan(trial, payload, **kwargs):
+            self.assertTrue(trial._editor_trial)
+            self.assertIsNone(trial.current_path)
+            self.assertFalse(kwargs["task_scoped"])
+            trial._task_bindings["trial"] = {}
+            trial.current_path = object()
+            return b"preview"
+
+        with mock.patch.object(SchedulerNode, "_handle_path_plan_request_impl_core", plan):
+            self.assertEqual(b"preview", node.handle_path_plan_request(pb.PathPlanRequest(map_id="m").SerializeToString()))
+            cross = node.handle_path_plan_request(pb.PathPlanRequest(map_id="other").SerializeToString())
+            self.assertEqual(pb.RESULT_INVALID_PARAM, pb.PathPlanResponse.FromString(cross[0]).result)
+        self.assertIs(node.current_path, original)
+        self.assertEqual("old", node.task_config.task_id)
+        self.assertEqual(["m::old"], list(node._task_bindings))
+
+    def test_reading_other_cad_does_not_mark_it_stale_or_switch(self):
+        from grinder_scheduler.drawing_obstacles import DrawingStore
+        node = self.node
+        node.state = SimpleNamespace(value="RUNNING")
+        store = DrawingStore(None)
+        node._drawings = lambda: store
+        node._drawing_binding = lambda target: {"map_revision": "other", "width": 10, "height": 10}
+        info = {"version": 3, "status": 1, "binding": {"map_revision": self.rev}}
+        store._get = lambda target: {"info": info}
+        store._write = mock.Mock(side_effect=AssertionError("read wrote layer"))
+        self.assertEqual((2, 3), store.summary("m", "other"))
+        request = pb.DrawingDraftRequest(request_id="read", operation=pb.DRAWING_CAPABILITIES, map_id="m")
+        reply = pb.DrawingDraftResponse.FromString(node.handle_drawing_draft_request(request.SerializeToString())[0])
+        self.assertEqual(pb.RESULT_SUCCESS, reply.result, reply.message)
+        self.assertEqual(2, reply.layer.status)
+        self.assertEqual(1, info["status"])
+        node._set_active_map_id.assert_not_called()
+        store._write.assert_not_called()
+
+    def test_failed_refresh_and_expired_heartbeat_block_start(self):
+        node = self.node
+        node._clear_navigation_costmaps.side_effect = [False, True]
+        self.assertEqual(pb.RESULT_FAILED, self.activate().result)
+        self.ready()
+        self.assertFalse(node._localization_motion_status()[0])
+        self.assertEqual(pb.RESULT_SUCCESS, self.activate().result)
+        node._super_lio_start_localization_proxy.assert_called_once()
+        self.assertTrue(node._localization_motion_status()[0])
+        node._localization_status_at -= 10
+        self.assertFalse(node._localization_motion_status()[0])
+        self.ready()
+        node._localization_status["map_revision"] = "other"
+        self.assertFalse(node._localization_motion_status()[0])
 
 
 class LiveMapSaveTest(unittest.TestCase):

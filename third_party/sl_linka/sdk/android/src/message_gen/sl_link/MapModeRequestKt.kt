@@ -84,6 +84,74 @@ public object MapModeRequestKt {
     public fun clearMapKind() {
       _builder.clearMapKind()
     }
+
+    /**
+     * `string target_map_id = 4;`
+     */
+    public var targetMapId: kotlin.String
+      @JvmName("getTargetMapId")
+      get() = _builder.getTargetMapId()
+      @JvmName("setTargetMapId")
+      set(value) {
+        _builder.setTargetMapId(value)
+      }
+    /**
+     * `string target_map_id = 4;`
+     */
+    public fun clearTargetMapId() {
+      _builder.clearTargetMapId()
+    }
+
+    /**
+     * `string expected_map_revision = 5;`
+     */
+    public var expectedMapRevision: kotlin.String
+      @JvmName("getExpectedMapRevision")
+      get() = _builder.getExpectedMapRevision()
+      @JvmName("setExpectedMapRevision")
+      set(value) {
+        _builder.setExpectedMapRevision(value)
+      }
+    /**
+     * `string expected_map_revision = 5;`
+     */
+    public fun clearExpectedMapRevision() {
+      _builder.clearExpectedMapRevision()
+    }
+
+    /**
+     * `string activation_id = 6;`
+     */
+    public var activationId: kotlin.String
+      @JvmName("getActivationId")
+      get() = _builder.getActivationId()
+      @JvmName("setActivationId")
+      set(value) {
+        _builder.setActivationId(value)
+      }
+    /**
+     * `string activation_id = 6;`
+     */
+    public fun clearActivationId() {
+      _builder.clearActivationId()
+    }
+
+    /**
+     * <code>uint64 expected_map_session = 7;</code>
+     */
+    public var expectedMapSession: kotlin.Long
+      @JvmName("getExpectedMapSession")
+      get() = _builder.getExpectedMapSession()
+      @JvmName("setExpectedMapSession")
+      set(value) {
+        _builder.setExpectedMapSession(value)
+      }
+    /**
+     * `uint64 expected_map_session = 7;`
+     */
+    public fun clearExpectedMapSession() {
+      _builder.clearExpectedMapSession()
+    }
   }
 }
 public inline fun sl_link.SlLink.MapModeRequest.copy(block: `sl_link`.MapModeRequestKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapModeRequest =

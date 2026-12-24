@@ -445,6 +445,40 @@ public object TaskConfigKt {
     public fun clearExpectedDrawingLayerVersion() {
       _builder.clearExpectedDrawingLayerVersion()
     }
+
+    /**
+     * `string expected_map_revision = 13;`
+     */
+    public var expectedMapRevision: kotlin.String
+      @JvmName("getExpectedMapRevision")
+      get() = _builder.getExpectedMapRevision()
+      @JvmName("setExpectedMapRevision")
+      set(value) {
+        _builder.setExpectedMapRevision(value)
+      }
+    /**
+     * `string expected_map_revision = 13;`
+     */
+    public fun clearExpectedMapRevision() {
+      _builder.clearExpectedMapRevision()
+    }
+
+    /**
+     * <code>uint64 expected_map_session = 14;</code>
+     */
+    public var expectedMapSession: kotlin.Long
+      @JvmName("getExpectedMapSession")
+      get() = _builder.getExpectedMapSession()
+      @JvmName("setExpectedMapSession")
+      set(value) {
+        _builder.setExpectedMapSession(value)
+      }
+    /**
+     * `uint64 expected_map_session = 14;`
+     */
+    public fun clearExpectedMapSession() {
+      _builder.clearExpectedMapSession()
+    }
   }
 }
 public inline fun sl_link.SlLink.TaskConfig.copy(block: `sl_link`.TaskConfigKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.TaskConfig =

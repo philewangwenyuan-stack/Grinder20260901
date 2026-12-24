@@ -409,3 +409,6 @@ stream_keyframe_interval: 20
 # Cross-request immutable planning bases; derived grids remain request-local.
 planning_cache_entries: 2
 planning_cache_max_bytes: 134217728
+
+# Offer explicit map activation to negotiated clients. Legacy busy checks stay enabled.
+map_activation_enabled: true

@@ -28,7 +28,8 @@ def scheduler_class():
     cls.body = [x for x in cls.body if isinstance(x, ast.FunctionDef) and x.name in (
         "handle_map_region_point_request", "_fill_polygon_region_message", "_fill_pose2d_message", "_handle_settings_write_without_draft", "handle_path_plan_request",
         "_copy_map_overlay_state")]
-    namespace = dict(MapEditDraftMixin=MapEditDraftMixin, region_response_frames=region_response_frames, math=math, os=os, shutil=shutil, SchedulerState=SchedulerState, MapService=MapService, rospy=mock.Mock())
+    from grinder_scheduler.map_activation import exclusive
+    namespace = dict(exclusive=exclusive,MapEditDraftMixin=MapEditDraftMixin, region_response_frames=region_response_frames, math=math, os=os, shutil=shutil, SchedulerState=SchedulerState, MapService=MapService, rospy=mock.Mock())
     exec(compile(ast.fix_missing_locations(ast.Module(body=[cls], type_ignores=[])), str(source), "exec"), namespace)
     return namespace["SchedulerNode"]
 

@@ -111,7 +111,7 @@ public object ChannelSessionRequestKt {
 
     /**
      * <pre>
-     * bit 0: read versioned map catalog
+     * bit 0: versioned catalog, bit 1: explicit map activation
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -125,7 +125,7 @@ public object ChannelSessionRequestKt {
       }
     /**
      * ```
-     * bit 0: read versioned map catalog
+     * bit 0: versioned catalog, bit 1: explicit map activation
      * ```
      *
      * `uint32 map_capabilities = 5;`

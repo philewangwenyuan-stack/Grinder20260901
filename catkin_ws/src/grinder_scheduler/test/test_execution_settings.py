@@ -62,7 +62,8 @@ def production_scheduler(params, writes):
             params.update({self.namespace + "/" + key: value for key, value in values.items()})
             return dict(values)
 
-    namespace = dict(
+    from grinder_scheduler.map_activation import exclusive
+    namespace = dict(exclusive=exclusive,
         base_region_id=base_region_id, point_region_id=point_region_id, capture_region_recipes=capture_region_recipes,
         TaskConfigModel=TaskConfigModel,
         MotionCancelled=MotionCancelled, math=math, bisect=bisect, time=time, SchedulerState=SchedulerState,
