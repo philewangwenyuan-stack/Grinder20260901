@@ -937,6 +937,7 @@ message MapAlignmentResponse {
 }
 
 message MapCatalogRequest {
+  uint32 map_contract_version = 1;
 }
 
 message MapCatalogItem {
@@ -954,6 +955,11 @@ message MapCatalogItem {
   string map_revision = 12;
   DrawingLayerStatus drawing_layer_status = 13;
   uint32 drawing_layer_version = 14;
+  uint32 asset_state = 15; // 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+  uint64 publish_seq = 16;
+  string publication_id = 17;
+  string planning_revision = 18;
+  string template_revision = 19;
 }
 
 message MapCatalogResponse {
@@ -961,6 +967,9 @@ message MapCatalogResponse {
   string message = 2;
   uint32 total_count = 3;
   repeated MapCatalogItem items = 4;
+  uint32 map_contract_version = 5;
+  string device_id = 6;
+  string project_id = 7;
 }
 
 message MapDeleteRequest {
@@ -1333,6 +1342,8 @@ message ChannelSessionRequest {
   ChannelSessionAction action = 1;
   ChannelRole role = 2;
   string token = 3;
+  uint32 map_contract_version = 4;
+  uint32 map_capabilities = 5; // bit 0: read versioned map catalog
 }
 
 message ChannelSessionResponse {
@@ -1344,6 +1355,8 @@ message ChannelSessionResponse {
   uint32 session_timeout_ms = 6;
   bool control_ready = 7;
   bool emergency_stop_latched = 8;
+  uint32 map_contract_version = 9;
+  uint32 map_capabilities = 10;
 }
 
 message EmergencyStopControl {

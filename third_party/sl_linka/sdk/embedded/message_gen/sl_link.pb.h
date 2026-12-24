@@ -915,7 +915,7 @@ typedef struct _sl_link_MapAlignmentResponse {
 } sl_link_MapAlignmentResponse;
 
 typedef struct _sl_link_MapCatalogRequest {
-    char dummy_field;
+    uint32_t map_contract_version;
 } sl_link_MapCatalogRequest;
 
 typedef struct _sl_link_MapCatalogItem {
@@ -933,6 +933,11 @@ typedef struct _sl_link_MapCatalogItem {
     pb_callback_t map_revision;
     sl_link_DrawingLayerStatus drawing_layer_status;
     uint32_t drawing_layer_version;
+    uint32_t asset_state; /* 0 unknown, 1 present, 2 incomplete, 3 revision mismatch */
+    uint64_t publish_seq;
+    pb_callback_t publication_id;
+    pb_callback_t planning_revision;
+    pb_callback_t template_revision;
 } sl_link_MapCatalogItem;
 
 typedef struct _sl_link_MapCatalogResponse {
@@ -940,6 +945,9 @@ typedef struct _sl_link_MapCatalogResponse {
     pb_callback_t message;
     uint32_t total_count;
     pb_callback_t items;
+    uint32_t map_contract_version;
+    pb_callback_t device_id;
+    pb_callback_t project_id;
 } sl_link_MapCatalogResponse;
 
 typedef struct _sl_link_MapDeleteRequest {
@@ -1288,6 +1296,8 @@ typedef struct _sl_link_ChannelSessionRequest {
     sl_link_ChannelSessionAction action;
     sl_link_ChannelRole role;
     pb_callback_t token;
+    uint32_t map_contract_version;
+    uint32_t map_capabilities; /* bit 0: read versioned map catalog */
 } sl_link_ChannelSessionRequest;
 
 typedef struct _sl_link_ChannelSessionResponse {
@@ -1299,6 +1309,8 @@ typedef struct _sl_link_ChannelSessionResponse {
     uint32_t session_timeout_ms;
     bool control_ready;
     bool emergency_stop_latched;
+    uint32_t map_contract_version;
+    uint32_t map_capabilities;
 } sl_link_ChannelSessionResponse;
 
 typedef struct _sl_link_EmergencyStopControl {
@@ -2003,8 +2015,8 @@ extern "C" {
 #define sl_link_MapAlignmentRequest_init_default {{{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_default}
 #define sl_link_MapAlignmentResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
 #define sl_link_MapCatalogRequest_init_default   {0}
-#define sl_link_MapCatalogItem_init_default      {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingLayerStatus_MIN, 0}
-#define sl_link_MapCatalogResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}}
+#define sl_link_MapCatalogItem_init_default      {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingLayerStatus_MIN, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_MapCatalogResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_MapDeleteRequest_init_default    {{{NULL}, NULL}}
 #define sl_link_MapDeleteResponse_init_default   {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
 #define sl_link_MapSaveRequest_init_default      {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default}
@@ -2041,8 +2053,8 @@ extern "C" {
 #define sl_link_LightingControl_init_default     {0}
 #define sl_link_ChassisPowerControl_init_default {0}
 #define sl_link_DiscControl_init_default         {0, 0}
-#define sl_link_ChannelSessionRequest_init_default {_sl_link_ChannelSessionAction_MIN, _sl_link_ChannelRole_MIN, {{NULL}, NULL}}
-#define sl_link_ChannelSessionResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, _sl_link_ChannelRole_MIN, {{NULL}, NULL}, 0, 0, 0, 0}
+#define sl_link_ChannelSessionRequest_init_default {_sl_link_ChannelSessionAction_MIN, _sl_link_ChannelRole_MIN, {{NULL}, NULL}, 0, 0}
+#define sl_link_ChannelSessionResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, _sl_link_ChannelRole_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0}
 #define sl_link_EmergencyStopControl_init_default {0}
 #define sl_link_ManualDriveControl_init_default  {_sl_link_ManualMotionCommand_MIN, 0, 0, 0, 0, 0}
 #define sl_link_ControlCommand_init_default      {0, {sl_link_DiscLiftControl_init_default}}
@@ -2114,8 +2126,8 @@ extern "C" {
 #define sl_link_MapAlignmentRequest_init_zero    {{{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_zero}
 #define sl_link_MapAlignmentResponse_init_zero   {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
 #define sl_link_MapCatalogRequest_init_zero      {0}
-#define sl_link_MapCatalogItem_init_zero         {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingLayerStatus_MIN, 0}
-#define sl_link_MapCatalogResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}}
+#define sl_link_MapCatalogItem_init_zero         {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingLayerStatus_MIN, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_MapCatalogResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_MapDeleteRequest_init_zero       {{{NULL}, NULL}}
 #define sl_link_MapDeleteResponse_init_zero      {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
 #define sl_link_MapSaveRequest_init_zero         {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero}
@@ -2152,8 +2164,8 @@ extern "C" {
 #define sl_link_LightingControl_init_zero        {0}
 #define sl_link_ChassisPowerControl_init_zero    {0}
 #define sl_link_DiscControl_init_zero            {0, 0}
-#define sl_link_ChannelSessionRequest_init_zero  {_sl_link_ChannelSessionAction_MIN, _sl_link_ChannelRole_MIN, {{NULL}, NULL}}
-#define sl_link_ChannelSessionResponse_init_zero {_sl_link_ResultCode_MIN, {{NULL}, NULL}, _sl_link_ChannelRole_MIN, {{NULL}, NULL}, 0, 0, 0, 0}
+#define sl_link_ChannelSessionRequest_init_zero  {_sl_link_ChannelSessionAction_MIN, _sl_link_ChannelRole_MIN, {{NULL}, NULL}, 0, 0}
+#define sl_link_ChannelSessionResponse_init_zero {_sl_link_ResultCode_MIN, {{NULL}, NULL}, _sl_link_ChannelRole_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0}
 #define sl_link_EmergencyStopControl_init_zero   {0}
 #define sl_link_ManualDriveControl_init_zero     {_sl_link_ManualMotionCommand_MIN, 0, 0, 0, 0, 0}
 #define sl_link_ControlCommand_init_zero         {0, {sl_link_DiscLiftControl_init_zero}}
@@ -2573,6 +2585,7 @@ extern "C" {
 #define sl_link_MapAlignmentResponse_rotation_rad_tag 5
 #define sl_link_MapAlignmentResponse_alignment_yaw_deg_tag 6
 #define sl_link_MapAlignmentResponse_rotation_alignment_delta_deg_tag 7
+#define sl_link_MapCatalogRequest_map_contract_version_tag 1
 #define sl_link_MapCatalogItem_map_id_tag        1
 #define sl_link_MapCatalogItem_name_tag          2
 #define sl_link_MapCatalogItem_size_bytes_tag    3
@@ -2587,10 +2600,18 @@ extern "C" {
 #define sl_link_MapCatalogItem_map_revision_tag  12
 #define sl_link_MapCatalogItem_drawing_layer_status_tag 13
 #define sl_link_MapCatalogItem_drawing_layer_version_tag 14
+#define sl_link_MapCatalogItem_asset_state_tag   15
+#define sl_link_MapCatalogItem_publish_seq_tag   16
+#define sl_link_MapCatalogItem_publication_id_tag 17
+#define sl_link_MapCatalogItem_planning_revision_tag 18
+#define sl_link_MapCatalogItem_template_revision_tag 19
 #define sl_link_MapCatalogResponse_result_tag    1
 #define sl_link_MapCatalogResponse_message_tag   2
 #define sl_link_MapCatalogResponse_total_count_tag 3
 #define sl_link_MapCatalogResponse_items_tag     4
+#define sl_link_MapCatalogResponse_map_contract_version_tag 5
+#define sl_link_MapCatalogResponse_device_id_tag 6
+#define sl_link_MapCatalogResponse_project_id_tag 7
 #define sl_link_MapDeleteRequest_map_id_tag      1
 #define sl_link_MapDeleteResponse_result_tag     1
 #define sl_link_MapDeleteResponse_message_tag    2
@@ -2805,6 +2826,8 @@ extern "C" {
 #define sl_link_ChannelSessionRequest_action_tag 1
 #define sl_link_ChannelSessionRequest_role_tag   2
 #define sl_link_ChannelSessionRequest_token_tag  3
+#define sl_link_ChannelSessionRequest_map_contract_version_tag 4
+#define sl_link_ChannelSessionRequest_map_capabilities_tag 5
 #define sl_link_ChannelSessionResponse_result_tag 1
 #define sl_link_ChannelSessionResponse_message_tag 2
 #define sl_link_ChannelSessionResponse_role_tag  3
@@ -2813,6 +2836,8 @@ extern "C" {
 #define sl_link_ChannelSessionResponse_session_timeout_ms_tag 6
 #define sl_link_ChannelSessionResponse_control_ready_tag 7
 #define sl_link_ChannelSessionResponse_emergency_stop_latched_tag 8
+#define sl_link_ChannelSessionResponse_map_contract_version_tag 9
+#define sl_link_ChannelSessionResponse_map_capabilities_tag 10
 #define sl_link_EmergencyStopControl_enabled_tag 1
 #define sl_link_ManualDriveControl_motion_tag    1
 #define sl_link_ManualDriveControl_speed_ratio_tag 2
@@ -3771,7 +3796,7 @@ X(a, STATIC,   SINGULAR, FLOAT,    rotation_alignment_delta_deg,   7)
 #define sl_link_MapAlignmentResponse_DEFAULT NULL
 
 #define sl_link_MapCatalogRequest_FIELDLIST(X, a) \
-
+X(a, STATIC,   SINGULAR, UINT32,   map_contract_version,   1)
 #define sl_link_MapCatalogRequest_CALLBACK NULL
 #define sl_link_MapCatalogRequest_DEFAULT NULL
 
@@ -3789,7 +3814,12 @@ X(a, CALLBACK, SINGULAR, STRING,   thumbnail_image_b64,  10) \
 X(a, CALLBACK, SINGULAR, STRING,   created_at,       11) \
 X(a, CALLBACK, SINGULAR, STRING,   map_revision,     12) \
 X(a, STATIC,   SINGULAR, UENUM,    drawing_layer_status,  13) \
-X(a, STATIC,   SINGULAR, UINT32,   drawing_layer_version,  14)
+X(a, STATIC,   SINGULAR, UINT32,   drawing_layer_version,  14) \
+X(a, STATIC,   SINGULAR, UINT32,   asset_state,      15) \
+X(a, STATIC,   SINGULAR, UINT64,   publish_seq,      16) \
+X(a, CALLBACK, SINGULAR, STRING,   publication_id,   17) \
+X(a, CALLBACK, SINGULAR, STRING,   planning_revision,  18) \
+X(a, CALLBACK, SINGULAR, STRING,   template_revision,  19)
 #define sl_link_MapCatalogItem_CALLBACK pb_default_field_callback
 #define sl_link_MapCatalogItem_DEFAULT NULL
 
@@ -3797,7 +3827,10 @@ X(a, STATIC,   SINGULAR, UINT32,   drawing_layer_version,  14)
 X(a, STATIC,   SINGULAR, UENUM,    result,            1) \
 X(a, CALLBACK, SINGULAR, STRING,   message,           2) \
 X(a, STATIC,   SINGULAR, UINT32,   total_count,       3) \
-X(a, CALLBACK, REPEATED, MESSAGE,  items,             4)
+X(a, CALLBACK, REPEATED, MESSAGE,  items,             4) \
+X(a, STATIC,   SINGULAR, UINT32,   map_contract_version,   5) \
+X(a, CALLBACK, SINGULAR, STRING,   device_id,         6) \
+X(a, CALLBACK, SINGULAR, STRING,   project_id,        7)
 #define sl_link_MapCatalogResponse_CALLBACK pb_default_field_callback
 #define sl_link_MapCatalogResponse_DEFAULT NULL
 #define sl_link_MapCatalogResponse_items_MSGTYPE sl_link_MapCatalogItem
@@ -4182,7 +4215,9 @@ X(a, STATIC,   SINGULAR, UINT32,   speed_rpm,         2)
 #define sl_link_ChannelSessionRequest_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UENUM,    action,            1) \
 X(a, STATIC,   SINGULAR, UENUM,    role,              2) \
-X(a, CALLBACK, SINGULAR, STRING,   token,             3)
+X(a, CALLBACK, SINGULAR, STRING,   token,             3) \
+X(a, STATIC,   SINGULAR, UINT32,   map_contract_version,   4) \
+X(a, STATIC,   SINGULAR, UINT32,   map_capabilities,   5)
 #define sl_link_ChannelSessionRequest_CALLBACK pb_default_field_callback
 #define sl_link_ChannelSessionRequest_DEFAULT NULL
 
@@ -4194,7 +4229,9 @@ X(a, CALLBACK, SINGULAR, STRING,   token,             4) \
 X(a, STATIC,   SINGULAR, UINT32,   heartbeat_interval_ms,   5) \
 X(a, STATIC,   SINGULAR, UINT32,   session_timeout_ms,   6) \
 X(a, STATIC,   SINGULAR, BOOL,     control_ready,     7) \
-X(a, STATIC,   SINGULAR, BOOL,     emergency_stop_latched,   8)
+X(a, STATIC,   SINGULAR, BOOL,     emergency_stop_latched,   8) \
+X(a, STATIC,   SINGULAR, UINT32,   map_contract_version,   9) \
+X(a, STATIC,   SINGULAR, UINT32,   map_capabilities,  10)
 #define sl_link_ChannelSessionResponse_CALLBACK pb_default_field_callback
 #define sl_link_ChannelSessionResponse_DEFAULT NULL
 
@@ -4734,7 +4771,7 @@ extern const pb_msgdesc_t sl_link_LogArchiveResponse_msg;
 #define sl_link_LiveMapCacheClearRequest_size    0
 #define sl_link_LocalizationCovariance_size      32
 #define sl_link_ManualDriveControl_size          27
-#define sl_link_MapCatalogRequest_size           0
+#define sl_link_MapCatalogRequest_size           6
 #define sl_link_MapModeRequest_size              15
 #define sl_link_PolygonPoint_size                10
 #define sl_link_Pose2D_size                      15

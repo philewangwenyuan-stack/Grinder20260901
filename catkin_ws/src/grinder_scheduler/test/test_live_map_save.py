@@ -43,9 +43,12 @@ _stub_module(
 )
 _stub_module("actionlib_msgs")
 _stub_module("actionlib_msgs.msg", GoalID=_Dummy)
+_stub_module("sensor_msgs")
+_stub_module("sensor_msgs.msg", JointState=_Dummy)
 _stub_module("geometry_msgs")
 _stub_module(
     "geometry_msgs.msg",
+    PointStamped=_Dummy,
     Pose=_Dummy,
     PoseStamped=_Dummy,
     PoseWithCovarianceStamped=_Dummy,
@@ -82,10 +85,6 @@ _stub_module("grinder_scheduler.local_rtsp_server", LocalRtspStreamServer=_Dummy
 _stub_module("grinder_scheduler.map_service", MapService=_Dummy)
 _stub_module("grinder_scheduler.media_streamer", FFmpegMediaStreamer=_Dummy)
 _stub_module(
-    "grinder_scheduler.map_catalog_response",
-    fill_map_catalog_response=lambda **_kwargs: (0, 0, 0),
-)
-_stub_module(
     "grinder_scheduler.models",
     PlannerPath=_Dummy,
     SchedulerState=_Dummy,
@@ -112,6 +111,7 @@ SchedulerNode = scheduler_module.SchedulerNode
 def _node(map_root=""):
     node = SchedulerNode.__new__(SchedulerNode)
     node._live_map_id = "LIVE_MAP"
+    node._active_map_id = "LIVE_MAP"
     node._map_registry = {}
     node._super_lio_map_root = map_root
     node._map_mode_delete_lock = threading.Lock()
@@ -119,6 +119,64 @@ def _node(map_root=""):
 
 
 class LiveMapSaveTest(unittest.TestCase):
+    def test_scheduler_export_uses_detached_allowlist(self):
+        with tempfile.TemporaryDirectory() as root:
+            node = _node(root)
+            node.platform_file_sync = mock.Mock(enabled=False)
+            node._map_registry["m"] = {"map_id": "m", "bundle_dir": root, "path": root,
+                                       "thumb_b64": "preview", "map_revision": "original"}
+            node._task_bindings = {"m::task": {"map_id": "m", "task_id": "task",
+                                                "task_result": {"image_b64": "private"}}}
+            local = os.path.join(root, "map_info.json")
+            with open(local, "wb") as handle:
+                handle.write(b'{"assetRevision":"original"}')
+            self.assertFalse(node._queue_saved_map_upload("m", "floor"))
+            node.platform_file_sync.enqueue_map.assert_not_called()
+            node.platform_file_sync.enabled = True
+            self.assertTrue(node._queue_saved_map_upload("m", "floor"))
+            export = node.platform_file_sync.enqueue_map.call_args.kwargs["export_manifest"]
+            self.assertEqual({"map_id": "m", "map_revision": "original"}, export["map"])
+            self.assertEqual({"map_id": "m", "task_id": "task"}, export["taskBindings"]["m::task"])
+            with open(local, "rb") as handle:
+                self.assertEqual(b'{"assetRevision":"original"}', handle.read())
+
+    def test_catalog_roundtrip_preserves_legacy_registry(self):
+        with tempfile.TemporaryDirectory() as root:
+            node = _node(root)
+            node.sl_link_server = SimpleNamespace(pb=pb)
+            node._map_catalog_include_thumbnails = False
+            node._map_catalog_max_items = 200
+            node._map_catalog_max_thumbnail_b64_total = 0
+            node._map_publications = scheduler_module.MapPublicationStore(root, "", "dev")
+            node._drawing_catalog_status = lambda response: None
+            node._save_map_registry_state = mock.Mock()
+            record = {"map_id": "m", "name": "floor", "bundle_dir": root}
+            node._map_registry["m"] = dict(record)
+            for name in ("map.yaml", "map.pgm", "loc_map.pcd", "plan_map.pcd"):
+                with open(os.path.join(root, name), "wb") as handle:
+                    handle.write(b"test")
+            for version in (0, 1):
+                request = pb.MapCatalogRequest(map_contract_version=version)
+                data, _, _ = node.handle_map_catalog_request(request.SerializeToString())
+                response = pb.MapCatalogResponse.FromString(data)
+                self.assertEqual(pb.RESULT_SUCCESS, response.result, response.message)
+                self.assertEqual(version, response.map_contract_version)
+                self.assertEqual(version, response.items[0].asset_state)
+                self.assertEqual(64, len(response.items[0].map_revision))
+                self.assertEqual(record, node._map_registry["m"])
+            node._save_map_registry_state.assert_not_called()
+            node._map_publications.device = "D" * 65000
+            data, _, _ = node.handle_map_catalog_request(request.SerializeToString())
+            response = pb.MapCatalogResponse.FromString(data)
+            self.assertEqual(0, response.map_contract_version)
+            self.assertEqual("m", response.items[0].map_id)
+            node._map_registry["m"]["name"] = "n" * 65000
+            data, _, _ = node.handle_map_catalog_request(request.SerializeToString())
+            self.assertLessEqual(len(data), 65000)
+            response = pb.MapCatalogResponse.FromString(data)
+            self.assertEqual(pb.RESULT_FAILED, response.result)
+            self.assertFalse(response.items)
+
     def test_map_delete_commits_local_delete_before_remote_queue(self):
         with tempfile.TemporaryDirectory() as map_root:
             bundle_dir = os.path.join(map_root, "saved-map")
@@ -209,7 +267,7 @@ class LiveMapSaveTest(unittest.TestCase):
         node = _node()
         self.assertEqual(node._saved_map_id_for_request("factory_floor"), "factory_floor")
 
-    def test_registry_load_removes_and_rewrites_stale_live_map(self):
+    def test_registry_load_filters_stale_live_map_without_rewriting(self):
         with tempfile.TemporaryDirectory() as state_dir:
             node = _node()
             node._persist_state_enabled = True
@@ -237,9 +295,7 @@ class LiveMapSaveTest(unittest.TestCase):
             self.assertNotIn("LIVE_MAP", node._map_registry)
             self.assertIn("saved-map", node._map_registry)
             with open(node._map_registry_state_file, "r", encoding="utf-8") as handle:
-                rewritten = json.load(handle)
-            self.assertNotIn("LIVE_MAP", rewritten["map_registry"])
-            self.assertIn("saved-map", rewritten["map_registry"])
+                self.assertEqual(payload, json.load(handle))
 
     def test_registry_save_filters_live_map_defensively(self):
         with tempfile.TemporaryDirectory() as state_dir:

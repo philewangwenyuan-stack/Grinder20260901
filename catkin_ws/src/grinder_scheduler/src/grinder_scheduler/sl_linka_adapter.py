@@ -563,7 +563,7 @@ class SlLinkAServer:
                     self._record_event("channel_admitted", legacy=legacy)
                 return issued
 
-            def _session_response(self, frame, result, message="", token="", asynchronous=False):
+            def _session_response(self, frame, result, message="", token="", asynchronous=False, negotiation=None):
                 response = outer.pb.ChannelSessionResponse(
                     result=result, message=message,
                     role=outer.pb.CHANNEL_ROLE_CONTROL if self.role == "control" else outer.pb.CHANNEL_ROLE_DATA,
@@ -571,6 +571,11 @@ class SlLinkAServer:
                     session_timeout_ms=int(outer.sessions.timeout * 1000),
                     control_ready=outer.sessions.control_ready(),
                     emergency_stop_latched=bool(getattr(getattr(outer._handler, "_motion", None), "latched", False)))
+                if (token and self.role == "data" and
+                        getattr(negotiation, "map_contract_version", 0) == 1 and
+                        negotiation.map_capabilities & 1):
+                    response.map_contract_version = 1
+                    response.map_capabilities = 1  # read-only versioned catalog
                 if asynchronous:
                     # A control heartbeat must never wait for TX on the receive
                     # thread: that would hide fresh speeds behind an ACK write.
@@ -596,7 +601,7 @@ class SlLinkAServer:
                         return
                     token = self._admit(request.token)
                     self._session_response(frame, pb.RESULT_SUCCESS if token else pb.RESULT_BUSY,
-                                           "Channel ready" if token else "Device is occupied or token expired", token or "")
+                                           "Channel ready" if token else "Device is occupied or token expired", token or "", negotiation=request)
                     if not token:
                         self._close("admission_busy")
                 elif request.action == pb.CHANNEL_SESSION_HEARTBEAT:

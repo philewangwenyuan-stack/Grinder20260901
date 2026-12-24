@@ -1,6 +1,27 @@
 import datetime
+import os
+from functools import lru_cache
 
-from grinder_scheduler.map_asset_revision import get_or_compute_map_asset_revision
+from grinder_scheduler.map_asset_revision import ASSET_FILES, get_or_compute_map_asset_revision
+
+
+@lru_cache(maxsize=256)
+def _cached_revision(directory, signature):
+    return get_or_compute_map_asset_revision(directory)
+
+
+def catalog_revision(directory):
+    # Only cache complete bundles. A restored or replaced file invalidates the key.
+    signature = []
+    for name in ASSET_FILES + ("map_info.json",):
+        try:
+            stat = os.stat(os.path.join(directory, name))
+            signature.append((stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+        except FileNotFoundError:
+            if name != "map_info.json":
+                return get_or_compute_map_asset_revision(directory)
+            signature.append(None)
+    return _cached_revision(directory, tuple(signature))
 
 
 def fill_map_catalog_response(
@@ -49,14 +70,9 @@ def fill_map_catalog_response(
             if not revision:
                 bundle_dir = str(record.get("bundle_dir", "") or "").strip()
                 try:
-                    revision = get_or_compute_map_asset_revision(bundle_dir) if bundle_dir else ""
+                    revision = catalog_revision(bundle_dir) if bundle_dir else ""
                 except Exception:
                     revision = ""
-                if revision:
-                    # The bundle is immutable after save. Cache a revision
-                    # computed for a legacy registry entry so catalog reads
-                    # do not hash large PCD files repeatedly.
-                    record["map_revision"] = revision
             item.map_revision = revision
         if hasattr(item, "total_work_area_m2"):
             item.total_work_area_m2 = float(max(0.0, total_work_area_m2))

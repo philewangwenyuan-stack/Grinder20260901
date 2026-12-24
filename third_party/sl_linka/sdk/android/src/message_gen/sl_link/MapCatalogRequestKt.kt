@@ -26,6 +26,23 @@ public object MapCatalogRequestKt {
     @kotlin.jvm.JvmSynthetic
     @kotlin.PublishedApi
     internal fun _build(): sl_link.SlLink.MapCatalogRequest = _builder.build()
+
+    /**
+     * <code>uint32 map_contract_version = 1;</code>
+     */
+    public var mapContractVersion: kotlin.Int
+      @JvmName("getMapContractVersion")
+      get() = _builder.getMapContractVersion()
+      @JvmName("setMapContractVersion")
+      set(value) {
+        _builder.setMapContractVersion(value)
+      }
+    /**
+     * `uint32 map_contract_version = 1;`
+     */
+    public fun clearMapContractVersion() {
+      _builder.clearMapContractVersion()
+    }
   }
 }
 public inline fun sl_link.SlLink.MapCatalogRequest.copy(block: `sl_link`.MapCatalogRequestKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapCatalogRequest =

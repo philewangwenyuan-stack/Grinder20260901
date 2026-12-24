@@ -176,6 +176,40 @@ public object ChannelSessionResponseKt {
     public fun clearEmergencyStopLatched() {
       _builder.clearEmergencyStopLatched()
     }
+
+    /**
+     * <code>uint32 map_contract_version = 9;</code>
+     */
+    public var mapContractVersion: kotlin.Int
+      @JvmName("getMapContractVersion")
+      get() = _builder.getMapContractVersion()
+      @JvmName("setMapContractVersion")
+      set(value) {
+        _builder.setMapContractVersion(value)
+      }
+    /**
+     * `uint32 map_contract_version = 9;`
+     */
+    public fun clearMapContractVersion() {
+      _builder.clearMapContractVersion()
+    }
+
+    /**
+     * <code>uint32 map_capabilities = 10;</code>
+     */
+    public var mapCapabilities: kotlin.Int
+      @JvmName("getMapCapabilities")
+      get() = _builder.getMapCapabilities()
+      @JvmName("setMapCapabilities")
+      set(value) {
+        _builder.setMapCapabilities(value)
+      }
+    /**
+     * `uint32 map_capabilities = 10;`
+     */
+    public fun clearMapCapabilities() {
+      _builder.clearMapCapabilities()
+    }
   }
 }
 public inline fun sl_link.SlLink.ChannelSessionResponse.copy(block: `sl_link`.ChannelSessionResponseKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.ChannelSessionResponse =

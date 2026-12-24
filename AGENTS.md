@@ -91,6 +91,7 @@ MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
 | APP 日志管理、分块 ZIP 导出 | scheduler `log_archive.py`、`sl_linka_adapter.py` | 数据口 0x053E/0x053F；运行快照优先保留灯态事件和开机 485；归档 `rs485/` 由底盘 `raw_log.py` 定位；`test/test_log_archive.py`、`test/test_dual_channel.py`；APP 独立仓库 `LogArchiveScreen.kt` |
 | 协议定义与说明、地图请求结果/快照分片 | `third_party/sl_linka/proto/sl_link.proto` | `third_party/sl_linka/sl-link.md`、`third_party/sl_linka/scripts/generate_proto.sh` |
 | ROS 地图、位姿和图像接入 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/ros_data_bridge.py` | `image_inputs_enabled` 控制图像订阅，地图/里程计保留；无相机设备配合 `local_rtsp_enabled=false`；`test/test_optional_ros_inputs.py`；`launch/scheduler.launch`、`config/super_lio.yaml` |
+| 地图版本契约与只读盘点 | 调度模块 `map_publications.py`、`map_inventory.py` | 数据通道握手与目录 v1、独立发布索引，默认禁写；`test/test_map_publications.py`、`test/test_live_map_save.py` |
 | 地图目录响应 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/map_catalog_response.py` | `scheduler_node.py` 中 `handle_map_catalog_request` |
 | RTSP / FFmpeg 视频链路 | `local_rtsp_server.py`、`media_streamer.py`（均在调度模块目录） | `tools/mediamtx/`；`catkin_ws/start_grinder_stack.sh` 选择二进制；`LocalRtspStreamServer` 在日志目录生成 `mediamtx.generated.yml` |
 | 平台文件上传、鉴权和 MQTT 上报 | `catkin_ws/src/grinder_scheduler/src/grinder_scheduler/platform_integration.py` | 地图云端仅4文件（不含plan_map.pcd），multipart按64KiB流式读取并设置Content-Length；地图名作文件名前缀并同步云端引用，本地不改名；`test/test_platform_integration.py`、包README、`mqtt_interface.md`、`scheduler.yaml` |

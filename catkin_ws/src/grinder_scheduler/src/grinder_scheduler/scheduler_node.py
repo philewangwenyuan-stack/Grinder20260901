@@ -72,6 +72,7 @@ from google.protobuf.json_format import ParseDict
 from grinder_scheduler.map_grid_utils import MapGridSource, MapPayloadBuilder, occupancy_grid_array
 from grinder_scheduler.media_streamer import FFmpegMediaStreamer
 from grinder_scheduler.map_catalog_response import fill_map_catalog_response
+from grinder_scheduler.map_publications import MapPublicationStore
 from grinder_scheduler.map_asset_revision import get_or_compute_map_asset_revision
 from grinder_scheduler.models import (
     PlannerPath,
@@ -740,6 +741,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 self._tf_listener = None
         self._saved_map_thumb_max_edge = max(64, int(rospy.get_param("~saved_map_thumb_max_edge", 192)))
         self._saved_map_thumb_jpeg_quality = max(30, min(95, int(rospy.get_param("~saved_map_thumb_jpeg_quality", 70))))
+        self._map_publications = MapPublicationStore(
+            self._persist_state_dir, rospy.get_param("~platform_project_id", ""),
+            rospy.get_param("~mqtt_dev_code", ""))
         self._map_catalog_max_items = max(1, int(rospy.get_param("~map_catalog_max_items", 200)))
         self._map_catalog_include_thumbnails = bool(rospy.get_param("~map_catalog_include_thumbnails", True))
         self._map_catalog_max_thumbnail_b64_total = max(
@@ -3954,10 +3958,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             removed_live_ids = self._purge_live_map_registry_entries()
             if removed_live_ids:
                 rospy.logwarn(
-                    "Removed stale reserved live-map records from map registry: entries=%s",
+                    "Ignoring reserved live-map records until next registry save: entries=%s",
                     ",".join(removed_live_ids),
                 )
-                self._save_map_registry_state()
         except Exception as exc:
             rospy.logwarn("Failed to load map registry state: %s", exc)
 
@@ -5867,7 +5870,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     def _queue_saved_map_upload(self, map_id, map_name):
         target_map_id = str(map_id or "").strip()
-        if not target_map_id or self._is_editing_draft(target_map_id):
+        if not target_map_id or self._is_editing_draft(target_map_id) or not self.platform_file_sync.enabled:
             return False
         record = self._find_recorded_map_by_id(target_map_id)
         map_dir = str(record.get("bundle_dir", "") if isinstance(record, dict) else "").strip()
@@ -5880,32 +5883,29 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 if not isinstance(binding, dict):
                     continue
                 if str(binding.get("map_id", binding.get("mapId", "")) or "") == target_map_id:
-                    related_bindings[str(task_id)] = deepcopy(binding)
+                    related_bindings[str(task_id)] = {
+                        key: deepcopy(binding[key]) for key in (
+                            "task_id", "map_id", "mapId", "selected_work_region_ids",
+                            "region_repeat_config", "active_work_region_id", "updated_at")
+                        if key in binding
+                    }
             manifest = {
                 "schemaVersion": 2,
                 "mapId": target_map_id,
                 "mapName": str(map_name or ""),
-                "map": deepcopy(record) if isinstance(record, dict) else {},
+                "map": {key: record[key] for key in (
+                    "map_id", "name", "map_revision", "created_at", "saved_at", "size_bytes",
+                    "total_work_area_m2", "estimated_time_s", "region_metrics",
+                    "loc_pcd_path", "yaml_path", "image_path") if key in record},
                 "taskBindings": related_bindings,
                 "savedAt": int(time.time()),
             }
-            # Thumbnail bytes already exist as a separate preview source and can
-            # make this metadata file unnecessarily large.
-            if isinstance(manifest["map"], dict) and "thumb_b64" in manifest["map"]:
-                manifest["map"]["thumb_b64"] = ""
-            tmp_path = os.path.join(map_dir, "map_info.json.tmp")
-            final_path = os.path.join(map_dir, "map_info.json")
-            with open(tmp_path, "w", encoding="utf-8") as handle:
-                json.dump(manifest, handle, ensure_ascii=False, indent=2)
-            os.replace(tmp_path, final_path)
+            return self.platform_file_sync.enqueue_map(
+                target_map_id, map_name, map_dir, export_manifest=manifest,
+            )
         except Exception as exc:
             rospy.logwarn("Failed to prepare map upload manifest: map_id=%s error=%s", target_map_id, exc)
             return False
-        return self.platform_file_sync.enqueue_map(
-            target_map_id,
-            map_name,
-            map_dir,
-        )
 
     def _unregister_saved_map(self, target_path):
         target = str(target_path or "").strip()
@@ -6012,8 +6012,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                         for asset_path in asset_paths
                         if os.path.isfile(asset_path)
                     )
-                    if size_bytes > 0:
-                        record["size_bytes"] = int(size_bytes)
                 except Exception:
                     pass
             total_work_area_m2 = float(record.get("total_work_area_m2", 0.0) or 0.0)
@@ -11035,14 +11033,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         target_dir = os.path.abspath(self._super_lio_map_root)
         try:
             # Query should return recorded map metadata, not raw folder filenames.
-            catalog_metadata_before = {
-                id(record): (
-                    int(record.get("size_bytes", 0) or 0),
-                    str(record.get("map_revision", "") or "").strip(),
-                )
-                for record in (self._map_registry or {}).values()
-                if isinstance(record, dict)
-            }
             entries = self._iter_recorded_maps(target_dir=target_dir)
             response.total_count = int(len(entries))
             bounded_count, thumbs_attached, thumbs_dropped = fill_map_catalog_response(
@@ -11053,21 +11043,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 max_items=self._map_catalog_max_items,
                 max_thumb_b64_total=self._map_catalog_max_thumbnail_b64_total,
             )
-            if any(
-                catalog_metadata_before.get(id(record))
-                != (
-                    int(record.get("size_bytes", 0) or 0),
-                    str(record.get("map_revision", "") or "").strip(),
-                )
-                for record in (self._map_registry or {}).values()
-                if isinstance(record, dict)
-            ):
-                # Catalog generation backfills legacy metadata once. Persist
-                # the result so future list requests avoid rehashing assets.
-                self._save_map_registry_state()
             response.result = pb.RESULT_SUCCESS
             response.message = "ok"
             self._drawing_catalog_status(response)
+            if getattr(request, "map_contract_version", 0) == 1:
+                self._map_publications.describe(response, self._find_recorded_map_by_id)
             max_payload_safe = 65000
             response_payload = response.SerializeToString()
             if len(response_payload) > max_payload_safe:
@@ -11080,6 +11060,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     response_payload = response.SerializeToString()
                     if len(response_payload) <= max_payload_safe:
                         break
+            if len(response_payload) > max_payload_safe:
+                if getattr(response, "map_contract_version", 0):
+                    self._map_publications.strip(response)
+                    response_payload = response.SerializeToString()
             if len(response_payload) > max_payload_safe:
                 raise RuntimeError(
                     "map catalog metadata exceeds SL-Link payload limit: {} > {}".format(
@@ -11121,6 +11105,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         except Exception as exc:
             response.result = pb.RESULT_FAILED
             response.message = str(exc)
+            response.ClearField("items")
             response.total_count = 0
         return response.SerializeToString(), pb.MSG_ID_MAP_CATALOG_RESPONSE, pb.COMP_SCHEDULER
 

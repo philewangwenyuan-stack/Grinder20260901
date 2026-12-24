@@ -55524,6 +55524,12 @@ public final class SlLink {
   public interface MapCatalogRequestOrBuilder extends
       // @@protoc_insertion_point(interface_extends:sl_link.MapCatalogRequest)
       com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>uint32 map_contract_version = 1;</code>
+     * @return The mapContractVersion.
+     */
+    int getMapContractVersion();
   }
   /**
    * Protobuf type {@code sl_link.MapCatalogRequest}
@@ -55535,6 +55541,32 @@ public final class SlLink {
       MapCatalogRequestOrBuilder {
     private MapCatalogRequest() {
     }
+    public static final int MAP_CONTRACT_VERSION_FIELD_NUMBER = 1;
+    private int mapContractVersion_;
+    /**
+     * <code>uint32 map_contract_version = 1;</code>
+     * @return The mapContractVersion.
+     */
+    @java.lang.Override
+    public int getMapContractVersion() {
+      return mapContractVersion_;
+    }
+    /**
+     * <code>uint32 map_contract_version = 1;</code>
+     * @param value The mapContractVersion to set.
+     */
+    private void setMapContractVersion(int value) {
+
+      mapContractVersion_ = value;
+    }
+    /**
+     * <code>uint32 map_contract_version = 1;</code>
+     */
+    private void clearMapContractVersion() {
+
+      mapContractVersion_ = 0;
+    }
+
     public static sl_link.SlLink.MapCatalogRequest parseFrom(
         java.nio.ByteBuffer data)
         throws com.google.protobuf.InvalidProtocolBufferException {
@@ -55632,6 +55664,34 @@ public final class SlLink {
       }
 
 
+      /**
+       * <code>uint32 map_contract_version = 1;</code>
+       * @return The mapContractVersion.
+       */
+      @java.lang.Override
+      public int getMapContractVersion() {
+        return instance.getMapContractVersion();
+      }
+      /**
+       * <code>uint32 map_contract_version = 1;</code>
+       * @param value The mapContractVersion to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapContractVersion(int value) {
+        copyOnWrite();
+        instance.setMapContractVersion(value);
+        return this;
+      }
+      /**
+       * <code>uint32 map_contract_version = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapContractVersion() {
+        copyOnWrite();
+        instance.clearMapContractVersion();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.MapCatalogRequest)
     }
     @java.lang.Override
@@ -55647,8 +55707,11 @@ public final class SlLink {
           return new Builder();
         }
         case BUILD_MESSAGE_INFO: {
-            java.lang.Object[] objects = null;java.lang.String info =
-                "\u0000\u0000";
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "mapContractVersion_",
+            };
+            java.lang.String info =
+                "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u000b";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -55831,6 +55894,58 @@ public final class SlLink {
      * @return The drawingLayerVersion.
      */
     int getDrawingLayerVersion();
+
+    /**
+     * <pre>
+     * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+     * </pre>
+     *
+     * <code>uint32 asset_state = 15;</code>
+     * @return The assetState.
+     */
+    int getAssetState();
+
+    /**
+     * <code>uint64 publish_seq = 16;</code>
+     * @return The publishSeq.
+     */
+    long getPublishSeq();
+
+    /**
+     * <code>string publication_id = 17;</code>
+     * @return The publicationId.
+     */
+    java.lang.String getPublicationId();
+    /**
+     * <code>string publication_id = 17;</code>
+     * @return The bytes for publicationId.
+     */
+    com.google.protobuf.ByteString
+        getPublicationIdBytes();
+
+    /**
+     * <code>string planning_revision = 18;</code>
+     * @return The planningRevision.
+     */
+    java.lang.String getPlanningRevision();
+    /**
+     * <code>string planning_revision = 18;</code>
+     * @return The bytes for planningRevision.
+     */
+    com.google.protobuf.ByteString
+        getPlanningRevisionBytes();
+
+    /**
+     * <code>string template_revision = 19;</code>
+     * @return The templateRevision.
+     */
+    java.lang.String getTemplateRevision();
+    /**
+     * <code>string template_revision = 19;</code>
+     * @return The bytes for templateRevision.
+     */
+    com.google.protobuf.ByteString
+        getTemplateRevisionBytes();
   }
   /**
    * Protobuf type {@code sl_link.MapCatalogItem}
@@ -55847,6 +55962,9 @@ public final class SlLink {
       thumbnailImageB64_ = "";
       createdAt_ = "";
       mapRevision_ = "";
+      publicationId_ = "";
+      planningRevision_ = "";
+      templateRevision_ = "";
     }
     public static final int MAP_ID_FIELD_NUMBER = 1;
     private java.lang.String mapId_;
@@ -56352,6 +56470,211 @@ public final class SlLink {
     private void clearDrawingLayerVersion() {
 
       drawingLayerVersion_ = 0;
+    }
+
+    public static final int ASSET_STATE_FIELD_NUMBER = 15;
+    private int assetState_;
+    /**
+     * <pre>
+     * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+     * </pre>
+     *
+     * <code>uint32 asset_state = 15;</code>
+     * @return The assetState.
+     */
+    @java.lang.Override
+    public int getAssetState() {
+      return assetState_;
+    }
+    /**
+     * <pre>
+     * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+     * </pre>
+     *
+     * <code>uint32 asset_state = 15;</code>
+     * @param value The assetState to set.
+     */
+    private void setAssetState(int value) {
+
+      assetState_ = value;
+    }
+    /**
+     * <pre>
+     * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+     * </pre>
+     *
+     * <code>uint32 asset_state = 15;</code>
+     */
+    private void clearAssetState() {
+
+      assetState_ = 0;
+    }
+
+    public static final int PUBLISH_SEQ_FIELD_NUMBER = 16;
+    private long publishSeq_;
+    /**
+     * <code>uint64 publish_seq = 16;</code>
+     * @return The publishSeq.
+     */
+    @java.lang.Override
+    public long getPublishSeq() {
+      return publishSeq_;
+    }
+    /**
+     * <code>uint64 publish_seq = 16;</code>
+     * @param value The publishSeq to set.
+     */
+    private void setPublishSeq(long value) {
+
+      publishSeq_ = value;
+    }
+    /**
+     * <code>uint64 publish_seq = 16;</code>
+     */
+    private void clearPublishSeq() {
+
+      publishSeq_ = 0L;
+    }
+
+    public static final int PUBLICATION_ID_FIELD_NUMBER = 17;
+    private java.lang.String publicationId_;
+    /**
+     * <code>string publication_id = 17;</code>
+     * @return The publicationId.
+     */
+    @java.lang.Override
+    public java.lang.String getPublicationId() {
+      return publicationId_;
+    }
+    /**
+     * <code>string publication_id = 17;</code>
+     * @return The bytes for publicationId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPublicationIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(publicationId_);
+    }
+    /**
+     * <code>string publication_id = 17;</code>
+     * @param value The publicationId to set.
+     */
+    private void setPublicationId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      publicationId_ = value;
+    }
+    /**
+     * <code>string publication_id = 17;</code>
+     */
+    private void clearPublicationId() {
+
+      publicationId_ = getDefaultInstance().getPublicationId();
+    }
+    /**
+     * <code>string publication_id = 17;</code>
+     * @param value The bytes for publicationId to set.
+     */
+    private void setPublicationIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      publicationId_ = value.toStringUtf8();
+
+    }
+
+    public static final int PLANNING_REVISION_FIELD_NUMBER = 18;
+    private java.lang.String planningRevision_;
+    /**
+     * <code>string planning_revision = 18;</code>
+     * @return The planningRevision.
+     */
+    @java.lang.Override
+    public java.lang.String getPlanningRevision() {
+      return planningRevision_;
+    }
+    /**
+     * <code>string planning_revision = 18;</code>
+     * @return The bytes for planningRevision.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPlanningRevisionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(planningRevision_);
+    }
+    /**
+     * <code>string planning_revision = 18;</code>
+     * @param value The planningRevision to set.
+     */
+    private void setPlanningRevision(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      planningRevision_ = value;
+    }
+    /**
+     * <code>string planning_revision = 18;</code>
+     */
+    private void clearPlanningRevision() {
+
+      planningRevision_ = getDefaultInstance().getPlanningRevision();
+    }
+    /**
+     * <code>string planning_revision = 18;</code>
+     * @param value The bytes for planningRevision to set.
+     */
+    private void setPlanningRevisionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      planningRevision_ = value.toStringUtf8();
+
+    }
+
+    public static final int TEMPLATE_REVISION_FIELD_NUMBER = 19;
+    private java.lang.String templateRevision_;
+    /**
+     * <code>string template_revision = 19;</code>
+     * @return The templateRevision.
+     */
+    @java.lang.Override
+    public java.lang.String getTemplateRevision() {
+      return templateRevision_;
+    }
+    /**
+     * <code>string template_revision = 19;</code>
+     * @return The bytes for templateRevision.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTemplateRevisionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(templateRevision_);
+    }
+    /**
+     * <code>string template_revision = 19;</code>
+     * @param value The templateRevision to set.
+     */
+    private void setTemplateRevision(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      templateRevision_ = value;
+    }
+    /**
+     * <code>string template_revision = 19;</code>
+     */
+    private void clearTemplateRevision() {
+
+      templateRevision_ = getDefaultInstance().getTemplateRevision();
+    }
+    /**
+     * <code>string template_revision = 19;</code>
+     * @param value The bytes for templateRevision to set.
+     */
+    private void setTemplateRevisionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      templateRevision_ = value.toStringUtf8();
+
     }
 
     public static sl_link.SlLink.MapCatalogItem parseFrom(
@@ -56987,6 +57310,221 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <pre>
+       * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+       * </pre>
+       *
+       * <code>uint32 asset_state = 15;</code>
+       * @return The assetState.
+       */
+      @java.lang.Override
+      public int getAssetState() {
+        return instance.getAssetState();
+      }
+      /**
+       * <pre>
+       * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+       * </pre>
+       *
+       * <code>uint32 asset_state = 15;</code>
+       * @param value The assetState to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAssetState(int value) {
+        copyOnWrite();
+        instance.setAssetState(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+       * </pre>
+       *
+       * <code>uint32 asset_state = 15;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAssetState() {
+        copyOnWrite();
+        instance.clearAssetState();
+        return this;
+      }
+
+      /**
+       * <code>uint64 publish_seq = 16;</code>
+       * @return The publishSeq.
+       */
+      @java.lang.Override
+      public long getPublishSeq() {
+        return instance.getPublishSeq();
+      }
+      /**
+       * <code>uint64 publish_seq = 16;</code>
+       * @param value The publishSeq to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPublishSeq(long value) {
+        copyOnWrite();
+        instance.setPublishSeq(value);
+        return this;
+      }
+      /**
+       * <code>uint64 publish_seq = 16;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPublishSeq() {
+        copyOnWrite();
+        instance.clearPublishSeq();
+        return this;
+      }
+
+      /**
+       * <code>string publication_id = 17;</code>
+       * @return The publicationId.
+       */
+      @java.lang.Override
+      public java.lang.String getPublicationId() {
+        return instance.getPublicationId();
+      }
+      /**
+       * <code>string publication_id = 17;</code>
+       * @return The bytes for publicationId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getPublicationIdBytes() {
+        return instance.getPublicationIdBytes();
+      }
+      /**
+       * <code>string publication_id = 17;</code>
+       * @param value The publicationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPublicationId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setPublicationId(value);
+        return this;
+      }
+      /**
+       * <code>string publication_id = 17;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPublicationId() {
+        copyOnWrite();
+        instance.clearPublicationId();
+        return this;
+      }
+      /**
+       * <code>string publication_id = 17;</code>
+       * @param value The bytes for publicationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPublicationIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setPublicationIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string planning_revision = 18;</code>
+       * @return The planningRevision.
+       */
+      @java.lang.Override
+      public java.lang.String getPlanningRevision() {
+        return instance.getPlanningRevision();
+      }
+      /**
+       * <code>string planning_revision = 18;</code>
+       * @return The bytes for planningRevision.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getPlanningRevisionBytes() {
+        return instance.getPlanningRevisionBytes();
+      }
+      /**
+       * <code>string planning_revision = 18;</code>
+       * @param value The planningRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPlanningRevision(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setPlanningRevision(value);
+        return this;
+      }
+      /**
+       * <code>string planning_revision = 18;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPlanningRevision() {
+        copyOnWrite();
+        instance.clearPlanningRevision();
+        return this;
+      }
+      /**
+       * <code>string planning_revision = 18;</code>
+       * @param value The bytes for planningRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPlanningRevisionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setPlanningRevisionBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string template_revision = 19;</code>
+       * @return The templateRevision.
+       */
+      @java.lang.Override
+      public java.lang.String getTemplateRevision() {
+        return instance.getTemplateRevision();
+      }
+      /**
+       * <code>string template_revision = 19;</code>
+       * @return The bytes for templateRevision.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getTemplateRevisionBytes() {
+        return instance.getTemplateRevisionBytes();
+      }
+      /**
+       * <code>string template_revision = 19;</code>
+       * @param value The templateRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setTemplateRevision(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setTemplateRevision(value);
+        return this;
+      }
+      /**
+       * <code>string template_revision = 19;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearTemplateRevision() {
+        copyOnWrite();
+        instance.clearTemplateRevision();
+        return this;
+      }
+      /**
+       * <code>string template_revision = 19;</code>
+       * @param value The bytes for templateRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setTemplateRevisionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setTemplateRevisionBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.MapCatalogItem)
     }
     @java.lang.Override
@@ -57017,11 +57555,17 @@ public final class SlLink {
               "mapRevision_",
               "drawingLayerStatus_",
               "drawingLayerVersion_",
+              "assetState_",
+              "publishSeq_",
+              "publicationId_",
+              "planningRevision_",
+              "templateRevision_",
             };
             java.lang.String info =
-                "\u0000\u000e\u0000\u0000\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0000\u0013\u0000\u0000\u0001\u0013\u0013\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
                 "\u0003\u0003\u0004\u0003\u0005\u0001\u0006\u0001\u0007\u0208\b\u000b\t\u000b\n\u0208" +
-                "\u000b\u0208\f\u0208\r\f\u000e\u000b";
+                "\u000b\u0208\f\u0208\r\f\u000e\u000b\u000f\u000b\u0010\u0003\u0011\u0208\u0012\u0208" +
+                "\u0013\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -57122,6 +57666,36 @@ public final class SlLink {
      * <code>repeated .sl_link.MapCatalogItem items = 4;</code>
      */
     int getItemsCount();
+
+    /**
+     * <code>uint32 map_contract_version = 5;</code>
+     * @return The mapContractVersion.
+     */
+    int getMapContractVersion();
+
+    /**
+     * <code>string device_id = 6;</code>
+     * @return The deviceId.
+     */
+    java.lang.String getDeviceId();
+    /**
+     * <code>string device_id = 6;</code>
+     * @return The bytes for deviceId.
+     */
+    com.google.protobuf.ByteString
+        getDeviceIdBytes();
+
+    /**
+     * <code>string project_id = 7;</code>
+     * @return The projectId.
+     */
+    java.lang.String getProjectId();
+    /**
+     * <code>string project_id = 7;</code>
+     * @return The bytes for projectId.
+     */
+    com.google.protobuf.ByteString
+        getProjectIdBytes();
   }
   /**
    * Protobuf type {@code sl_link.MapCatalogResponse}
@@ -57134,6 +57708,8 @@ public final class SlLink {
     private MapCatalogResponse() {
       message_ = "";
       items_ = emptyProtobufList();
+      deviceId_ = "";
+      projectId_ = "";
     }
     public static final int RESULT_FIELD_NUMBER = 1;
     private int result_;
@@ -57342,6 +57918,126 @@ public final class SlLink {
     private void removeItems(int index) {
       ensureItemsIsMutable();
       items_.remove(index);
+    }
+
+    public static final int MAP_CONTRACT_VERSION_FIELD_NUMBER = 5;
+    private int mapContractVersion_;
+    /**
+     * <code>uint32 map_contract_version = 5;</code>
+     * @return The mapContractVersion.
+     */
+    @java.lang.Override
+    public int getMapContractVersion() {
+      return mapContractVersion_;
+    }
+    /**
+     * <code>uint32 map_contract_version = 5;</code>
+     * @param value The mapContractVersion to set.
+     */
+    private void setMapContractVersion(int value) {
+
+      mapContractVersion_ = value;
+    }
+    /**
+     * <code>uint32 map_contract_version = 5;</code>
+     */
+    private void clearMapContractVersion() {
+
+      mapContractVersion_ = 0;
+    }
+
+    public static final int DEVICE_ID_FIELD_NUMBER = 6;
+    private java.lang.String deviceId_;
+    /**
+     * <code>string device_id = 6;</code>
+     * @return The deviceId.
+     */
+    @java.lang.Override
+    public java.lang.String getDeviceId() {
+      return deviceId_;
+    }
+    /**
+     * <code>string device_id = 6;</code>
+     * @return The bytes for deviceId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDeviceIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(deviceId_);
+    }
+    /**
+     * <code>string device_id = 6;</code>
+     * @param value The deviceId to set.
+     */
+    private void setDeviceId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      deviceId_ = value;
+    }
+    /**
+     * <code>string device_id = 6;</code>
+     */
+    private void clearDeviceId() {
+
+      deviceId_ = getDefaultInstance().getDeviceId();
+    }
+    /**
+     * <code>string device_id = 6;</code>
+     * @param value The bytes for deviceId to set.
+     */
+    private void setDeviceIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      deviceId_ = value.toStringUtf8();
+
+    }
+
+    public static final int PROJECT_ID_FIELD_NUMBER = 7;
+    private java.lang.String projectId_;
+    /**
+     * <code>string project_id = 7;</code>
+     * @return The projectId.
+     */
+    @java.lang.Override
+    public java.lang.String getProjectId() {
+      return projectId_;
+    }
+    /**
+     * <code>string project_id = 7;</code>
+     * @return The bytes for projectId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProjectIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(projectId_);
+    }
+    /**
+     * <code>string project_id = 7;</code>
+     * @param value The projectId to set.
+     */
+    private void setProjectId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      projectId_ = value;
+    }
+    /**
+     * <code>string project_id = 7;</code>
+     */
+    private void clearProjectId() {
+
+      projectId_ = getDefaultInstance().getProjectId();
+    }
+    /**
+     * <code>string project_id = 7;</code>
+     * @param value The bytes for projectId to set.
+     */
+    private void setProjectIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      projectId_ = value.toStringUtf8();
+
     }
 
     public static sl_link.SlLink.MapCatalogResponse parseFrom(
@@ -57666,6 +58362,132 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>uint32 map_contract_version = 5;</code>
+       * @return The mapContractVersion.
+       */
+      @java.lang.Override
+      public int getMapContractVersion() {
+        return instance.getMapContractVersion();
+      }
+      /**
+       * <code>uint32 map_contract_version = 5;</code>
+       * @param value The mapContractVersion to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapContractVersion(int value) {
+        copyOnWrite();
+        instance.setMapContractVersion(value);
+        return this;
+      }
+      /**
+       * <code>uint32 map_contract_version = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapContractVersion() {
+        copyOnWrite();
+        instance.clearMapContractVersion();
+        return this;
+      }
+
+      /**
+       * <code>string device_id = 6;</code>
+       * @return The deviceId.
+       */
+      @java.lang.Override
+      public java.lang.String getDeviceId() {
+        return instance.getDeviceId();
+      }
+      /**
+       * <code>string device_id = 6;</code>
+       * @return The bytes for deviceId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDeviceIdBytes() {
+        return instance.getDeviceIdBytes();
+      }
+      /**
+       * <code>string device_id = 6;</code>
+       * @param value The deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDeviceId(value);
+        return this;
+      }
+      /**
+       * <code>string device_id = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDeviceId() {
+        copyOnWrite();
+        instance.clearDeviceId();
+        return this;
+      }
+      /**
+       * <code>string device_id = 6;</code>
+       * @param value The bytes for deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDeviceIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string project_id = 7;</code>
+       * @return The projectId.
+       */
+      @java.lang.Override
+      public java.lang.String getProjectId() {
+        return instance.getProjectId();
+      }
+      /**
+       * <code>string project_id = 7;</code>
+       * @return The bytes for projectId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getProjectIdBytes() {
+        return instance.getProjectIdBytes();
+      }
+      /**
+       * <code>string project_id = 7;</code>
+       * @param value The projectId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProjectId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setProjectId(value);
+        return this;
+      }
+      /**
+       * <code>string project_id = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearProjectId() {
+        copyOnWrite();
+        instance.clearProjectId();
+        return this;
+      }
+      /**
+       * <code>string project_id = 7;</code>
+       * @param value The bytes for projectId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProjectIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setProjectIdBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.MapCatalogResponse)
     }
     @java.lang.Override
@@ -57687,10 +58509,13 @@ public final class SlLink {
               "totalCount_",
               "items_",
               sl_link.SlLink.MapCatalogItem.class,
+              "mapContractVersion_",
+              "deviceId_",
+              "projectId_",
             };
             java.lang.String info =
-                "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0001\u0000\u0001\f\u0002\u0208" +
-                "\u0003\u000b\u0004\u001b";
+                "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0001\u0000\u0001\f\u0002\u0208" +
+                "\u0003\u000b\u0004\u001b\u0005\u000b\u0006\u0208\u0007\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -83836,6 +84661,22 @@ public final class SlLink {
      */
     com.google.protobuf.ByteString
         getTokenBytes();
+
+    /**
+     * <code>uint32 map_contract_version = 4;</code>
+     * @return The mapContractVersion.
+     */
+    int getMapContractVersion();
+
+    /**
+     * <pre>
+     * bit 0: read versioned map catalog
+     * </pre>
+     *
+     * <code>uint32 map_capabilities = 5;</code>
+     * @return The mapCapabilities.
+     */
+    int getMapCapabilities();
   }
   /**
    * Protobuf type {@code sl_link.ChannelSessionRequest}
@@ -83977,6 +84818,70 @@ public final class SlLink {
       checkByteStringIsUtf8(value);
       token_ = value.toStringUtf8();
 
+    }
+
+    public static final int MAP_CONTRACT_VERSION_FIELD_NUMBER = 4;
+    private int mapContractVersion_;
+    /**
+     * <code>uint32 map_contract_version = 4;</code>
+     * @return The mapContractVersion.
+     */
+    @java.lang.Override
+    public int getMapContractVersion() {
+      return mapContractVersion_;
+    }
+    /**
+     * <code>uint32 map_contract_version = 4;</code>
+     * @param value The mapContractVersion to set.
+     */
+    private void setMapContractVersion(int value) {
+
+      mapContractVersion_ = value;
+    }
+    /**
+     * <code>uint32 map_contract_version = 4;</code>
+     */
+    private void clearMapContractVersion() {
+
+      mapContractVersion_ = 0;
+    }
+
+    public static final int MAP_CAPABILITIES_FIELD_NUMBER = 5;
+    private int mapCapabilities_;
+    /**
+     * <pre>
+     * bit 0: read versioned map catalog
+     * </pre>
+     *
+     * <code>uint32 map_capabilities = 5;</code>
+     * @return The mapCapabilities.
+     */
+    @java.lang.Override
+    public int getMapCapabilities() {
+      return mapCapabilities_;
+    }
+    /**
+     * <pre>
+     * bit 0: read versioned map catalog
+     * </pre>
+     *
+     * <code>uint32 map_capabilities = 5;</code>
+     * @param value The mapCapabilities to set.
+     */
+    private void setMapCapabilities(int value) {
+
+      mapCapabilities_ = value;
+    }
+    /**
+     * <pre>
+     * bit 0: read versioned map catalog
+     * </pre>
+     *
+     * <code>uint32 map_capabilities = 5;</code>
+     */
+    private void clearMapCapabilities() {
+
+      mapCapabilities_ = 0;
     }
 
     public static sl_link.SlLink.ChannelSessionRequest parseFrom(
@@ -84217,6 +85122,74 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>uint32 map_contract_version = 4;</code>
+       * @return The mapContractVersion.
+       */
+      @java.lang.Override
+      public int getMapContractVersion() {
+        return instance.getMapContractVersion();
+      }
+      /**
+       * <code>uint32 map_contract_version = 4;</code>
+       * @param value The mapContractVersion to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapContractVersion(int value) {
+        copyOnWrite();
+        instance.setMapContractVersion(value);
+        return this;
+      }
+      /**
+       * <code>uint32 map_contract_version = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapContractVersion() {
+        copyOnWrite();
+        instance.clearMapContractVersion();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * bit 0: read versioned map catalog
+       * </pre>
+       *
+       * <code>uint32 map_capabilities = 5;</code>
+       * @return The mapCapabilities.
+       */
+      @java.lang.Override
+      public int getMapCapabilities() {
+        return instance.getMapCapabilities();
+      }
+      /**
+       * <pre>
+       * bit 0: read versioned map catalog
+       * </pre>
+       *
+       * <code>uint32 map_capabilities = 5;</code>
+       * @param value The mapCapabilities to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapCapabilities(int value) {
+        copyOnWrite();
+        instance.setMapCapabilities(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * bit 0: read versioned map catalog
+       * </pre>
+       *
+       * <code>uint32 map_capabilities = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapCapabilities() {
+        copyOnWrite();
+        instance.clearMapCapabilities();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.ChannelSessionRequest)
     }
     @java.lang.Override
@@ -84236,10 +85209,12 @@ public final class SlLink {
               "action_",
               "role_",
               "token_",
+              "mapContractVersion_",
+              "mapCapabilities_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\f\u0002\f\u0003" +
-                "\u0208";
+                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\f\u0002\f\u0003" +
+                "\u0208\u0004\u000b\u0005\u000b";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -84367,6 +85342,18 @@ public final class SlLink {
      * @return The emergencyStopLatched.
      */
     boolean getEmergencyStopLatched();
+
+    /**
+     * <code>uint32 map_contract_version = 9;</code>
+     * @return The mapContractVersion.
+     */
+    int getMapContractVersion();
+
+    /**
+     * <code>uint32 map_capabilities = 10;</code>
+     * @return The mapCapabilities.
+     */
+    int getMapCapabilities();
   }
   /**
    * Protobuf type {@code sl_link.ChannelSessionResponse}
@@ -84660,6 +85647,58 @@ public final class SlLink {
     private void clearEmergencyStopLatched() {
 
       emergencyStopLatched_ = false;
+    }
+
+    public static final int MAP_CONTRACT_VERSION_FIELD_NUMBER = 9;
+    private int mapContractVersion_;
+    /**
+     * <code>uint32 map_contract_version = 9;</code>
+     * @return The mapContractVersion.
+     */
+    @java.lang.Override
+    public int getMapContractVersion() {
+      return mapContractVersion_;
+    }
+    /**
+     * <code>uint32 map_contract_version = 9;</code>
+     * @param value The mapContractVersion to set.
+     */
+    private void setMapContractVersion(int value) {
+
+      mapContractVersion_ = value;
+    }
+    /**
+     * <code>uint32 map_contract_version = 9;</code>
+     */
+    private void clearMapContractVersion() {
+
+      mapContractVersion_ = 0;
+    }
+
+    public static final int MAP_CAPABILITIES_FIELD_NUMBER = 10;
+    private int mapCapabilities_;
+    /**
+     * <code>uint32 map_capabilities = 10;</code>
+     * @return The mapCapabilities.
+     */
+    @java.lang.Override
+    public int getMapCapabilities() {
+      return mapCapabilities_;
+    }
+    /**
+     * <code>uint32 map_capabilities = 10;</code>
+     * @param value The mapCapabilities to set.
+     */
+    private void setMapCapabilities(int value) {
+
+      mapCapabilities_ = value;
+    }
+    /**
+     * <code>uint32 map_capabilities = 10;</code>
+     */
+    private void clearMapCapabilities() {
+
+      mapCapabilities_ = 0;
     }
 
     public static sl_link.SlLink.ChannelSessionResponse parseFrom(
@@ -85061,6 +86100,62 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>uint32 map_contract_version = 9;</code>
+       * @return The mapContractVersion.
+       */
+      @java.lang.Override
+      public int getMapContractVersion() {
+        return instance.getMapContractVersion();
+      }
+      /**
+       * <code>uint32 map_contract_version = 9;</code>
+       * @param value The mapContractVersion to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapContractVersion(int value) {
+        copyOnWrite();
+        instance.setMapContractVersion(value);
+        return this;
+      }
+      /**
+       * <code>uint32 map_contract_version = 9;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapContractVersion() {
+        copyOnWrite();
+        instance.clearMapContractVersion();
+        return this;
+      }
+
+      /**
+       * <code>uint32 map_capabilities = 10;</code>
+       * @return The mapCapabilities.
+       */
+      @java.lang.Override
+      public int getMapCapabilities() {
+        return instance.getMapCapabilities();
+      }
+      /**
+       * <code>uint32 map_capabilities = 10;</code>
+       * @param value The mapCapabilities to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapCapabilities(int value) {
+        copyOnWrite();
+        instance.setMapCapabilities(value);
+        return this;
+      }
+      /**
+       * <code>uint32 map_capabilities = 10;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapCapabilities() {
+        copyOnWrite();
+        instance.clearMapCapabilities();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.ChannelSessionResponse)
     }
     @java.lang.Override
@@ -85085,10 +86180,12 @@ public final class SlLink {
               "sessionTimeoutMs_",
               "controlReady_",
               "emergencyStopLatched_",
+              "mapContractVersion_",
+              "mapCapabilities_",
             };
             java.lang.String info =
-                "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\f\u0002\u0208\u0003\f\u0004" +
-                "\u0208\u0005\u000b\u0006\u000b\u0007\u0007\b\u0007";
+                "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0000\u0000\u0001\f\u0002\u0208\u0003\f\u0004" +
+                "\u0208\u0005\u000b\u0006\u000b\u0007\u0007\b\u0007\t\u000b\n\u000b";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through

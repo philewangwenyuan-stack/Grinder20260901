@@ -1132,7 +1132,7 @@ UTF-8 解析完整 JSON。完整 JSON 中的 `records[]` 按 `started_at` 从新
 
 | 消息 | 核心入参 | 说明 |
 |------|----------|------|
-| `MapCatalogRequest` | 无必填 | 可按实现决定是否附带缩略图 |
+| `MapCatalogRequest` | 无必填 | 旧端空载荷，新端协商后发送 `map_contract_version=1` |
 | `MapSaveRequest` | `map_name`（建议）、`map_id`（可选）、`has_rotation_deg`、`rotation_deg` | 必须在建图模式仍活动时发送；`map_id` 为空或为 `LIVE_MAP` 时导出当前地图并生成唯一正式 ID，成功后返回该 ID、面积、耗时和创建时间；已有正式 `map_id` 只更新离线元数据；`has_rotation_deg=true` 时保存 `rotation_deg`，否则沿用当前地图已记录旋转角 |
 | `MapDeleteRequest` | `map_id` | 按 ID 删除，不依赖本地文件名 |
 | `MapMetricsRequest` | `map_id` | 返回区域面积/耗时明细（单位小时） |
@@ -1440,3 +1440,11 @@ MapRegionPointResponse.work_regions[].region.process（PolygonRegion字段10）�
 草稿的 MapEditCommand、PathPlanRequest、PathPointPlanRequest、DrawingDraftRequest、MapAlignmentRequest、区域工艺 SettingsWriteRequest 和 MapSaveRequest 必须携带 `edit_binding`。MapEditResponse、SettingsWriteResponse 返回更新后的绑定；迟到回复只更新相同地图和底图 revision 的客户端会话。旧客户端缺少绑定不能修改隐藏草稿。正式地图的原接口保持兼容。
 
 最终 MapSaveRequest 携带固定草稿 ID、请求编号及绑定发布；重试同一发布请求返回已提交响应。MapDraft DISCARD 只标记放弃，不隐式删文件。底图资产不可变，编辑层单独持久化，图纸地基仍仅作用于全局规划内存副本。
+
+## 地图目录只读契约 v1
+
+数据通道 OPEN / RECOVER 在 0x0403 的字段 4、5 声明版本 1 和能力位 0（掩码 1）。0x0404 成功响应字段 9、10 返回双方支持的版本和能力交集。仅此位开放，不授予写入、激活或续建权限。控制通道与心跳不变。断线重新协商，字段缺失、未知版本或无共同位时仍发送旧空请求。
+
+0x0514 请求体样本为十六进制 `08 01`。0x0515 只有成功且响应版本为 1 时解析新增信息。device_id、project_id 为空表示未配置，不能凭名称绑定。目录条目 asset_state 的 0、1、2、3 分别表示未知、四文件存在且非空、缺失或空文件、已发布资产与登记版本冲突。存在性检查不校验文件内容。map_revision 仍指本地四文件，drawing_layer_version 独立。publish_seq 为 0 或 publication_id 为空时没有可展示的本地发布，不能推断云端确认。
+
+目录沿用单帧 65000 字节预算和原条数限制，超限先去缩略图，再整体降级到旧字段，仍过大则返回失败和空列表。超时可重查目录，没有启动或保存副作用。S1 没有远程写操作，操作结果查询仅限本地索引。

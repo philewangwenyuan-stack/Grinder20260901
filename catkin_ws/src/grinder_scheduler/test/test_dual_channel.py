@@ -113,6 +113,7 @@ class PairedTcpTest(unittest.TestCase):
     def test_mutual_tls_requires_client_cert_on_both_channels(self):
         try:
             from cryptography import x509
+            from cryptography.hazmat.backends import default_backend
             from cryptography.hazmat.primitives import hashes, serialization
             from cryptography.hazmat.primitives.asymmetric import ec
             from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
@@ -124,7 +125,7 @@ class PairedTcpTest(unittest.TestCase):
             now = datetime.now(timezone.utc)
 
             def issue(name, issuer=None, usage=None):
-                key = ec.generate_private_key(ec.SECP256R1())
+                key = ec.generate_private_key(ec.SECP256R1(), default_backend())
                 subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
                 issuer_name, issuer_key = issuer if issuer else (subject, key)
                 certificate = (x509.CertificateBuilder().subject_name(subject).issuer_name(issuer_name)
@@ -137,7 +138,7 @@ class PairedTcpTest(unittest.TestCase):
                 if usage == ExtendedKeyUsageOID.SERVER_AUTH:
                     certificate = certificate.add_extension(
                         x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
-                (root / (name + ".pem")).write_bytes(certificate.sign(issuer_key, hashes.SHA256()).public_bytes(
+                (root / (name + ".pem")).write_bytes(certificate.sign(issuer_key, hashes.SHA256(), default_backend()).public_bytes(
                     serialization.Encoding.PEM))
                 (root / (name + ".key")).write_bytes(key.private_bytes(
                     serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
@@ -199,12 +200,23 @@ class PairedTcpTest(unittest.TestCase):
                 if frame.ack_seq == ack: return frame
         self.fail('No response')
 
-    def handshake(self, peer, control=False, token=''):
+    def handshake(self, peer, control=False, token='', version=0, capabilities=0):
         pb = self.pb
         request = pb.ChannelSessionRequest(action=pb.CHANNEL_SESSION_BIND if control else pb.CHANNEL_SESSION_OPEN,
             role=pb.CHANNEL_ROLE_CONTROL if control else pb.CHANNEL_ROLE_DATA, token=token)
+        if version:
+            request.map_contract_version = version
+            request.map_capabilities = capabilities
         ack = self.send(peer, pb.MSG_ID_CHANNEL_SESSION_REQUEST, request)
         return pb.ChannelSessionResponse.FromString(self.receive(peer, ack).payload)
+
+    def test_catalog_contract(self):
+        response = self.handshake(self.connect(), version=1, capabilities=7)
+        self.assertEqual((1, 1), (response.map_contract_version, response.map_capabilities))
+
+    def test_unknown_contract_is_legacy(self):
+        response = self.handshake(self.connect(), version=2, capabilities=1)
+        self.assertEqual((0, 0), (response.map_contract_version, response.map_capabilities))
 
     def pair(self):
         data = self.connect()

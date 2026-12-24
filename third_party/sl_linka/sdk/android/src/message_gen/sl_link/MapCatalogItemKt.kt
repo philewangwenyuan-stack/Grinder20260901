@@ -271,6 +271,99 @@ public object MapCatalogItemKt {
     public fun clearDrawingLayerVersion() {
       _builder.clearDrawingLayerVersion()
     }
+
+    /**
+     * <pre>
+     * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+     * </pre>
+     *
+     * <code>uint32 asset_state = 15;</code>
+     */
+    public var assetState: kotlin.Int
+      @JvmName("getAssetState")
+      get() = _builder.getAssetState()
+      @JvmName("setAssetState")
+      set(value) {
+        _builder.setAssetState(value)
+      }
+    /**
+     * ```
+     * 0 unknown, 1 present, 2 incomplete, 3 revision mismatch
+     * ```
+     *
+     * `uint32 asset_state = 15;`
+     */
+    public fun clearAssetState() {
+      _builder.clearAssetState()
+    }
+
+    /**
+     * <code>uint64 publish_seq = 16;</code>
+     */
+    public var publishSeq: kotlin.Long
+      @JvmName("getPublishSeq")
+      get() = _builder.getPublishSeq()
+      @JvmName("setPublishSeq")
+      set(value) {
+        _builder.setPublishSeq(value)
+      }
+    /**
+     * `uint64 publish_seq = 16;`
+     */
+    public fun clearPublishSeq() {
+      _builder.clearPublishSeq()
+    }
+
+    /**
+     * `string publication_id = 17;`
+     */
+    public var publicationId: kotlin.String
+      @JvmName("getPublicationId")
+      get() = _builder.getPublicationId()
+      @JvmName("setPublicationId")
+      set(value) {
+        _builder.setPublicationId(value)
+      }
+    /**
+     * `string publication_id = 17;`
+     */
+    public fun clearPublicationId() {
+      _builder.clearPublicationId()
+    }
+
+    /**
+     * `string planning_revision = 18;`
+     */
+    public var planningRevision: kotlin.String
+      @JvmName("getPlanningRevision")
+      get() = _builder.getPlanningRevision()
+      @JvmName("setPlanningRevision")
+      set(value) {
+        _builder.setPlanningRevision(value)
+      }
+    /**
+     * `string planning_revision = 18;`
+     */
+    public fun clearPlanningRevision() {
+      _builder.clearPlanningRevision()
+    }
+
+    /**
+     * `string template_revision = 19;`
+     */
+    public var templateRevision: kotlin.String
+      @JvmName("getTemplateRevision")
+      get() = _builder.getTemplateRevision()
+      @JvmName("setTemplateRevision")
+      set(value) {
+        _builder.setTemplateRevision(value)
+      }
+    /**
+     * `string template_revision = 19;`
+     */
+    public fun clearTemplateRevision() {
+      _builder.clearTemplateRevision()
+    }
   }
 }
 public inline fun sl_link.SlLink.MapCatalogItem.copy(block: `sl_link`.MapCatalogItemKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapCatalogItem =

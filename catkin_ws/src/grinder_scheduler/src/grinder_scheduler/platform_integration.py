@@ -115,7 +115,7 @@ class PlatformFileSync:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
 
-    def enqueue_map(self, map_id, map_name, local_map_dir):
+    def enqueue_map(self, map_id, map_name, local_map_dir, export_manifest=None):
         if not self.enabled:
             return False
         target_map_id = str(map_id or "").strip()
@@ -126,6 +126,7 @@ class PlatformFileSync:
             "map_id": target_map_id,
             "map_name": str(map_name or "").strip(),
             "local_map_dir": str(local_map_dir or "").strip(),
+            "export_json": json.dumps(export_manifest, ensure_ascii=False) if export_manifest is not None else None,
             "generation": generation,
         }
         if not job["map_id"]:
@@ -718,6 +719,8 @@ class PlatformFileSync:
             for name in ("loc_map.pcd", "map.pgm", "map.yaml", "map_info.json")
         }
         for name in names:
+            if name == "map_info.json" and job.get("export_json"):
+                continue
             if not os.path.isfile(os.path.join(local_dir, name)):
                 raise RuntimeError("cloud map file missing: {}".format(name))
 
@@ -730,8 +733,11 @@ class PlatformFileSync:
         )
         if replacements != 1:
             raise RuntimeError("cloud map YAML must contain exactly one image field")
-        with open(os.path.join(local_dir, "map_info.json"), encoding="utf-8") as handle:
-            manifest = json.load(handle)
+        if job.get("export_json"):
+            manifest = json.loads(job["export_json"])
+        else:
+            with open(os.path.join(local_dir, "map_info.json"), encoding="utf-8") as handle:
+                manifest = json.load(handle)
         manifest["files"] = {
             "localization": names["loc_map.pcd"],
             "yaml": names["map.yaml"],

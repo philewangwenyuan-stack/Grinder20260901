@@ -132,6 +132,25 @@ class PlatformMapUploadTest(unittest.TestCase):
                 with open(os.path.join(bundle, name), "rb") as handle:
                     self.assertEqual(handle.read(), data)
 
+    def test_export_manifest_is_detached_from_local_assets(self):
+        sync = self.make_sync()
+        with tempfile.TemporaryDirectory() as bundle:
+            for name, data in (("map.yaml", b"image: map.pgm"), ("map.pgm", b"grid"),
+                               ("loc_map.pcd", b"cloud"), ("map_info.json", b"local-only")):
+                with open(os.path.join(bundle, name), "wb") as handle:
+                    handle.write(data)
+            manifest = {"mapId": "m", "map": {"name": "first"}}
+            self.assertTrue(sync.enqueue_map("m", "map", bundle, export_manifest=manifest))
+            manifest["map"]["name"] = "second"
+            job = sync._jobs.get_nowait()
+            with mock.patch.object(sync, "_ensure_folder_path", return_value="folder"), \
+                    mock.patch.object(sync, "_multipart_upload") as upload:
+                sync._upload_map(job)
+            exported = json.loads(upload.call_args_list[-1].kwargs["file_data"])
+            self.assertEqual("first", exported["map"]["name"])
+            with open(os.path.join(bundle, "map_info.json"), "rb") as handle:
+                self.assertEqual(b"local-only", handle.read())
+
     def test_filename_prefix_is_safe_and_has_fallback(self):
         self.assertEqual(PlatformFileSync._map_filename_prefix('大厅/东区\\一层\r\n"', "map-1"), '大厅_东区_一层___')
         self.assertEqual(PlatformFileSync._map_filename_prefix(" . ", "map-1"), "map-1")

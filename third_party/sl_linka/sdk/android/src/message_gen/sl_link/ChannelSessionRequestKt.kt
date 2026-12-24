@@ -91,6 +91,48 @@ public object ChannelSessionRequestKt {
     public fun clearToken() {
       _builder.clearToken()
     }
+
+    /**
+     * <code>uint32 map_contract_version = 4;</code>
+     */
+    public var mapContractVersion: kotlin.Int
+      @JvmName("getMapContractVersion")
+      get() = _builder.getMapContractVersion()
+      @JvmName("setMapContractVersion")
+      set(value) {
+        _builder.setMapContractVersion(value)
+      }
+    /**
+     * `uint32 map_contract_version = 4;`
+     */
+    public fun clearMapContractVersion() {
+      _builder.clearMapContractVersion()
+    }
+
+    /**
+     * <pre>
+     * bit 0: read versioned map catalog
+     * </pre>
+     *
+     * <code>uint32 map_capabilities = 5;</code>
+     */
+    public var mapCapabilities: kotlin.Int
+      @JvmName("getMapCapabilities")
+      get() = _builder.getMapCapabilities()
+      @JvmName("setMapCapabilities")
+      set(value) {
+        _builder.setMapCapabilities(value)
+      }
+    /**
+     * ```
+     * bit 0: read versioned map catalog
+     * ```
+     *
+     * `uint32 map_capabilities = 5;`
+     */
+    public fun clearMapCapabilities() {
+      _builder.clearMapCapabilities()
+    }
   }
 }
 public inline fun sl_link.SlLink.ChannelSessionRequest.copy(block: `sl_link`.ChannelSessionRequestKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.ChannelSessionRequest =

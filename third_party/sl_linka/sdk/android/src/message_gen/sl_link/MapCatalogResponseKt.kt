@@ -155,6 +155,57 @@ public object MapCatalogResponseKt {
     public fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.MapCatalogItem, ItemsProxy>.clear() {
       _builder.clearItems()
     }
+
+    /**
+     * <code>uint32 map_contract_version = 5;</code>
+     */
+    public var mapContractVersion: kotlin.Int
+      @JvmName("getMapContractVersion")
+      get() = _builder.getMapContractVersion()
+      @JvmName("setMapContractVersion")
+      set(value) {
+        _builder.setMapContractVersion(value)
+      }
+    /**
+     * `uint32 map_contract_version = 5;`
+     */
+    public fun clearMapContractVersion() {
+      _builder.clearMapContractVersion()
+    }
+
+    /**
+     * `string device_id = 6;`
+     */
+    public var deviceId: kotlin.String
+      @JvmName("getDeviceId")
+      get() = _builder.getDeviceId()
+      @JvmName("setDeviceId")
+      set(value) {
+        _builder.setDeviceId(value)
+      }
+    /**
+     * `string device_id = 6;`
+     */
+    public fun clearDeviceId() {
+      _builder.clearDeviceId()
+    }
+
+    /**
+     * `string project_id = 7;`
+     */
+    public var projectId: kotlin.String
+      @JvmName("getProjectId")
+      get() = _builder.getProjectId()
+      @JvmName("setProjectId")
+      set(value) {
+        _builder.setProjectId(value)
+      }
+    /**
+     * `string project_id = 7;`
+     */
+    public fun clearProjectId() {
+      _builder.clearProjectId()
+    }
   }
 }
 public inline fun sl_link.SlLink.MapCatalogResponse.copy(block: `sl_link`.MapCatalogResponseKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapCatalogResponse =
