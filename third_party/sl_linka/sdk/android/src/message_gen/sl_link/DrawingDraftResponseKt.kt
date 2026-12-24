@@ -264,6 +264,40 @@ public object DrawingDraftResponseKt {
     public fun hasLayer(): kotlin.Boolean {
       return _builder.hasLayer()
     }
+
+    /**
+     * `string device_id = 11;`
+     */
+    public var deviceId: kotlin.String
+      @JvmName("getDeviceId")
+      get() = _builder.getDeviceId()
+      @JvmName("setDeviceId")
+      set(value) {
+        _builder.setDeviceId(value)
+      }
+    /**
+     * `string device_id = 11;`
+     */
+    public fun clearDeviceId() {
+      _builder.clearDeviceId()
+    }
+
+    /**
+     * `string asset_revision = 12;`
+     */
+    public var assetRevision: kotlin.String
+      @JvmName("getAssetRevision")
+      get() = _builder.getAssetRevision()
+      @JvmName("setAssetRevision")
+      set(value) {
+        _builder.setAssetRevision(value)
+      }
+    /**
+     * `string asset_revision = 12;`
+     */
+    public fun clearAssetRevision() {
+      _builder.clearAssetRevision()
+    }
   }
 }
 public inline fun sl_link.SlLink.DrawingDraftResponse.copy(block: `sl_link`.DrawingDraftResponseKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.DrawingDraftResponse =

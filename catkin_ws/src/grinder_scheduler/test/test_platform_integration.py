@@ -27,6 +27,32 @@ sys.modules["rospy"] = rospy
 from grinder_scheduler.platform_integration import PlatformFileSync  # noqa: E402
 
 
+class PathReporterTest(unittest.TestCase):
+    def test_slow_delivery_is_bounded_and_never_runs_on_submitter(self):
+        from grinder_scheduler.platform_integration import MqttDeviceReporter
+        reporter = MqttDeviceReporter(True,"host",1883,"test","","",lambda:{})
+        self.assertFalse(reporter.enqueue_path(lambda: {}))
+        entered, release = threading.Event(), threading.Event()
+        def slow(topic, report):
+            entered.set()
+            release.wait(2)
+            return True, "ok"
+        reporter.publish_report = slow
+        reporter._connected.set()
+        reporter._path_worker = threading.Thread(target=reporter._send_paths, daemon=True)
+        reporter._path_worker.start()
+        try:
+            self.assertTrue(reporter.enqueue_path(lambda: {}))
+            self.assertTrue(entered.wait(1))
+            self.assertTrue(reporter.enqueue_path(lambda: {}))
+            self.assertTrue(reporter.enqueue_path(lambda: {}))
+            self.assertFalse(reporter.enqueue_path(lambda: {}))
+        finally:
+            release.set()
+            reporter.stop()
+        self.assertFalse(reporter._path_worker.is_alive())
+
+
 class PlatformDeleteQueueTest(unittest.TestCase):
     def test_remote_delete_queue_is_persisted_and_retried(self):
         with tempfile.TemporaryDirectory() as state_dir:

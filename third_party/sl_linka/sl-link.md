@@ -1455,3 +1455,11 @@ MapRegionPointResponse.work_regions[].region.process（PolygonRegion字段10）�
 - DeviceStatusReport 34～38 上传定位地图、资产版本、生命周期、运行期会话号和最近的激活操作号。会话号仅供比较相等，跨重启不能排序。READY 还需 localization_ready，APP 用接收端单调时钟限制状态年龄为 3 秒。断线后清空。
 - 0x0512 的定位开启操作可带 target_map_id、expected_map_revision、activation_id 和 expected_map_session，必须成组给出。旧空字段请求仍针对当前选择。0x0513 使用原 ACK 序号关联，操作超时由设备上报核对，不自动重发切图或停止定位。已选同图可复用定位中的实际状态，不能据此开始任务。
 - TaskConfig 13～14 校验已预览地图的底图版本和运行期会话号。新端在规划和启动前都发送。成功切图或接受初始位姿会清除原任务的启动资格。仍由原任务命令执行启动，暂停、停止和急停不等待切图锁。此会话号不承担后续阶段的预览指纹或启动幂等凭据功能。
+
+### CAD 配准能力 v2
+
+沿用 DrawingDraftRequest、分片上传、校验和 MapSaveRequest 提交。DRAWING_CAPABILITIES 的 DrawingDraftResponse 以 feature_version ≥ 2 表示可复核手动配准。device_id 来自板端设备编号，asset_revision 指当前底图版本。二者与图纸层 info.version 含义不同。未配置设备号时客户端只在当前连接内复用本地草稿。
+
+- DrawingLayerPayload.registration_version 为 2 时，DrawingTransform 的角度、平移、比例和误差始终是最终值。adjustment 记录自动刚体解、绕原图毫米坐标支点的角度增量、之后施加的地图米坐标平移、最大残差和 DXF 单位。pivot_control 从 1 开始，0 表示图纸中心。坐标已换算为毫米，units 仅用于重新解析原始文件。
+- 每个地基以 drawing_ref 唯一关联 source_contours 中的一条轮廓，xy_mm 按 x、y 交替，与 points 顺序一致。手绘轮廓也采用同一约定。板端独立复算控制点和最终轮廓。移除层需明确 remove_layer 且不带地基和源轮廓。
+- 缺省版本和 1 兼容旧自动配准。已升级的图层禁止降级覆盖或移除。旧板端不能提交手调结果。按 expected_layer_version 做并发校验，保存失败须保留本地修改。

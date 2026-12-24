@@ -64,3 +64,23 @@ def test_missing_path_reports_failure_without_planning():
     chunk=pb.PathPointPlanResponse.FromString(frames[0][0])
     assert not chunk.planned and chunk.message=='Current task has no stored path'
     assert node.current_path is None and node._exec_active
+
+
+def test_mqtt_disabled_never_reads_path_and_queued_snapshot_is_independent():
+    node=node_with_path("READY")
+    jobs=[]
+    node.mqtt_reporter=SimpleNamespace(path_reporting_ready=lambda:False)
+    path=node.current_path
+    node.current_path=object()
+    assert not node._publish_task_path_to_mqtt()
+    node.current_path=path
+    path.points.insert(1,dict(x=2.,y=2.,path_type="connection"))
+    node.mqtt_reporter=SimpleNamespace(path_reporting_ready=lambda:True,enqueue_path=lambda job:jobs.append(job) or True)
+    assert node._publish_task_path_to_mqtt()
+    node.current_path.points[0]["x"]=55
+    node.task_config.task_id="other"
+    node.current_path=None
+    report=jobs[0]()
+    assert report["pathVersion"]==7 and report["taskId"]=="task-one"
+    assert report["withinRegionPaths"][0]["points"][0]["x"]==1.
+    assert report["betweenRegionPaths"][0]["toRegionId"]=="work"

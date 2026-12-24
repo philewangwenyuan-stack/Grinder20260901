@@ -24,6 +24,11 @@ from grinder_scheduler.models import (
 )
 
 
+class _PlanningInfo(dict):
+    """Scratch geometry is request-local and excluded from JSON metadata/cache keys."""
+    drawing_contours = None
+
+
 class PlannerAdapter:
     def __init__(self, planner_script_path):
         self._planner_script_path = FsPath(planner_script_path)
@@ -117,7 +122,10 @@ class PlannerAdapter:
         # A request-owned grid copy: never hand drawing pixels to map export.
         grid = np.array(composed_grid, copy=True)
         grid[mask > 0] = 100
-        return self._plan_without_drawing(task_id, grid, map_info, task_config)
+        mask.setflags(write=False)
+        request_info = _PlanningInfo(map_info)
+        request_info.drawing_mask = mask
+        return self._plan_without_drawing(task_id, grid, request_info, task_config)
 
     def _plan_without_drawing(self, task_id, composed_grid, map_info, task_config):
         t0_total = time.perf_counter()
@@ -946,8 +954,14 @@ class PlannerAdapter:
             obstacles = []
             foundations = [r for r in list(getattr(task_config, "obstacle_regions", []) or []) if isinstance(r, dict) and r.get("source") == "drawing"]
             if foundations:
-                mask = foundation_mask((int(map_info["height"]), int(map_info["width"])), map_info, foundations)
-                contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                contours = getattr(map_info, "drawing_contours", None)
+                if contours is None:
+                    mask = getattr(map_info, "drawing_mask", None)
+                    if mask is None:
+                        mask = foundation_mask((int(map_info["height"]), int(map_info["width"])), map_info, foundations)
+                    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                    if isinstance(map_info, _PlanningInfo):
+                        map_info.drawing_contours = contours
                 for contour in contours:
                     world = [(float(p[0][0])*resolution+origin_x, float(p[0][1])*resolution+origin_y) for p in contour]
                     if len(world) >= 3:
@@ -1140,7 +1154,11 @@ class PlannerAdapter:
         origin_x = float(map_info["origin_x"])
         origin_y = float(map_info["origin_y"])
         drawing = [r for r in obstacle_regions if isinstance(r, dict) and r.get("source") == "drawing"]
-        obstacle_mask = foundation_mask((height, width), map_info, drawing) if drawing else np.zeros((height, width), dtype=np.uint8)
+        shared = getattr(map_info, "drawing_mask", None)
+        if drawing and shared is not None and shared.shape == (height, width):
+            obstacle_mask = shared.copy()
+        else:
+            obstacle_mask = foundation_mask((height, width), map_info, drawing) if drawing else np.zeros((height, width), dtype=np.uint8)
         for region in obstacle_regions:
             if isinstance(region, dict) and region.get("source") == "drawing":
                 continue

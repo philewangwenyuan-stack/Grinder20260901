@@ -146,6 +146,94 @@ public object DrawingLayerPayloadKt {
     public fun clearRemoveLayer() {
       _builder.clearRemoveLayer()
     }
+
+    /**
+     * <code>uint32 registration_version = 4;</code>
+     */
+    public var registrationVersion: kotlin.Int
+      @JvmName("getRegistrationVersion")
+      get() = _builder.getRegistrationVersion()
+      @JvmName("setRegistrationVersion")
+      set(value) {
+        _builder.setRegistrationVersion(value)
+      }
+    /**
+     * `uint32 registration_version = 4;`
+     */
+    public fun clearRegistrationVersion() {
+      _builder.clearRegistrationVersion()
+    }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class SourceContoursProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .sl_link.DrawingSourceContour source_contours = 5;`
+     */
+     public val sourceContours: com.google.protobuf.kotlin.DslList<sl_link.SlLink.DrawingSourceContour, SourceContoursProxy>
+      @kotlin.jvm.JvmSynthetic
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.getSourceContoursList()
+      )
+    /**
+     * `repeated .sl_link.DrawingSourceContour source_contours = 5;`
+     * @param value The sourceContours to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("addSourceContours")
+    public fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.DrawingSourceContour, SourceContoursProxy>.add(value: sl_link.SlLink.DrawingSourceContour) {
+      _builder.addSourceContours(value)
+    }
+    /**
+     * `repeated .sl_link.DrawingSourceContour source_contours = 5;`
+     * @param value The sourceContours to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("plusAssignSourceContours")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.DrawingSourceContour, SourceContoursProxy>.plusAssign(value: sl_link.SlLink.DrawingSourceContour) {
+      add(value)
+    }
+    /**
+     * `repeated .sl_link.DrawingSourceContour source_contours = 5;`
+     * @param values The sourceContours to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("addAllSourceContours")
+    public fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.DrawingSourceContour, SourceContoursProxy>.addAll(values: kotlin.collections.Iterable<sl_link.SlLink.DrawingSourceContour>) {
+      _builder.addAllSourceContours(values)
+    }
+    /**
+     * `repeated .sl_link.DrawingSourceContour source_contours = 5;`
+     * @param values The sourceContours to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("plusAssignAllSourceContours")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.DrawingSourceContour, SourceContoursProxy>.plusAssign(values: kotlin.collections.Iterable<sl_link.SlLink.DrawingSourceContour>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .sl_link.DrawingSourceContour source_contours = 5;`
+     * @param index The index to set the value at.
+     * @param value The sourceContours to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("setSourceContours")
+    public operator fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.DrawingSourceContour, SourceContoursProxy>.set(index: kotlin.Int, value: sl_link.SlLink.DrawingSourceContour) {
+      _builder.setSourceContours(index, value)
+    }
+    /**
+     * `repeated .sl_link.DrawingSourceContour source_contours = 5;`
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("clearSourceContours")
+    public fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.DrawingSourceContour, SourceContoursProxy>.clear() {
+      _builder.clearSourceContours()
+    }
   }
 }
 public inline fun sl_link.SlLink.DrawingLayerPayload.copy(block: `sl_link`.DrawingLayerPayloadKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.DrawingLayerPayload =

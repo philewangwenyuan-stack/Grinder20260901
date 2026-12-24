@@ -216,7 +216,34 @@ public object DrawingTransformKt {
     public fun clearMeasuredScale() {
       _builder.clearMeasuredScale()
     }
+
+    /**
+     * `.sl_link.DrawingAdjustment adjustment = 9;`
+     */
+    public var adjustment: sl_link.SlLink.DrawingAdjustment
+      @JvmName("getAdjustment")
+      get() = _builder.getAdjustment()
+      @JvmName("setAdjustment")
+      set(value) {
+        _builder.setAdjustment(value)
+      }
+    /**
+     * `.sl_link.DrawingAdjustment adjustment = 9;`
+     */
+    public fun clearAdjustment() {
+      _builder.clearAdjustment()
+    }
+    /**
+     * `.sl_link.DrawingAdjustment adjustment = 9;`
+     * @return Whether the adjustment field is set.
+     */
+    public fun hasAdjustment(): kotlin.Boolean {
+      return _builder.hasAdjustment()
+    }
   }
 }
 public inline fun sl_link.SlLink.DrawingTransform.copy(block: `sl_link`.DrawingTransformKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.DrawingTransform =
   `sl_link`.DrawingTransformKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+
+public val sl_link.SlLink.DrawingTransformOrBuilder.adjustmentOrNull: sl_link.SlLink.DrawingAdjustment?
+  get() = if (hasAdjustment()) getAdjustment() else null

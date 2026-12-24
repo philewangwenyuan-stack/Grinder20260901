@@ -300,13 +300,19 @@ PB_BIND(sl_link_ControlCommandResponse, sl_link_ControlCommandResponse, AUTO)
 PB_BIND(sl_link_DrawingControlPoint, sl_link_DrawingControlPoint, AUTO)
 
 
+PB_BIND(sl_link_DrawingAdjustment, sl_link_DrawingAdjustment, AUTO)
+
+
+PB_BIND(sl_link_DrawingSourceContour, sl_link_DrawingSourceContour, AUTO)
+
+
 PB_BIND(sl_link_DrawingTransform, sl_link_DrawingTransform, AUTO)
 
 
 PB_BIND(sl_link_DrawingMapBinding, sl_link_DrawingMapBinding, AUTO)
 
 
-PB_BIND(sl_link_DrawingObstacleLayerInfo, sl_link_DrawingObstacleLayerInfo, AUTO)
+PB_BIND(sl_link_DrawingObstacleLayerInfo, sl_link_DrawingObstacleLayerInfo, 2)
 
 
 PB_BIND(sl_link_DrawingLayerPayload, sl_link_DrawingLayerPayload, 2)

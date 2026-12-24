@@ -6318,29 +6318,35 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         return True, "Task started (mode={})".format(self._exec_mode)
 
-    @staticmethod
-    def _mqtt_path_point(point):
-        return {
-            "index": int(point.get("index", 0) or 0),
-            "x": round(float(point.get("x", 0.0) or 0.0), 6),
-            "y": round(float(point.get("y", 0.0) or 0.0), 6),
-        }
-
     def _publish_task_path_to_mqtt(self):
-        if self.current_path is None or not self.current_path.points:
-            rospy.logwarn("MQTT task path report skipped: planned path is empty")
+        reporter = getattr(self, "mqtt_reporter", None)
+        if reporter is None or not reporter.path_reporting_ready():
             return False
+        path = self.current_path
+        if path is None or not path.points:
+            return False
+        # Snapshot only the fields used for reporting, never read live task state on the worker.
+        header = {
+            "taskId": str(self.task_config.task_id or ""),
+            "mapId": str(self._current_map_id() or ""),
+            "frameId": str((self.map_service.get_map_info() or {}).get("frame_id") or "map"),
+            "pathVersion": int(path.path_version),
+            "pathPointCount": len(path.points),
+            "pathLengthM": round(float(path.length_m), 6),
+        }
+        points = tuple((p.get("x"), p.get("y"), p.get("path_type"), p.get("point_type"))
+                       for p in path.points)
+        return reporter.enqueue_path(lambda: self._mqtt_path_report(header, points))
 
-        enriched_points, segments = self._classify_task_path_points(self.current_path.points)
+    def _mqtt_path_report(self, header, points):
+        source = (dict(x=x, y=y, path_type=kind, point_type=role) for x,y,kind,role in points)
+        enriched_points, segments = self._classify_task_path_points(source, compact_points=True)
         within_region_paths = []
         between_region_paths = []
         for segment in segments:
             start_index = int(segment.get("start_point_index", 0) or 0)
             end_index = int(segment.get("end_point_index", start_index) or start_index)
-            segment_points = [
-                self._mqtt_path_point(point)
-                for point in enriched_points[start_index : end_index + 1]
-            ]
+            segment_points = enriched_points[start_index:end_index+1]
             if segment.get("path_scope") == "between_regions":
                 between_region_paths.append(
                     {
@@ -6360,30 +6366,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     }
                 )
 
-        map_info = self.map_service.get_map_info() or {}
-        report = {
-            "taskId": str(self.task_config.task_id or ""),
-            "mapId": str(self._current_map_id() or ""),
-            "frameId": str(map_info.get("frame_id", "map") or "map"),
-            "pathVersion": int(self.current_path.path_version),
-            "pathPointCount": len(enriched_points),
-            "pathLengthM": round(float(self.current_path.length_m), 6),
-            "withinRegionPaths": within_region_paths,
-            "betweenRegionPaths": between_region_paths,
-        }
-        success, message = self.mqtt_reporter.publish_report("task/path", report)
-        log = rospy.loginfo if success else rospy.logwarn
-        log(
-            "MQTT task path report: success=%s task_id=%s map_id=%s points=%d within_segments=%d between_segments=%d message=%s",
-            str(bool(success)).lower(),
-            report["taskId"] or "<empty>",
-            report["mapId"] or "<empty>",
-            report["pathPointCount"],
-            len(within_region_paths),
-            len(between_region_paths),
-            message,
-        )
-        return success
+        return dict(header, withinRegionPaths=within_region_paths, betweenRegionPaths=between_region_paths)
 
     def _pause_execution(self, reason="manual"):
         self._motion.invalidate()
@@ -9612,7 +9595,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _classify_task_path_points(self, points, compact_points=False):
         enriched = []
         segments = []
-        for index, source_point in enumerate(list(points or [])):
+        for index, source_point in enumerate(points or []):
             source_point = source_point if isinstance(source_point, dict) else {}
             classification = self._task_path_point_classification(source_point)
             if compact_points:
@@ -9659,21 +9642,18 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 segments[-1]["end_point_index"] = int(index)
                 segments[-1]["point_count"] = int(segments[-1]["point_count"]) + 1
 
-        for segment_index, segment in enumerate(segments):
-            if segment["path_scope"] != "between_regions":
-                continue
-            previous_region = ""
-            next_region = ""
-            for candidate in reversed(segments[:segment_index]):
-                if candidate["path_scope"] == "within_region" and candidate["region_id"]:
-                    previous_region = candidate["region_id"]
-                    break
-            for candidate in segments[segment_index + 1 :]:
-                if candidate["path_scope"] == "within_region" and candidate["region_id"]:
-                    next_region = candidate["region_id"]
-                    break
-            segment["from_region_id"] = previous_region
-            segment["to_region_id"] = next_region
+        previous_region = ""
+        for segment in segments:
+            if segment["path_scope"] == "between_regions":
+                segment["from_region_id"] = previous_region
+            elif segment["region_id"]:
+                previous_region = segment["region_id"]
+        next_region = ""
+        for segment in reversed(segments):
+            if segment["path_scope"] == "between_regions":
+                segment["to_region_id"] = next_region
+            elif segment["region_id"]:
+                next_region = segment["region_id"]
         return enriched, segments
 
     def build_camera_frame_chunks(self, payload):

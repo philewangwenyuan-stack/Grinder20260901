@@ -838,6 +838,8 @@ class MqttDeviceReporter:
         self.network_latency_timeout_ms = max(100, int(network_latency_timeout_ms))
         self._client = None
         self._connected = threading.Event()
+        self._path_reports = queue.Queue(maxsize=2)
+        self._path_worker = None
         self._stop_event = threading.Event()
         self._status_thread = None
         self._latency_thread = None
@@ -891,6 +893,8 @@ class MqttDeviceReporter:
 
     def stop(self):
         self._stop_event.set()
+        if self._path_worker is not None:
+            self._path_worker.join(timeout=2.0)
         if self._latency_thread is not None:
             self._latency_thread.join(timeout=2.0)
         if self._client is None:
@@ -955,6 +959,9 @@ class MqttDeviceReporter:
         if code != 0:
             rospy.logerr("MQTT login failed: broker=%s:%d reason=%s", self.broker_host, self.broker_port, reason_code)
             return
+        if self._path_worker is None:
+            self._path_worker = threading.Thread(target=self._send_paths, name="mqtt-path", daemon=True)
+            self._path_worker.start()
         self._connected.set()
         client.publish(
             self.online_topic,
@@ -987,6 +994,37 @@ class MqttDeviceReporter:
                 )
             except Exception as exc:
                 rospy.logwarn_throttle(5.0, "MQTT status publish failed: %s", exc)
+
+    def path_reporting_ready(self):
+        return self.enabled and self._connected.is_set() and not self._stop_event.is_set()
+
+    def enqueue_path(self, build):
+        if not self.path_reporting_ready():
+            return False
+        try:
+            self._path_reports.put_nowait(build)
+            return True
+        except queue.Full:
+            rospy.logwarn("MQTT task path queue full, skipping report")
+            return False
+
+    def _send_paths(self):
+        while not self._stop_event.is_set():
+            try:
+                build = self._path_reports.get(timeout=.25)
+            except queue.Empty:
+                continue
+            try:
+                if self.path_reporting_ready():
+                    report = build()
+                    ok, message = self.publish_report("task/path", report)
+                    if not ok:
+                        rospy.logwarn("MQTT path task=%s failed: %s", report["taskId"], message)
+            except Exception as exc:
+                rospy.logwarn("MQTT path report failed: %s", exc)
+            finally:
+                self._path_reports.task_done()
+                del build
 
     def publish_report(self, topic_suffix, reported):
         """Publish one non-periodic business report without blocking control flow."""

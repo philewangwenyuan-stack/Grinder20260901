@@ -114,7 +114,10 @@ class DrawingObstacleMixin:
             request.map_id=self._current_map_id()
         try:
             if request.operation == pb.DRAWING_CAPABILITIES:
-                response = self._drawings().request(request, pb, self._drawing_binding(request.map_id))
+                binding = self._drawing_binding(request.map_id)
+                response = self._drawings().request(request, pb, binding)
+                response.device_id = getattr(getattr(self, "_map_publications", None), "device", "") or ""
+                response.asset_revision = binding.get("map_revision") or ""
                 return response.SerializeToString(), pb.MSG_ID_DRAWING_DRAFT_RESPONSE, pb.COMP_SCHEDULER
             ok,_=self._validate_requested_map_id(request.map_id,"DrawingDraftRequest",keep_current_on_empty=False)
             if not ok:

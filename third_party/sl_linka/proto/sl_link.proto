@@ -1420,6 +1420,25 @@ message DrawingControlPoint {
   double residual_m = 5;
   string label = 6;
 }
+// Final pose remains in DrawingTransform. Rotate the automatic fit about
+// its projection of pivot_mm, then translate along the map axes.
+message DrawingAdjustment {
+  double auto_theta_deg = 1;
+  double auto_tx_m = 2;
+  double auto_ty_m = 3;
+  double delta_theta_deg = 4;
+  double delta_x_m = 5;
+  double delta_y_m = 6;
+  double pivot_x_mm = 7;
+  double pivot_y_mm = 8;
+  uint32 pivot_control = 9; // one-based, zero for drawing centre
+  double max_residual_m = 10;
+  string units = 11;
+}
+message DrawingSourceContour {
+  string drawing_ref = 1;
+  repeated double xy_mm = 2;
+}
 message DrawingTransform {
   double theta_deg = 1;
   double tx_m = 2;
@@ -1429,6 +1448,7 @@ message DrawingTransform {
   repeated DrawingControlPoint control_points = 6;
   bool scale_locked = 7;
   double measured_scale = 8;
+  DrawingAdjustment adjustment = 9;
 }
 message DrawingMapBinding {
   uint32 width = 1;
@@ -1456,6 +1476,8 @@ message DrawingLayerPayload {
   repeated PolygonRegion foundations = 2;
   // Empty selection alone must never remove a previously published layer.
   bool remove_layer = 3;
+  uint32 registration_version = 4;
+  repeated DrawingSourceContour source_contours = 5;
 }
 enum DrawingDraftOperation {
   DRAWING_CAPABILITIES = 0;
@@ -1495,6 +1517,8 @@ message DrawingDraftResponse {
   uint32 feature_version = 8;
   uint32 max_chunk_bytes = 9;
   DrawingObstacleLayerInfo layer = 10;
+  string device_id = 11;
+  string asset_revision = 12;
 }
 
 // Immutable base identity plus optimistic edit version. Required for hidden drafts.

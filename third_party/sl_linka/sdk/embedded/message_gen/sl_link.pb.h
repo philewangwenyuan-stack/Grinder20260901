@@ -1367,6 +1367,27 @@ typedef struct _sl_link_DrawingControlPoint {
     pb_callback_t label;
 } sl_link_DrawingControlPoint;
 
+/* Final pose remains in DrawingTransform. Rotate the automatic fit about
+ its projection of pivot_mm, then translate along the map axes. */
+typedef struct _sl_link_DrawingAdjustment {
+    double auto_theta_deg;
+    double auto_tx_m;
+    double auto_ty_m;
+    double delta_theta_deg;
+    double delta_x_m;
+    double delta_y_m;
+    double pivot_x_mm;
+    double pivot_y_mm;
+    uint32_t pivot_control; /* one-based, zero for drawing centre */
+    double max_residual_m;
+    pb_callback_t units;
+} sl_link_DrawingAdjustment;
+
+typedef struct _sl_link_DrawingSourceContour {
+    pb_callback_t drawing_ref;
+    pb_callback_t xy_mm;
+} sl_link_DrawingSourceContour;
+
 typedef struct _sl_link_DrawingTransform {
     double theta_deg;
     double tx_m;
@@ -1376,6 +1397,8 @@ typedef struct _sl_link_DrawingTransform {
     pb_callback_t control_points;
     bool scale_locked;
     double measured_scale;
+    bool has_adjustment;
+    sl_link_DrawingAdjustment adjustment;
 } sl_link_DrawingTransform;
 
 typedef struct _sl_link_DrawingMapBinding {
@@ -1431,6 +1454,8 @@ typedef struct _sl_link_DrawingLayerPayload {
     pb_callback_t foundations;
     /* Empty selection alone must never remove a previously published layer. */
     bool remove_layer;
+    uint32_t registration_version;
+    pb_callback_t source_contours;
 } sl_link_DrawingLayerPayload;
 
 typedef struct _sl_link_DrawingCheckItem {
@@ -1454,6 +1479,8 @@ typedef struct _sl_link_DrawingDraftResponse {
     uint32_t max_chunk_bytes;
     bool has_layer;
     sl_link_DrawingObstacleLayerInfo layer;
+    pb_callback_t device_id;
+    pb_callback_t asset_revision;
 } sl_link_DrawingDraftResponse;
 
 /* Immutable base identity plus optimistic edit version. Required for hidden drafts. */
@@ -1953,6 +1980,8 @@ extern "C" {
 
 
 
+
+
 #define sl_link_DrawingObstacleLayerInfo_status_ENUMTYPE sl_link_DrawingLayerStatus
 
 
@@ -2071,13 +2100,15 @@ extern "C" {
 #define sl_link_ControlCommand_init_default      {0, {sl_link_DiscLiftControl_init_default}}
 #define sl_link_ControlCommandResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_ControlCommand_init_default}
 #define sl_link_DrawingControlPoint_init_default {0, 0, 0, 0, 0, {{NULL}, NULL}}
-#define sl_link_DrawingTransform_init_default    {0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
+#define sl_link_DrawingAdjustment_init_default   {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}}
+#define sl_link_DrawingSourceContour_init_default {{{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_DrawingTransform_init_default    {0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, false, sl_link_DrawingAdjustment_init_default}
 #define sl_link_DrawingMapBinding_init_default   {0, 0, 0, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_DrawingObstacleLayerInfo_init_default {{{NULL}, NULL}, 0, _sl_link_DrawingLayerStatus_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_DrawingTransform_init_default, 0, false, sl_link_DrawingMapBinding_init_default}
-#define sl_link_DrawingLayerPayload_init_default {false, sl_link_DrawingObstacleLayerInfo_init_default, {{NULL}, NULL}, 0}
+#define sl_link_DrawingLayerPayload_init_default {false, sl_link_DrawingObstacleLayerInfo_init_default, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}}
 #define sl_link_DrawingDraftRequest_init_default {{{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingDraftOperation_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_default}
 #define sl_link_DrawingCheckItem_init_default    {{{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_PolygonPoint_init_default}
-#define sl_link_DrawingDraftResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, 0, false, sl_link_DrawingObstacleLayerInfo_init_default}
+#define sl_link_DrawingDraftResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, 0, false, sl_link_DrawingObstacleLayerInfo_init_default, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_MapDraftBinding_init_default     {{{NULL}, NULL}, {{NULL}, NULL}, 0}
 #define sl_link_MapDraftRequest_init_default     {{{NULL}, NULL}, _sl_link_MapDraftOperation_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default}
 #define sl_link_MapDraftResponse_init_default    {{{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default, 0, 0, 0}
@@ -2182,13 +2213,15 @@ extern "C" {
 #define sl_link_ControlCommand_init_zero         {0, {sl_link_DiscLiftControl_init_zero}}
 #define sl_link_ControlCommandResponse_init_zero {_sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_ControlCommand_init_zero}
 #define sl_link_DrawingControlPoint_init_zero    {0, 0, 0, 0, 0, {{NULL}, NULL}}
-#define sl_link_DrawingTransform_init_zero       {0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
+#define sl_link_DrawingAdjustment_init_zero      {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}}
+#define sl_link_DrawingSourceContour_init_zero   {{{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_DrawingTransform_init_zero       {0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, false, sl_link_DrawingAdjustment_init_zero}
 #define sl_link_DrawingMapBinding_init_zero      {0, 0, 0, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_DrawingObstacleLayerInfo_init_zero {{{NULL}, NULL}, 0, _sl_link_DrawingLayerStatus_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_DrawingTransform_init_zero, 0, false, sl_link_DrawingMapBinding_init_zero}
-#define sl_link_DrawingLayerPayload_init_zero    {false, sl_link_DrawingObstacleLayerInfo_init_zero, {{NULL}, NULL}, 0}
+#define sl_link_DrawingLayerPayload_init_zero    {false, sl_link_DrawingObstacleLayerInfo_init_zero, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}}
 #define sl_link_DrawingDraftRequest_init_zero    {{{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingDraftOperation_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_zero}
 #define sl_link_DrawingCheckItem_init_zero       {{{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_PolygonPoint_init_zero}
-#define sl_link_DrawingDraftResponse_init_zero   {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, 0, false, sl_link_DrawingObstacleLayerInfo_init_zero}
+#define sl_link_DrawingDraftResponse_init_zero   {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, 0, false, sl_link_DrawingObstacleLayerInfo_init_zero, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_MapDraftBinding_init_zero        {{{NULL}, NULL}, {{NULL}, NULL}, 0}
 #define sl_link_MapDraftRequest_init_zero        {{{NULL}, NULL}, _sl_link_MapDraftOperation_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero}
 #define sl_link_MapDraftResponse_init_zero       {{{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero, 0, 0, 0}
@@ -2882,6 +2915,19 @@ extern "C" {
 #define sl_link_DrawingControlPoint_map_y_m_tag  4
 #define sl_link_DrawingControlPoint_residual_m_tag 5
 #define sl_link_DrawingControlPoint_label_tag    6
+#define sl_link_DrawingAdjustment_auto_theta_deg_tag 1
+#define sl_link_DrawingAdjustment_auto_tx_m_tag  2
+#define sl_link_DrawingAdjustment_auto_ty_m_tag  3
+#define sl_link_DrawingAdjustment_delta_theta_deg_tag 4
+#define sl_link_DrawingAdjustment_delta_x_m_tag  5
+#define sl_link_DrawingAdjustment_delta_y_m_tag  6
+#define sl_link_DrawingAdjustment_pivot_x_mm_tag 7
+#define sl_link_DrawingAdjustment_pivot_y_mm_tag 8
+#define sl_link_DrawingAdjustment_pivot_control_tag 9
+#define sl_link_DrawingAdjustment_max_residual_m_tag 10
+#define sl_link_DrawingAdjustment_units_tag      11
+#define sl_link_DrawingSourceContour_drawing_ref_tag 1
+#define sl_link_DrawingSourceContour_xy_mm_tag   2
 #define sl_link_DrawingTransform_theta_deg_tag   1
 #define sl_link_DrawingTransform_tx_m_tag        2
 #define sl_link_DrawingTransform_ty_m_tag        3
@@ -2890,6 +2936,7 @@ extern "C" {
 #define sl_link_DrawingTransform_control_points_tag 6
 #define sl_link_DrawingTransform_scale_locked_tag 7
 #define sl_link_DrawingTransform_measured_scale_tag 8
+#define sl_link_DrawingTransform_adjustment_tag  9
 #define sl_link_DrawingMapBinding_width_tag      1
 #define sl_link_DrawingMapBinding_height_tag     2
 #define sl_link_DrawingMapBinding_resolution_tag 3
@@ -2925,6 +2972,8 @@ extern "C" {
 #define sl_link_DrawingLayerPayload_info_tag     1
 #define sl_link_DrawingLayerPayload_foundations_tag 2
 #define sl_link_DrawingLayerPayload_remove_layer_tag 3
+#define sl_link_DrawingLayerPayload_registration_version_tag 4
+#define sl_link_DrawingLayerPayload_source_contours_tag 5
 #define sl_link_DrawingCheckItem_level_tag       1
 #define sl_link_DrawingCheckItem_code_tag        2
 #define sl_link_DrawingCheckItem_region_id_tag   3
@@ -2940,6 +2989,8 @@ extern "C" {
 #define sl_link_DrawingDraftResponse_feature_version_tag 8
 #define sl_link_DrawingDraftResponse_max_chunk_bytes_tag 9
 #define sl_link_DrawingDraftResponse_layer_tag   10
+#define sl_link_DrawingDraftResponse_device_id_tag 11
+#define sl_link_DrawingDraftResponse_asset_revision_tag 12
 #define sl_link_MapDraftBinding_map_id_tag       1
 #define sl_link_MapDraftBinding_base_revision_tag 2
 #define sl_link_MapDraftBinding_edit_version_tag 3
@@ -4317,6 +4368,27 @@ X(a, CALLBACK, SINGULAR, STRING,   label,             6)
 #define sl_link_DrawingControlPoint_CALLBACK pb_default_field_callback
 #define sl_link_DrawingControlPoint_DEFAULT NULL
 
+#define sl_link_DrawingAdjustment_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, DOUBLE,   auto_theta_deg,    1) \
+X(a, STATIC,   SINGULAR, DOUBLE,   auto_tx_m,         2) \
+X(a, STATIC,   SINGULAR, DOUBLE,   auto_ty_m,         3) \
+X(a, STATIC,   SINGULAR, DOUBLE,   delta_theta_deg,   4) \
+X(a, STATIC,   SINGULAR, DOUBLE,   delta_x_m,         5) \
+X(a, STATIC,   SINGULAR, DOUBLE,   delta_y_m,         6) \
+X(a, STATIC,   SINGULAR, DOUBLE,   pivot_x_mm,        7) \
+X(a, STATIC,   SINGULAR, DOUBLE,   pivot_y_mm,        8) \
+X(a, STATIC,   SINGULAR, UINT32,   pivot_control,     9) \
+X(a, STATIC,   SINGULAR, DOUBLE,   max_residual_m,   10) \
+X(a, CALLBACK, SINGULAR, STRING,   units,            11)
+#define sl_link_DrawingAdjustment_CALLBACK pb_default_field_callback
+#define sl_link_DrawingAdjustment_DEFAULT NULL
+
+#define sl_link_DrawingSourceContour_FIELDLIST(X, a) \
+X(a, CALLBACK, SINGULAR, STRING,   drawing_ref,       1) \
+X(a, CALLBACK, REPEATED, DOUBLE,   xy_mm,             2)
+#define sl_link_DrawingSourceContour_CALLBACK pb_default_field_callback
+#define sl_link_DrawingSourceContour_DEFAULT NULL
+
 #define sl_link_DrawingTransform_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, DOUBLE,   theta_deg,         1) \
 X(a, STATIC,   SINGULAR, DOUBLE,   tx_m,              2) \
@@ -4325,10 +4397,12 @@ X(a, STATIC,   SINGULAR, DOUBLE,   scale,             4) \
 X(a, STATIC,   SINGULAR, DOUBLE,   rms_m,             5) \
 X(a, CALLBACK, REPEATED, MESSAGE,  control_points,    6) \
 X(a, STATIC,   SINGULAR, BOOL,     scale_locked,      7) \
-X(a, STATIC,   SINGULAR, DOUBLE,   measured_scale,    8)
+X(a, STATIC,   SINGULAR, DOUBLE,   measured_scale,    8) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  adjustment,        9)
 #define sl_link_DrawingTransform_CALLBACK pb_default_field_callback
 #define sl_link_DrawingTransform_DEFAULT NULL
 #define sl_link_DrawingTransform_control_points_MSGTYPE sl_link_DrawingControlPoint
+#define sl_link_DrawingTransform_adjustment_MSGTYPE sl_link_DrawingAdjustment
 
 #define sl_link_DrawingMapBinding_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   width,             1) \
@@ -4360,11 +4434,14 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  binding,           9)
 #define sl_link_DrawingLayerPayload_FIELDLIST(X, a) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  info,              1) \
 X(a, CALLBACK, REPEATED, MESSAGE,  foundations,       2) \
-X(a, STATIC,   SINGULAR, BOOL,     remove_layer,      3)
+X(a, STATIC,   SINGULAR, BOOL,     remove_layer,      3) \
+X(a, STATIC,   SINGULAR, UINT32,   registration_version,   4) \
+X(a, CALLBACK, REPEATED, MESSAGE,  source_contours,   5)
 #define sl_link_DrawingLayerPayload_CALLBACK pb_default_field_callback
 #define sl_link_DrawingLayerPayload_DEFAULT NULL
 #define sl_link_DrawingLayerPayload_info_MSGTYPE sl_link_DrawingObstacleLayerInfo
 #define sl_link_DrawingLayerPayload_foundations_MSGTYPE sl_link_PolygonRegion
+#define sl_link_DrawingLayerPayload_source_contours_MSGTYPE sl_link_DrawingSourceContour
 
 #define sl_link_DrawingDraftRequest_FIELDLIST(X, a) \
 X(a, CALLBACK, SINGULAR, STRING,   request_id,        1) \
@@ -4402,7 +4479,9 @@ X(a, STATIC,   SINGULAR, BOOL,     complete,          6) \
 X(a, CALLBACK, REPEATED, MESSAGE,  checks,            7) \
 X(a, STATIC,   SINGULAR, UINT32,   feature_version,   8) \
 X(a, STATIC,   SINGULAR, UINT32,   max_chunk_bytes,   9) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  layer,            10)
+X(a, STATIC,   OPTIONAL, MESSAGE,  layer,            10) \
+X(a, CALLBACK, SINGULAR, STRING,   device_id,        11) \
+X(a, CALLBACK, SINGULAR, STRING,   asset_revision,   12)
 #define sl_link_DrawingDraftResponse_CALLBACK pb_default_field_callback
 #define sl_link_DrawingDraftResponse_DEFAULT NULL
 #define sl_link_DrawingDraftResponse_checks_MSGTYPE sl_link_DrawingCheckItem
@@ -4577,6 +4656,8 @@ extern const pb_msgdesc_t sl_link_ManualDriveControl_msg;
 extern const pb_msgdesc_t sl_link_ControlCommand_msg;
 extern const pb_msgdesc_t sl_link_ControlCommandResponse_msg;
 extern const pb_msgdesc_t sl_link_DrawingControlPoint_msg;
+extern const pb_msgdesc_t sl_link_DrawingAdjustment_msg;
+extern const pb_msgdesc_t sl_link_DrawingSourceContour_msg;
 extern const pb_msgdesc_t sl_link_DrawingTransform_msg;
 extern const pb_msgdesc_t sl_link_DrawingMapBinding_msg;
 extern const pb_msgdesc_t sl_link_DrawingObstacleLayerInfo_msg;
@@ -4690,6 +4771,8 @@ extern const pb_msgdesc_t sl_link_LogArchiveResponse_msg;
 #define sl_link_ControlCommand_fields &sl_link_ControlCommand_msg
 #define sl_link_ControlCommandResponse_fields &sl_link_ControlCommandResponse_msg
 #define sl_link_DrawingControlPoint_fields &sl_link_DrawingControlPoint_msg
+#define sl_link_DrawingAdjustment_fields &sl_link_DrawingAdjustment_msg
+#define sl_link_DrawingSourceContour_fields &sl_link_DrawingSourceContour_msg
 #define sl_link_DrawingTransform_fields &sl_link_DrawingTransform_msg
 #define sl_link_DrawingMapBinding_fields &sl_link_DrawingMapBinding_msg
 #define sl_link_DrawingObstacleLayerInfo_fields &sl_link_DrawingObstacleLayerInfo_msg
@@ -4780,6 +4863,8 @@ extern const pb_msgdesc_t sl_link_LogArchiveResponse_msg;
 /* sl_link_ChannelSessionResponse_size depends on runtime parameters */
 /* sl_link_ControlCommandResponse_size depends on runtime parameters */
 /* sl_link_DrawingControlPoint_size depends on runtime parameters */
+/* sl_link_DrawingAdjustment_size depends on runtime parameters */
+/* sl_link_DrawingSourceContour_size depends on runtime parameters */
 /* sl_link_DrawingTransform_size depends on runtime parameters */
 /* sl_link_DrawingMapBinding_size depends on runtime parameters */
 /* sl_link_DrawingObstacleLayerInfo_size depends on runtime parameters */

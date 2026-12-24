@@ -66,6 +66,70 @@ def _intersects(a, b, c, d):
     return on(a, b, c) or on(a, b, d) or on(c, d, a) or on(c, d, b)
 
 
+def _crossing(points):
+    n = len(points)
+    edges = []
+    for i, (x, y) in enumerate(points):
+        u, v = points[(i+1) % n]
+        edges.append((min(x,u), max(x,u), min(y,v), max(y,v), i))
+    active = []
+    for left, right, bottom, top, i in sorted(edges):
+        active = [edge for edge in active if edge[0] >= left-1e-9]
+        for _, low, high, j in active:
+            if high < bottom-1e-9 or low > top+1e-9 or abs(i-j) in (1, n-1):
+                continue
+            if _intersects(points[i], points[(i+1)%n], points[j], points[(j+1)%n]):
+                return True
+        active.append((right, bottom, top, i))
+    return False
+
+
+def _consistent_fit(payload, source, target, predicted, rotation, measured, dot, cross):
+    fit = payload["info"]["transform"]
+    adj = fit.get("adjustment", {})
+    if adj.get("units") not in ("MILLIMETRES","CENTIMETRES","METRES","INCHES","FEET"):
+        return False
+    def matches(actual, expected):
+        return bool(np.all(np.isfinite(actual)) and np.all(np.abs(np.asarray(actual)-expected) <= 1e-6))
+
+    theta = math.atan2(cross, dot)
+    auto = np.array([[math.cos(theta), -math.sin(theta)], [math.sin(theta), math.cos(theta)]])
+    scale = 1.0 if fit.get("scale_locked") else measured
+    offset = target.mean(axis=0) - auto.dot(source.mean(axis=0))*scale
+    shift = np.array([float(fit.get(k, 0)) for k in ("tx_m", "ty_m")])
+    pivot = np.array([float(adj.get(k, 0)) for k in ("pivot_x_mm", "pivot_y_mm")])/1000
+    index = int(adj.get("pivot_control", 0))
+    if index and (not 1 <= index <= len(source) or not matches(pivot, source[index-1])):
+        return False
+    delta = (rotation-auto).dot(pivot)*scale + shift-offset
+    errors = np.linalg.norm(predicted-target, axis=1)
+    actual = [float(adj.get(k, 0)) for k in ("auto_theta_deg", "auto_tx_m", "auto_ty_m",
+              "delta_theta_deg", "delta_x_m", "delta_y_m", "max_residual_m")]
+    actual.extend(float(fit.get(k, 0)) for k in ("scale", "measured_scale", "rms_m"))
+    expected = [math.degrees(theta), *offset, float(fit.get("theta_deg",0))-math.degrees(theta),
+                *delta, max(errors), scale, measured, math.sqrt(np.mean(errors**2))]
+    return matches(actual, expected) and matches(
+        [float(p.get("residual_m",0)) for p in fit["control_points"]], errors)
+
+
+def _consistent_contours(payload, rotation, scale, shift):
+    contours = payload.get("source_contours", [])
+    if len(contours) != len(payload.get("foundations", [])):
+        return False
+    by_ref = {c.get("drawing_ref"): c.get("xy_mm", []) for c in contours}
+    for region in payload.get("foundations", []):
+        ref = region.get("drawing_ref")
+        xy = by_ref.pop(ref, [])
+        points = region.get("points", [])
+        if not ref or not 3 <= len(points) <= 2048 or len(xy) != 2*len(points):
+            return False
+        world = np.asarray(xy, dtype=float).reshape(-1,2).dot(rotation.T)*(scale/1000)+shift
+        wire = np.asarray([(float(p.get("x",0)), float(p.get("y",0))) for p in points])
+        if not np.isfinite(world).all() or not np.allclose(world, wire, atol=1e-6, rtol=1.2e-7):
+            return False
+    return True
+
+
 def validate_payload(payload, binding, pose=None):
     checks = []
     def add(level, code, message, region_id="", position=None):
@@ -74,8 +138,15 @@ def validate_payload(payload, binding, pose=None):
             item["position"] = dict(x=float(position[0]), y=float(position[1]))
         checks.append(item)
     info = payload.get("info", {})
+    version = payload.get("registration_version", 0)
+    if version not in (0,1,2) or (version != 2 and
+            ("adjustment" in info.get("transform", {}) or payload.get("source_contours"))):
+        add("error", "REGISTRATION_VERSION", "不支持的图纸配准版本")
+        return checks
+    if version == 2 and info.get("binding", {}).get("map_revision","") != binding.get("map_revision",""):
+        add("error", "MAP_CHANGED", "底图版本已变化，请刷新后重试")
     if payload.get("remove_layer", False):
-        if payload.get("foundations"):
+        if payload.get("foundations") or payload.get("source_contours"):
             add("error", "REMOVE_WITH_GEOMETRY", "移除图纸层不能同时提交地基")
         if not same_geometry(info.get("binding", {}), binding):
             add("error", "MAP_CHANGED", "地图已变化，请刷新后移除图纸层")
@@ -111,6 +182,12 @@ def validate_payload(payload, binding, pose=None):
             rms_actual=math.sqrt(float(np.mean(np.sum((predicted-target)**2,axis=1))))
             if not .995<=measured_actual<=1.005 or rms_actual>.20 or rms_actual>rms+1e-4:
                 add("error","REGISTRATION","控制点复核与所提交配准结果不一致")
+            if version == 2:
+                if not _consistent_fit(payload, source, target, predicted, rotation, measured_actual, dot, cross):
+                    add("error", "FINAL_FIT", "自动解算、微调量或控制点残差与最终配准不一致")
+                shift = np.asarray([float(transform.get(k, 0)) for k in ("tx_m", "ty_m")])
+                if not _consistent_contours(payload, rotation, scale, shift):
+                    add("error", "FINAL_CONTOUR", "原图轮廓与最终地基坐标不一致")
     if not same_geometry(info.get("binding", {}), binding):
         add("error", "MAP_CHANGED", "地图底图或坐标几何已变化，请重新对齐")
     foundations = payload.get("foundations", [])
@@ -146,17 +223,7 @@ def validate_payload(payload, binding, pose=None):
         area = abs(sum(points[i][0]*points[(i+1)%n][1]-points[(i+1)%n][0]*points[i][1] for i in range(n)))*0.5
         if area < 0.01:
             add("error", "AREA", "地基面积小于0.01平方米", rid)
-        crossing = False
-        for i in range(n):
-            for j in range(i+1, n):
-                if j == i+1 or i == 0 and j == n-1:
-                    continue
-                if _intersects(points[i], points[(i+1)%n], points[j], points[(j+1)%n]):
-                    crossing = True
-                    break
-            if crossing:
-                break
-        if crossing:
+        if _crossing(points):
             add("error", "SELF_INTERSECTION", "地基边界自相交", rid)
         poly = np.asarray(points, dtype=np.float32)
         rect = np.asarray([(x0,y0),(x1,y0),(x1,y1),(x0,y1)], dtype=np.float32)
@@ -172,6 +239,39 @@ def validate_payload(payload, binding, pose=None):
         if pose is not None and int(region.get("drawing_action", 0)) == 0 and cv2.pointPolygonTest(poly, tuple(pose), True) >= -margin:
             add("error", "ROBOT_INSIDE", "机器人位于地基或额外安全间距内", rid, pose)
     return checks
+
+
+def expansion_candidate(layer, parent, child, proof):
+    """Create an uncommitted review candidate. Proof must come from the map publisher."""
+    old, new = parent.get("map_revision"), child.get("map_revision")
+    info = layer.get("info", {})
+    if (not old or not new or old == new or not proof or proof.get("fixed_world") is not True
+            or proof.get("parent") != old or proof.get("child") != new
+            or info.get("status") != 1 or layer.get("pending") or layer.get("registration_version") != 2
+            or info.get("binding", {}).get("map_revision") != old
+            or not same_geometry(info["binding"], parent) or child.get("frame_id") != parent.get("frame_id")
+            or child.get("heading_deg",0) != parent.get("heading_deg",0)
+            or child.get("heading_deg",0) != 0 or child.get("resolution") != parent.get("resolution")):
+        raise ValueError("扩图坐标或版本无法验证，图纸待复核")
+    x, y = child["origin_x"], child["origin_y"]
+    right = x+child["width"]*child["resolution"]
+    top = y+child["height"]*child["resolution"]
+    def inside(px, py, margin=0):
+        if not (x+margin <= px <= right-margin and y+margin <= py <= top-margin):
+            raise ValueError("扩图未覆盖原范围、控制点或地基，图纸待复核")
+    inside(parent["origin_x"], parent["origin_y"])
+    inside(parent["origin_x"]+parent["width"]*parent["resolution"],
+           parent["origin_y"]+parent["height"]*parent["resolution"])
+    for p in info["transform"]["control_points"]:
+        inside(p.get("map_x_m",0), p.get("map_y_m",0))
+    for r in layer.get("foundations", []):
+        for p in r.get("points", []):
+            inside(p.get("x",0), p.get("y",0), r.get("inflation_m",0)+r.get("geometry_error_m",0))
+    draft = {k:deepcopy(layer[k]) for k in ("registration_version","info","foundations","source_contours")}
+    draft["info"].update(binding=deepcopy(child), status=2, stale_reason="扩图继承待确认")
+    if any(c["level"] == "error" for c in validate_payload(draft, child)):
+        raise ValueError("扩图配准校验失败，图纸待复核")
+    return draft
 
 
 def planning_foundations(regions):
@@ -190,20 +290,25 @@ def foundation_mask(shape, map_info, regions):
     if not math.isfinite(resolution) or resolution <= 0:
         raise ValueError("invalid map resolution")
     origin = np.asarray([map_info["origin_x"], map_info["origin_y"]], dtype=np.float64)
+    groups = {}
     for r in regions:
         if not r.get("enabled", True) or int(r.get("drawing_action", 0)) == 1:
             continue
-        world = np.asarray([(p["x"],p["y"]) for p in r.get("points", [])], dtype=np.float64)
+        world = np.asarray([(p.get("x",0),p.get("y",0)) for p in r.get("points", [])], dtype=np.float64)
         if len(world) < 3 or not np.isfinite(world).all():
             raise ValueError("invalid foundation polygon")
         pixels = np.rint((world-origin)/resolution)
         if np.abs(pixels).max() > 2**29:
             raise ValueError("foundation coordinates outside raster range")
-        region_mask = np.zeros(shape, dtype=np.uint8)
-        cv2.fillPoly(region_mask, [pixels.astype(np.int32)], 1)
         # Include curve approximation and a cell's diagonal for raster rounding.
         margin = max(0, float(r.get("inflation_m", 0))) + max(0, float(r.get("geometry_error_m", 0)))
         radius = int(math.ceil(margin/resolution)) + 1
+        groups.setdefault(radius, []).append(pixels.astype(np.int32))
+    # Distance to the union is the minimum distance to any member.
+    for radius, polygons in groups.items():
+        region_mask = np.zeros(shape, dtype=np.uint8)
+        for polygon in polygons:
+            cv2.fillPoly(region_mask, [polygon], 1)
         if not np.any(region_mask):
             continue
         # Linear memory even with a very fine map resolution or large margin.
@@ -400,7 +505,7 @@ class DrawingStore:
         return item
 
     def request(self, request, pb, binding, pose=None):
-        response=pb.DrawingDraftResponse(request_id=request.request_id, feature_version=1,max_chunk_bytes=MAX_CHUNK)
+        response=pb.DrawingDraftResponse(request_id=request.request_id, feature_version=2,max_chunk_bytes=MAX_CHUNK)
         try:
             with self.lock:
                 now=time.monotonic()
@@ -452,6 +557,7 @@ class DrawingStore:
                         raise ValueError("图纸数据校验失败")
                     payload=pb.DrawingLayerPayload();payload.ParseFromString(data)
                     value=as_dict(payload)
+                    self._check_format(self._get(map_id), value)
                     checks=validate_payload(value,binding,pose)
                     for check in checks:
                         ParseDict(check,response.checks.add())
@@ -480,6 +586,26 @@ class DrawingStore:
             response.result=pb.RESULT_INVALID_PARAM;response.message=str(exc);response.complete=False
             return response
 
+    @staticmethod
+    def _check_format(current, payload):
+        if current.get("registration_version") == 2 and payload.get("registration_version") != 2:
+            raise ValueError("图纸已升级，请使用支持微调的新版 APP")
+
+    def _archive(self, map_id, layer):
+        if not self.root or not layer.get("info", {}).get("version"):
+            return
+        snapshot = {k:v for k,v in layer.items() if k != "pending"}
+        data = json.dumps(snapshot, ensure_ascii=False, allow_nan=False, sort_keys=True).encode()
+        folder = os.path.join(self.root, "revisions", os.path.basename(self._path(map_id))[:-5])
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "%s-%s.json" % (snapshot["info"]["version"], hashlib.sha256(data).hexdigest()))
+        if not os.path.exists(path):
+            with open(path+".tmp", "wb") as out:
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(path+".tmp", path)
+
     def prepare_save(self, source_map_id, target_map_id, draft_id, version, binding, request_id):
         with self.lock:
             current=self._get(target_map_id)
@@ -491,6 +617,8 @@ class DrawingStore:
                     raise ValueError("待提交图纸的地图几何已变化，请重新对齐")
                 return None
             draft=self.draft(source_map_id,draft_id,version,binding)
+            self._check_format(current, draft["payload"])
+            self._archive(target_map_id, current)
             value=deepcopy(current)
             value["pending"]=dict(source_map_id=source_map_id,draft_id=draft_id,payload=draft["payload"],request_id=request_id,version=version)
             self._write(target_map_id,value)
@@ -511,5 +639,8 @@ class DrawingStore:
                 region.update(source="drawing",subtype="foundation",layer_version=version,enabled=int(region.get("drawing_action",0))==0)
             response.request_id=pending["request_id"];response.drawing_layer_version=version
             payload.update(last_request_id=pending["request_id"],last_response=base64.b64encode(response.SerializeToString()).decode("ascii"))
+            self._check_format(current, payload)
+            self._archive(map_id, payload)
             self._write(map_id,payload)
+            self.forget_tasks()
             self.drafts.pop(pending["draft_id"],None)

@@ -269,3 +269,107 @@ def test_selecting_another_task_revokes_previous_task_bypass():
     store.authorize('map-one','task-b',True,1,changed)
     with pytest.raises(ValueError):store.effective('map-one','task-a',changed)
     assert store.effective('map-one','task-b',changed)[0]==[]
+
+
+def adjusted_payload(dx=.05):
+    data = payload()
+    data["registration_version"] = 2
+    fit = data["info"]["transform"]
+    fit.update(tx_m=dx, rms_m=dx, adjustment=dict(units="MILLIMETRES", pivot_control=1,
+               delta_x_m=dx, max_residual_m=dx))
+    for p in fit["control_points"]:
+        p["residual_m"] = dx
+    region = data["foundations"][0]
+    region["drawing_ref"] = "manual:1"
+    data["source_contours"] = [dict(drawing_ref="manual:1", xy_mm=[
+        p[k]*1000 for p in region["points"] for k in ("x","y")])]
+    for p in region["points"]:
+        p["x"] += dx
+    return data
+
+
+@pytest.mark.parametrize("dx,level", [(.10,None),(.10001,"warning"),(.20,"warning"),(.20001,"error")])
+def test_final_registration_limits(dx,level):
+    checks = validate_payload(adjusted_payload(dx),binding())
+    assert [c["level"] for c in checks if c["code"]=="REGISTRATION"][:1] == ([level] if level else [])
+    assert (dx > .2) == any(c["level"]=="error" for c in checks)
+
+
+@pytest.mark.parametrize("field", ["auto_tx_m","delta_x_m","pivot_x_mm","max_residual_m","residual_m","vertex","units"])
+def test_final_registration_rejects_inconsistent_fields(field):
+    data = adjusted_payload()
+    fit = data["info"]["transform"]
+    if field == "vertex":
+        data["foundations"][0]["points"][1]["x"] += .01
+    elif field == "residual_m":
+        fit["control_points"][1][field] = 0
+    else:
+        fit["adjustment"][field] = "" if field=="units" else .5
+    assert any(c["level"]=="error" for c in validate_payload(data,binding()))
+
+
+def test_adjusted_round_trip_old_writer_and_expansion(tmp_path):
+    from grinder_scheduler.drawing_obstacles import expansion_candidate
+    store = DrawingStore(str(tmp_path))
+    assert upload(store,adjusted_payload()).draft_version == 1
+    commit(store)
+    restored = DrawingStore(str(tmp_path))
+    layer = restored.layer("map-one",binding())
+    assert layer["info"]["transform"]["tx_m"] == .05
+    assert list(tmp_path.glob("drawing_layers/revisions/*/1-*.json"))
+    assert upload(restored,payload(),expected=1).result == pb.RESULT_INVALID_PARAM
+    child = dict(binding(),origin_x=-2.,width=120,map_revision="raw-two")
+    proof = dict(fixed_world=True,parent="raw-one",child="raw-two")
+    draft = expansion_candidate(layer,binding(),child,proof)
+    assert draft["info"]["binding"]==child and draft["info"]["status"]==2
+    assert draft["info"]["transform"]==layer["info"]["transform"]
+    assert layer["info"]["binding"]["map_revision"]=="raw-one"
+    assert "last_request_id" not in draft
+    for invalid in (dict(proof,fixed_world=False),dict(proof,child="other")):
+        with pytest.raises(ValueError):
+            expansion_candidate(layer,binding(),child,invalid)
+    with pytest.raises(ValueError):
+        expansion_candidate(layer,binding(),dict(child,width=99),proof)
+
+
+def test_final_rotation_about_nonzero_anchor():
+    data = adjusted_payload(.01)
+    fit = data["info"]["transform"]
+    adj = fit["adjustment"]
+    # Rotate about P2, then translate along map X. Keep measured map points unchanged.
+    theta = np.radians(.1)
+    rotation = np.array([[np.cos(theta),-np.sin(theta)],[np.sin(theta),np.cos(theta)]])
+    pivot = np.array([9.,0.])
+    shift = pivot-rotation.dot(pivot)+[.01,0.]
+    fit.update(theta_deg=.1,tx_m=shift[0],ty_m=shift[1])
+    errors = []
+    for p in fit["control_points"]:
+        position = np.array([p["map_x_m"],p["map_y_m"]])
+        p["residual_m"] = np.linalg.norm(rotation.dot(position)+shift-position)
+        errors.append(p["residual_m"])
+    fit["rms_m"] = np.sqrt(np.mean(np.square(errors)))
+    adj.update(delta_theta_deg=.1,pivot_control=2,pivot_x_mm=9000.,max_residual_m=max(errors))
+    for p in data["foundations"][0]["points"]:
+        p["x"],p["y"] = rotation.dot([p["x"]-.01,p["y"]])+shift
+    assert upload(DrawingStore(),data).draft_version==1
+    adj["delta_theta_deg"]=-.1
+    assert upload(DrawingStore(),data).result==pb.RESULT_INVALID_PARAM
+
+
+def test_geometry_parity():
+    from grinder_scheduler.drawing_obstacles import _intersects, _crossing
+    rng = np.random.default_rng(5)
+    for points in [[(-1,0),(1,0),(1,1),(0,0)], [(0,0),(2,0),(3,0),(1,0)]] + [
+            rng.normal(size=(n,2)).tolist() for n in range(3,64)]:
+        n = len(points)
+        assert _crossing(points)==any(_intersects(points[i],points[(i+1)%n],points[j],points[(j+1)%n])
+            for i in range(n) for j in range(i+2,n) if (i,j)!=(0,n-1))
+    regions = []
+    for x,radius in [(-4,.2),(5,.3),(5.5,.3),(5.1,.1),(0,.0)]:
+        region = payload()["foundations"][0]
+        region["inflation_m"]=radius
+        for p in region["points"]:
+            p["x"]+=x
+        regions.append(region)
+    separate = np.maximum.reduce([foundation_mask((100,100),binding(),[r]) for r in regions])
+    np.testing.assert_array_equal(separate,foundation_mask((100,100),binding(),regions))

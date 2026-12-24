@@ -90209,6 +90209,1403 @@ public final class SlLink {
     }
   }
 
+  public interface DrawingAdjustmentOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.DrawingAdjustment)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>double auto_theta_deg = 1;</code>
+     * @return The autoThetaDeg.
+     */
+    double getAutoThetaDeg();
+
+    /**
+     * <code>double auto_tx_m = 2;</code>
+     * @return The autoTxM.
+     */
+    double getAutoTxM();
+
+    /**
+     * <code>double auto_ty_m = 3;</code>
+     * @return The autoTyM.
+     */
+    double getAutoTyM();
+
+    /**
+     * <code>double delta_theta_deg = 4;</code>
+     * @return The deltaThetaDeg.
+     */
+    double getDeltaThetaDeg();
+
+    /**
+     * <code>double delta_x_m = 5;</code>
+     * @return The deltaXM.
+     */
+    double getDeltaXM();
+
+    /**
+     * <code>double delta_y_m = 6;</code>
+     * @return The deltaYM.
+     */
+    double getDeltaYM();
+
+    /**
+     * <code>double pivot_x_mm = 7;</code>
+     * @return The pivotXMm.
+     */
+    double getPivotXMm();
+
+    /**
+     * <code>double pivot_y_mm = 8;</code>
+     * @return The pivotYMm.
+     */
+    double getPivotYMm();
+
+    /**
+     * <pre>
+     * one-based, zero for drawing centre
+     * </pre>
+     *
+     * <code>uint32 pivot_control = 9;</code>
+     * @return The pivotControl.
+     */
+    int getPivotControl();
+
+    /**
+     * <code>double max_residual_m = 10;</code>
+     * @return The maxResidualM.
+     */
+    double getMaxResidualM();
+
+    /**
+     * <code>string units = 11;</code>
+     * @return The units.
+     */
+    java.lang.String getUnits();
+    /**
+     * <code>string units = 11;</code>
+     * @return The bytes for units.
+     */
+    com.google.protobuf.ByteString
+        getUnitsBytes();
+  }
+  /**
+   * <pre>
+   * Final pose remains in DrawingTransform. Rotate the automatic fit about
+   * its projection of pivot_mm, then translate along the map axes.
+   * </pre>
+   *
+   * Protobuf type {@code sl_link.DrawingAdjustment}
+   */
+  public  static final class DrawingAdjustment extends
+      com.google.protobuf.GeneratedMessageLite<
+          DrawingAdjustment, DrawingAdjustment.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.DrawingAdjustment)
+      DrawingAdjustmentOrBuilder {
+    private DrawingAdjustment() {
+      units_ = "";
+    }
+    public static final int AUTO_THETA_DEG_FIELD_NUMBER = 1;
+    private double autoThetaDeg_;
+    /**
+     * <code>double auto_theta_deg = 1;</code>
+     * @return The autoThetaDeg.
+     */
+    @java.lang.Override
+    public double getAutoThetaDeg() {
+      return autoThetaDeg_;
+    }
+    /**
+     * <code>double auto_theta_deg = 1;</code>
+     * @param value The autoThetaDeg to set.
+     */
+    private void setAutoThetaDeg(double value) {
+
+      autoThetaDeg_ = value;
+    }
+    /**
+     * <code>double auto_theta_deg = 1;</code>
+     */
+    private void clearAutoThetaDeg() {
+
+      autoThetaDeg_ = 0D;
+    }
+
+    public static final int AUTO_TX_M_FIELD_NUMBER = 2;
+    private double autoTxM_;
+    /**
+     * <code>double auto_tx_m = 2;</code>
+     * @return The autoTxM.
+     */
+    @java.lang.Override
+    public double getAutoTxM() {
+      return autoTxM_;
+    }
+    /**
+     * <code>double auto_tx_m = 2;</code>
+     * @param value The autoTxM to set.
+     */
+    private void setAutoTxM(double value) {
+
+      autoTxM_ = value;
+    }
+    /**
+     * <code>double auto_tx_m = 2;</code>
+     */
+    private void clearAutoTxM() {
+
+      autoTxM_ = 0D;
+    }
+
+    public static final int AUTO_TY_M_FIELD_NUMBER = 3;
+    private double autoTyM_;
+    /**
+     * <code>double auto_ty_m = 3;</code>
+     * @return The autoTyM.
+     */
+    @java.lang.Override
+    public double getAutoTyM() {
+      return autoTyM_;
+    }
+    /**
+     * <code>double auto_ty_m = 3;</code>
+     * @param value The autoTyM to set.
+     */
+    private void setAutoTyM(double value) {
+
+      autoTyM_ = value;
+    }
+    /**
+     * <code>double auto_ty_m = 3;</code>
+     */
+    private void clearAutoTyM() {
+
+      autoTyM_ = 0D;
+    }
+
+    public static final int DELTA_THETA_DEG_FIELD_NUMBER = 4;
+    private double deltaThetaDeg_;
+    /**
+     * <code>double delta_theta_deg = 4;</code>
+     * @return The deltaThetaDeg.
+     */
+    @java.lang.Override
+    public double getDeltaThetaDeg() {
+      return deltaThetaDeg_;
+    }
+    /**
+     * <code>double delta_theta_deg = 4;</code>
+     * @param value The deltaThetaDeg to set.
+     */
+    private void setDeltaThetaDeg(double value) {
+
+      deltaThetaDeg_ = value;
+    }
+    /**
+     * <code>double delta_theta_deg = 4;</code>
+     */
+    private void clearDeltaThetaDeg() {
+
+      deltaThetaDeg_ = 0D;
+    }
+
+    public static final int DELTA_X_M_FIELD_NUMBER = 5;
+    private double deltaXM_;
+    /**
+     * <code>double delta_x_m = 5;</code>
+     * @return The deltaXM.
+     */
+    @java.lang.Override
+    public double getDeltaXM() {
+      return deltaXM_;
+    }
+    /**
+     * <code>double delta_x_m = 5;</code>
+     * @param value The deltaXM to set.
+     */
+    private void setDeltaXM(double value) {
+
+      deltaXM_ = value;
+    }
+    /**
+     * <code>double delta_x_m = 5;</code>
+     */
+    private void clearDeltaXM() {
+
+      deltaXM_ = 0D;
+    }
+
+    public static final int DELTA_Y_M_FIELD_NUMBER = 6;
+    private double deltaYM_;
+    /**
+     * <code>double delta_y_m = 6;</code>
+     * @return The deltaYM.
+     */
+    @java.lang.Override
+    public double getDeltaYM() {
+      return deltaYM_;
+    }
+    /**
+     * <code>double delta_y_m = 6;</code>
+     * @param value The deltaYM to set.
+     */
+    private void setDeltaYM(double value) {
+
+      deltaYM_ = value;
+    }
+    /**
+     * <code>double delta_y_m = 6;</code>
+     */
+    private void clearDeltaYM() {
+
+      deltaYM_ = 0D;
+    }
+
+    public static final int PIVOT_X_MM_FIELD_NUMBER = 7;
+    private double pivotXMm_;
+    /**
+     * <code>double pivot_x_mm = 7;</code>
+     * @return The pivotXMm.
+     */
+    @java.lang.Override
+    public double getPivotXMm() {
+      return pivotXMm_;
+    }
+    /**
+     * <code>double pivot_x_mm = 7;</code>
+     * @param value The pivotXMm to set.
+     */
+    private void setPivotXMm(double value) {
+
+      pivotXMm_ = value;
+    }
+    /**
+     * <code>double pivot_x_mm = 7;</code>
+     */
+    private void clearPivotXMm() {
+
+      pivotXMm_ = 0D;
+    }
+
+    public static final int PIVOT_Y_MM_FIELD_NUMBER = 8;
+    private double pivotYMm_;
+    /**
+     * <code>double pivot_y_mm = 8;</code>
+     * @return The pivotYMm.
+     */
+    @java.lang.Override
+    public double getPivotYMm() {
+      return pivotYMm_;
+    }
+    /**
+     * <code>double pivot_y_mm = 8;</code>
+     * @param value The pivotYMm to set.
+     */
+    private void setPivotYMm(double value) {
+
+      pivotYMm_ = value;
+    }
+    /**
+     * <code>double pivot_y_mm = 8;</code>
+     */
+    private void clearPivotYMm() {
+
+      pivotYMm_ = 0D;
+    }
+
+    public static final int PIVOT_CONTROL_FIELD_NUMBER = 9;
+    private int pivotControl_;
+    /**
+     * <pre>
+     * one-based, zero for drawing centre
+     * </pre>
+     *
+     * <code>uint32 pivot_control = 9;</code>
+     * @return The pivotControl.
+     */
+    @java.lang.Override
+    public int getPivotControl() {
+      return pivotControl_;
+    }
+    /**
+     * <pre>
+     * one-based, zero for drawing centre
+     * </pre>
+     *
+     * <code>uint32 pivot_control = 9;</code>
+     * @param value The pivotControl to set.
+     */
+    private void setPivotControl(int value) {
+
+      pivotControl_ = value;
+    }
+    /**
+     * <pre>
+     * one-based, zero for drawing centre
+     * </pre>
+     *
+     * <code>uint32 pivot_control = 9;</code>
+     */
+    private void clearPivotControl() {
+
+      pivotControl_ = 0;
+    }
+
+    public static final int MAX_RESIDUAL_M_FIELD_NUMBER = 10;
+    private double maxResidualM_;
+    /**
+     * <code>double max_residual_m = 10;</code>
+     * @return The maxResidualM.
+     */
+    @java.lang.Override
+    public double getMaxResidualM() {
+      return maxResidualM_;
+    }
+    /**
+     * <code>double max_residual_m = 10;</code>
+     * @param value The maxResidualM to set.
+     */
+    private void setMaxResidualM(double value) {
+
+      maxResidualM_ = value;
+    }
+    /**
+     * <code>double max_residual_m = 10;</code>
+     */
+    private void clearMaxResidualM() {
+
+      maxResidualM_ = 0D;
+    }
+
+    public static final int UNITS_FIELD_NUMBER = 11;
+    private java.lang.String units_;
+    /**
+     * <code>string units = 11;</code>
+     * @return The units.
+     */
+    @java.lang.Override
+    public java.lang.String getUnits() {
+      return units_;
+    }
+    /**
+     * <code>string units = 11;</code>
+     * @return The bytes for units.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getUnitsBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(units_);
+    }
+    /**
+     * <code>string units = 11;</code>
+     * @param value The units to set.
+     */
+    private void setUnits(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      units_ = value;
+    }
+    /**
+     * <code>string units = 11;</code>
+     */
+    private void clearUnits() {
+
+      units_ = getDefaultInstance().getUnits();
+    }
+    /**
+     * <code>string units = 11;</code>
+     * @param value The bytes for units to set.
+     */
+    private void setUnitsBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      units_ = value.toStringUtf8();
+
+    }
+
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.DrawingAdjustment parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.DrawingAdjustment parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.DrawingAdjustment parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.DrawingAdjustment prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Final pose remains in DrawingTransform. Rotate the automatic fit about
+     * its projection of pivot_mm, then translate along the map axes.
+     * </pre>
+     *
+     * Protobuf type {@code sl_link.DrawingAdjustment}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.DrawingAdjustment, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.DrawingAdjustment)
+        sl_link.SlLink.DrawingAdjustmentOrBuilder {
+      // Construct using sl_link.SlLink.DrawingAdjustment.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>double auto_theta_deg = 1;</code>
+       * @return The autoThetaDeg.
+       */
+      @java.lang.Override
+      public double getAutoThetaDeg() {
+        return instance.getAutoThetaDeg();
+      }
+      /**
+       * <code>double auto_theta_deg = 1;</code>
+       * @param value The autoThetaDeg to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAutoThetaDeg(double value) {
+        copyOnWrite();
+        instance.setAutoThetaDeg(value);
+        return this;
+      }
+      /**
+       * <code>double auto_theta_deg = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAutoThetaDeg() {
+        copyOnWrite();
+        instance.clearAutoThetaDeg();
+        return this;
+      }
+
+      /**
+       * <code>double auto_tx_m = 2;</code>
+       * @return The autoTxM.
+       */
+      @java.lang.Override
+      public double getAutoTxM() {
+        return instance.getAutoTxM();
+      }
+      /**
+       * <code>double auto_tx_m = 2;</code>
+       * @param value The autoTxM to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAutoTxM(double value) {
+        copyOnWrite();
+        instance.setAutoTxM(value);
+        return this;
+      }
+      /**
+       * <code>double auto_tx_m = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAutoTxM() {
+        copyOnWrite();
+        instance.clearAutoTxM();
+        return this;
+      }
+
+      /**
+       * <code>double auto_ty_m = 3;</code>
+       * @return The autoTyM.
+       */
+      @java.lang.Override
+      public double getAutoTyM() {
+        return instance.getAutoTyM();
+      }
+      /**
+       * <code>double auto_ty_m = 3;</code>
+       * @param value The autoTyM to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAutoTyM(double value) {
+        copyOnWrite();
+        instance.setAutoTyM(value);
+        return this;
+      }
+      /**
+       * <code>double auto_ty_m = 3;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAutoTyM() {
+        copyOnWrite();
+        instance.clearAutoTyM();
+        return this;
+      }
+
+      /**
+       * <code>double delta_theta_deg = 4;</code>
+       * @return The deltaThetaDeg.
+       */
+      @java.lang.Override
+      public double getDeltaThetaDeg() {
+        return instance.getDeltaThetaDeg();
+      }
+      /**
+       * <code>double delta_theta_deg = 4;</code>
+       * @param value The deltaThetaDeg to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeltaThetaDeg(double value) {
+        copyOnWrite();
+        instance.setDeltaThetaDeg(value);
+        return this;
+      }
+      /**
+       * <code>double delta_theta_deg = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDeltaThetaDeg() {
+        copyOnWrite();
+        instance.clearDeltaThetaDeg();
+        return this;
+      }
+
+      /**
+       * <code>double delta_x_m = 5;</code>
+       * @return The deltaXM.
+       */
+      @java.lang.Override
+      public double getDeltaXM() {
+        return instance.getDeltaXM();
+      }
+      /**
+       * <code>double delta_x_m = 5;</code>
+       * @param value The deltaXM to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeltaXM(double value) {
+        copyOnWrite();
+        instance.setDeltaXM(value);
+        return this;
+      }
+      /**
+       * <code>double delta_x_m = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDeltaXM() {
+        copyOnWrite();
+        instance.clearDeltaXM();
+        return this;
+      }
+
+      /**
+       * <code>double delta_y_m = 6;</code>
+       * @return The deltaYM.
+       */
+      @java.lang.Override
+      public double getDeltaYM() {
+        return instance.getDeltaYM();
+      }
+      /**
+       * <code>double delta_y_m = 6;</code>
+       * @param value The deltaYM to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeltaYM(double value) {
+        copyOnWrite();
+        instance.setDeltaYM(value);
+        return this;
+      }
+      /**
+       * <code>double delta_y_m = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDeltaYM() {
+        copyOnWrite();
+        instance.clearDeltaYM();
+        return this;
+      }
+
+      /**
+       * <code>double pivot_x_mm = 7;</code>
+       * @return The pivotXMm.
+       */
+      @java.lang.Override
+      public double getPivotXMm() {
+        return instance.getPivotXMm();
+      }
+      /**
+       * <code>double pivot_x_mm = 7;</code>
+       * @param value The pivotXMm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPivotXMm(double value) {
+        copyOnWrite();
+        instance.setPivotXMm(value);
+        return this;
+      }
+      /**
+       * <code>double pivot_x_mm = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPivotXMm() {
+        copyOnWrite();
+        instance.clearPivotXMm();
+        return this;
+      }
+
+      /**
+       * <code>double pivot_y_mm = 8;</code>
+       * @return The pivotYMm.
+       */
+      @java.lang.Override
+      public double getPivotYMm() {
+        return instance.getPivotYMm();
+      }
+      /**
+       * <code>double pivot_y_mm = 8;</code>
+       * @param value The pivotYMm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPivotYMm(double value) {
+        copyOnWrite();
+        instance.setPivotYMm(value);
+        return this;
+      }
+      /**
+       * <code>double pivot_y_mm = 8;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPivotYMm() {
+        copyOnWrite();
+        instance.clearPivotYMm();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * one-based, zero for drawing centre
+       * </pre>
+       *
+       * <code>uint32 pivot_control = 9;</code>
+       * @return The pivotControl.
+       */
+      @java.lang.Override
+      public int getPivotControl() {
+        return instance.getPivotControl();
+      }
+      /**
+       * <pre>
+       * one-based, zero for drawing centre
+       * </pre>
+       *
+       * <code>uint32 pivot_control = 9;</code>
+       * @param value The pivotControl to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPivotControl(int value) {
+        copyOnWrite();
+        instance.setPivotControl(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * one-based, zero for drawing centre
+       * </pre>
+       *
+       * <code>uint32 pivot_control = 9;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPivotControl() {
+        copyOnWrite();
+        instance.clearPivotControl();
+        return this;
+      }
+
+      /**
+       * <code>double max_residual_m = 10;</code>
+       * @return The maxResidualM.
+       */
+      @java.lang.Override
+      public double getMaxResidualM() {
+        return instance.getMaxResidualM();
+      }
+      /**
+       * <code>double max_residual_m = 10;</code>
+       * @param value The maxResidualM to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMaxResidualM(double value) {
+        copyOnWrite();
+        instance.setMaxResidualM(value);
+        return this;
+      }
+      /**
+       * <code>double max_residual_m = 10;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMaxResidualM() {
+        copyOnWrite();
+        instance.clearMaxResidualM();
+        return this;
+      }
+
+      /**
+       * <code>string units = 11;</code>
+       * @return The units.
+       */
+      @java.lang.Override
+      public java.lang.String getUnits() {
+        return instance.getUnits();
+      }
+      /**
+       * <code>string units = 11;</code>
+       * @return The bytes for units.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getUnitsBytes() {
+        return instance.getUnitsBytes();
+      }
+      /**
+       * <code>string units = 11;</code>
+       * @param value The units to set.
+       * @return This builder for chaining.
+       */
+      public Builder setUnits(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setUnits(value);
+        return this;
+      }
+      /**
+       * <code>string units = 11;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearUnits() {
+        copyOnWrite();
+        instance.clearUnits();
+        return this;
+      }
+      /**
+       * <code>string units = 11;</code>
+       * @param value The bytes for units to set.
+       * @return This builder for chaining.
+       */
+      public Builder setUnitsBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setUnitsBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.DrawingAdjustment)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.DrawingAdjustment();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "autoThetaDeg_",
+              "autoTxM_",
+              "autoTyM_",
+              "deltaThetaDeg_",
+              "deltaXM_",
+              "deltaYM_",
+              "pivotXMm_",
+              "pivotYMm_",
+              "pivotControl_",
+              "maxResidualM_",
+              "units_",
+            };
+            java.lang.String info =
+                "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0000\u0002\u0000" +
+                "\u0003\u0000\u0004\u0000\u0005\u0000\u0006\u0000\u0007\u0000\b\u0000\t\u000b\n\u0000" +
+                "\u000b\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.DrawingAdjustment> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.DrawingAdjustment.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.DrawingAdjustment>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.DrawingAdjustment)
+    private static final sl_link.SlLink.DrawingAdjustment DEFAULT_INSTANCE;
+    static {
+      DrawingAdjustment defaultInstance = new DrawingAdjustment();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        DrawingAdjustment.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.DrawingAdjustment getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<DrawingAdjustment> PARSER;
+
+    public static com.google.protobuf.Parser<DrawingAdjustment> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface DrawingSourceContourOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.DrawingSourceContour)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string drawing_ref = 1;</code>
+     * @return The drawingRef.
+     */
+    java.lang.String getDrawingRef();
+    /**
+     * <code>string drawing_ref = 1;</code>
+     * @return The bytes for drawingRef.
+     */
+    com.google.protobuf.ByteString
+        getDrawingRefBytes();
+
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @return A list containing the xyMm.
+     */
+    java.util.List<java.lang.Double> getXyMmList();
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @return The count of xyMm.
+     */
+    int getXyMmCount();
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @param index The index of the element to return.
+     * @return The xyMm at the given index.
+     */
+    double getXyMm(int index);
+  }
+  /**
+   * Protobuf type {@code sl_link.DrawingSourceContour}
+   */
+  public  static final class DrawingSourceContour extends
+      com.google.protobuf.GeneratedMessageLite<
+          DrawingSourceContour, DrawingSourceContour.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.DrawingSourceContour)
+      DrawingSourceContourOrBuilder {
+    private DrawingSourceContour() {
+      drawingRef_ = "";
+      xyMm_ = emptyDoubleList();
+    }
+    public static final int DRAWING_REF_FIELD_NUMBER = 1;
+    private java.lang.String drawingRef_;
+    /**
+     * <code>string drawing_ref = 1;</code>
+     * @return The drawingRef.
+     */
+    @java.lang.Override
+    public java.lang.String getDrawingRef() {
+      return drawingRef_;
+    }
+    /**
+     * <code>string drawing_ref = 1;</code>
+     * @return The bytes for drawingRef.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDrawingRefBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(drawingRef_);
+    }
+    /**
+     * <code>string drawing_ref = 1;</code>
+     * @param value The drawingRef to set.
+     */
+    private void setDrawingRef(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      drawingRef_ = value;
+    }
+    /**
+     * <code>string drawing_ref = 1;</code>
+     */
+    private void clearDrawingRef() {
+
+      drawingRef_ = getDefaultInstance().getDrawingRef();
+    }
+    /**
+     * <code>string drawing_ref = 1;</code>
+     * @param value The bytes for drawingRef to set.
+     */
+    private void setDrawingRefBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      drawingRef_ = value.toStringUtf8();
+
+    }
+
+    public static final int XY_MM_FIELD_NUMBER = 2;
+    private com.google.protobuf.Internal.DoubleList xyMm_;
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @return A list containing the xyMm.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.Double>
+        getXyMmList() {
+      return xyMm_;
+    }
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @return The count of xyMm.
+     */
+    @java.lang.Override
+    public int getXyMmCount() {
+      return xyMm_.size();
+    }
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @param index The index of the element to return.
+     * @return The xyMm at the given index.
+     */
+    @java.lang.Override
+    public double getXyMm(int index) {
+      return xyMm_.getDouble(index);
+    }
+    private int xyMmMemoizedSerializedSize = -1;
+    private void ensureXyMmIsMutable() {
+      com.google.protobuf.Internal.DoubleList tmp = xyMm_;
+      if (!tmp.isModifiable()) {
+        xyMm_ =
+            com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+       }
+    }
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @param index The index to set the value at.
+     * @param value The xyMm to set.
+     */
+    private void setXyMm(
+        int index, double value) {
+      ensureXyMmIsMutable();
+      xyMm_.setDouble(index, value);
+    }
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @param value The xyMm to add.
+     */
+    private void addXyMm(double value) {
+      ensureXyMmIsMutable();
+      xyMm_.addDouble(value);
+    }
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     * @param values The xyMm to add.
+     */
+    private void addAllXyMm(
+        java.lang.Iterable<? extends java.lang.Double> values) {
+      ensureXyMmIsMutable();
+      com.google.protobuf.AbstractMessageLite.addAll(
+          values, xyMm_);
+    }
+    /**
+     * <code>repeated double xy_mm = 2;</code>
+     */
+    private void clearXyMm() {
+      xyMm_ = emptyDoubleList();
+    }
+
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.DrawingSourceContour parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.DrawingSourceContour parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.DrawingSourceContour parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.DrawingSourceContour prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code sl_link.DrawingSourceContour}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.DrawingSourceContour, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.DrawingSourceContour)
+        sl_link.SlLink.DrawingSourceContourOrBuilder {
+      // Construct using sl_link.SlLink.DrawingSourceContour.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string drawing_ref = 1;</code>
+       * @return The drawingRef.
+       */
+      @java.lang.Override
+      public java.lang.String getDrawingRef() {
+        return instance.getDrawingRef();
+      }
+      /**
+       * <code>string drawing_ref = 1;</code>
+       * @return The bytes for drawingRef.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDrawingRefBytes() {
+        return instance.getDrawingRefBytes();
+      }
+      /**
+       * <code>string drawing_ref = 1;</code>
+       * @param value The drawingRef to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDrawingRef(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDrawingRef(value);
+        return this;
+      }
+      /**
+       * <code>string drawing_ref = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDrawingRef() {
+        copyOnWrite();
+        instance.clearDrawingRef();
+        return this;
+      }
+      /**
+       * <code>string drawing_ref = 1;</code>
+       * @param value The bytes for drawingRef to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDrawingRefBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDrawingRefBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>repeated double xy_mm = 2;</code>
+       * @return A list containing the xyMm.
+       */
+      @java.lang.Override
+      public java.util.List<java.lang.Double>
+          getXyMmList() {
+        return java.util.Collections.unmodifiableList(
+            instance.getXyMmList());
+      }
+      /**
+       * <code>repeated double xy_mm = 2;</code>
+       * @return The count of xyMm.
+       */
+      @java.lang.Override
+      public int getXyMmCount() {
+        return instance.getXyMmCount();
+      }
+      /**
+       * <code>repeated double xy_mm = 2;</code>
+       * @param index The index of the element to return.
+       * @return The xyMm at the given index.
+       */
+      @java.lang.Override
+      public double getXyMm(int index) {
+        return instance.getXyMm(index);
+      }
+      /**
+       * <code>repeated double xy_mm = 2;</code>
+       * @param value The xyMm to set.
+       * @return This builder for chaining.
+       */
+      public Builder setXyMm(
+          int index, double value) {
+        copyOnWrite();
+        instance.setXyMm(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated double xy_mm = 2;</code>
+       * @param value The xyMm to add.
+       * @return This builder for chaining.
+       */
+      public Builder addXyMm(double value) {
+        copyOnWrite();
+        instance.addXyMm(value);
+        return this;
+      }
+      /**
+       * <code>repeated double xy_mm = 2;</code>
+       * @param values The xyMm to add.
+       * @return This builder for chaining.
+       */
+      public Builder addAllXyMm(
+          java.lang.Iterable<? extends java.lang.Double> values) {
+        copyOnWrite();
+        instance.addAllXyMm(values);
+        return this;
+      }
+      /**
+       * <code>repeated double xy_mm = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearXyMm() {
+        copyOnWrite();
+        instance.clearXyMm();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.DrawingSourceContour)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.DrawingSourceContour();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "drawingRef_",
+              "xyMm_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0001\u0000\u0001\u0208\u0002#";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.DrawingSourceContour> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.DrawingSourceContour.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.DrawingSourceContour>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.DrawingSourceContour)
+    private static final sl_link.SlLink.DrawingSourceContour DEFAULT_INSTANCE;
+    static {
+      DrawingSourceContour defaultInstance = new DrawingSourceContour();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        DrawingSourceContour.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.DrawingSourceContour getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<DrawingSourceContour> PARSER;
+
+    public static com.google.protobuf.Parser<DrawingSourceContour> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
   public interface DrawingTransformOrBuilder extends
       // @@protoc_insertion_point(interface_extends:sl_link.DrawingTransform)
       com.google.protobuf.MessageLiteOrBuilder {
@@ -90268,6 +91665,17 @@ public final class SlLink {
      * @return The measuredScale.
      */
     double getMeasuredScale();
+
+    /**
+     * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+     * @return Whether the adjustment field is set.
+     */
+    boolean hasAdjustment();
+    /**
+     * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+     * @return The adjustment.
+     */
+    sl_link.SlLink.DrawingAdjustment getAdjustment();
   }
   /**
    * Protobuf type {@code sl_link.DrawingTransform}
@@ -90280,6 +91688,7 @@ public final class SlLink {
     private DrawingTransform() {
       controlPoints_ = emptyProtobufList();
     }
+    private int bitField0_;
     public static final int THETA_DEG_FIELD_NUMBER = 1;
     private double thetaDeg_;
     /**
@@ -90554,6 +91963,52 @@ public final class SlLink {
     private void clearMeasuredScale() {
 
       measuredScale_ = 0D;
+    }
+
+    public static final int ADJUSTMENT_FIELD_NUMBER = 9;
+    private sl_link.SlLink.DrawingAdjustment adjustment_;
+    /**
+     * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+     */
+    @java.lang.Override
+    public boolean hasAdjustment() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.DrawingAdjustment getAdjustment() {
+      return adjustment_ == null ? sl_link.SlLink.DrawingAdjustment.getDefaultInstance() : adjustment_;
+    }
+    /**
+     * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+     */
+    private void setAdjustment(sl_link.SlLink.DrawingAdjustment value) {
+      value.getClass();
+  adjustment_ = value;
+      bitField0_ |= 0x00000001;
+      }
+    /**
+     * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+     */
+    @java.lang.SuppressWarnings({"ReferenceEquality"})
+    private void mergeAdjustment(sl_link.SlLink.DrawingAdjustment value) {
+      value.getClass();
+  if (adjustment_ != null &&
+          adjustment_ != sl_link.SlLink.DrawingAdjustment.getDefaultInstance()) {
+        adjustment_ =
+          sl_link.SlLink.DrawingAdjustment.newBuilder(adjustment_).mergeFrom(value).buildPartial();
+      } else {
+        adjustment_ = value;
+      }
+      bitField0_ |= 0x00000001;
+    }
+    /**
+     * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+     */
+    private void clearAdjustment() {  adjustment_ = null;
+      bitField0_ = (bitField0_ & ~0x00000001);
     }
 
     public static sl_link.SlLink.DrawingTransform parseFrom(
@@ -90951,6 +92406,53 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+       */
+      @java.lang.Override
+      public boolean hasAdjustment() {
+        return instance.hasAdjustment();
+      }
+      /**
+       * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.DrawingAdjustment getAdjustment() {
+        return instance.getAdjustment();
+      }
+      /**
+       * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+       */
+      public Builder setAdjustment(sl_link.SlLink.DrawingAdjustment value) {
+        copyOnWrite();
+        instance.setAdjustment(value);
+        return this;
+        }
+      /**
+       * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+       */
+      public Builder setAdjustment(
+          sl_link.SlLink.DrawingAdjustment.Builder builderForValue) {
+        copyOnWrite();
+        instance.setAdjustment(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+       */
+      public Builder mergeAdjustment(sl_link.SlLink.DrawingAdjustment value) {
+        copyOnWrite();
+        instance.mergeAdjustment(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.DrawingAdjustment adjustment = 9;</code>
+       */
+      public Builder clearAdjustment() {  copyOnWrite();
+        instance.clearAdjustment();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.DrawingTransform)
     }
     @java.lang.Override
@@ -90967,6 +92469,7 @@ public final class SlLink {
         }
         case BUILD_MESSAGE_INFO: {
             java.lang.Object[] objects = new java.lang.Object[] {
+              "bitField0_",
               "thetaDeg_",
               "txM_",
               "tyM_",
@@ -90976,10 +92479,11 @@ public final class SlLink {
               sl_link.SlLink.DrawingControlPoint.class,
               "scaleLocked_",
               "measuredScale_",
+              "adjustment_",
             };
             java.lang.String info =
-                "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0001\u0000\u0001\u0000\u0002\u0000\u0003\u0000" +
-                "\u0004\u0000\u0005\u0000\u0006\u001b\u0007\u0007\b\u0000";
+                "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0001\u0000\u0001\u0000\u0002\u0000\u0003\u0000" +
+                "\u0004\u0000\u0005\u0000\u0006\u001b\u0007\u0007\b\u0000\t\u1009\u0000";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -92902,6 +94406,26 @@ public final class SlLink {
      * @return The removeLayer.
      */
     boolean getRemoveLayer();
+
+    /**
+     * <code>uint32 registration_version = 4;</code>
+     * @return The registrationVersion.
+     */
+    int getRegistrationVersion();
+
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    java.util.List<sl_link.SlLink.DrawingSourceContour>
+        getSourceContoursList();
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    sl_link.SlLink.DrawingSourceContour getSourceContours(int index);
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    int getSourceContoursCount();
   }
   /**
    * Protobuf type {@code sl_link.DrawingLayerPayload}
@@ -92913,6 +94437,7 @@ public final class SlLink {
       DrawingLayerPayloadOrBuilder {
     private DrawingLayerPayload() {
       foundations_ = emptyProtobufList();
+      sourceContours_ = emptyProtobufList();
     }
     private int bitField0_;
     public static final int INFO_FIELD_NUMBER = 1;
@@ -93091,6 +94616,126 @@ public final class SlLink {
     private void clearRemoveLayer() {
 
       removeLayer_ = false;
+    }
+
+    public static final int REGISTRATION_VERSION_FIELD_NUMBER = 4;
+    private int registrationVersion_;
+    /**
+     * <code>uint32 registration_version = 4;</code>
+     * @return The registrationVersion.
+     */
+    @java.lang.Override
+    public int getRegistrationVersion() {
+      return registrationVersion_;
+    }
+    /**
+     * <code>uint32 registration_version = 4;</code>
+     * @param value The registrationVersion to set.
+     */
+    private void setRegistrationVersion(int value) {
+
+      registrationVersion_ = value;
+    }
+    /**
+     * <code>uint32 registration_version = 4;</code>
+     */
+    private void clearRegistrationVersion() {
+
+      registrationVersion_ = 0;
+    }
+
+    public static final int SOURCE_CONTOURS_FIELD_NUMBER = 5;
+    private com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.DrawingSourceContour> sourceContours_;
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    @java.lang.Override
+    public java.util.List<sl_link.SlLink.DrawingSourceContour> getSourceContoursList() {
+      return sourceContours_;
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    public java.util.List<? extends sl_link.SlLink.DrawingSourceContourOrBuilder>
+        getSourceContoursOrBuilderList() {
+      return sourceContours_;
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    @java.lang.Override
+    public int getSourceContoursCount() {
+      return sourceContours_.size();
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.DrawingSourceContour getSourceContours(int index) {
+      return sourceContours_.get(index);
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    public sl_link.SlLink.DrawingSourceContourOrBuilder getSourceContoursOrBuilder(
+        int index) {
+      return sourceContours_.get(index);
+    }
+    private void ensureSourceContoursIsMutable() {
+      com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.DrawingSourceContour> tmp = sourceContours_;
+      if (!tmp.isModifiable()) {
+        sourceContours_ =
+            com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+       }
+    }
+
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    private void setSourceContours(
+        int index, sl_link.SlLink.DrawingSourceContour value) {
+      value.getClass();
+  ensureSourceContoursIsMutable();
+      sourceContours_.set(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    private void addSourceContours(sl_link.SlLink.DrawingSourceContour value) {
+      value.getClass();
+  ensureSourceContoursIsMutable();
+      sourceContours_.add(value);
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    private void addSourceContours(
+        int index, sl_link.SlLink.DrawingSourceContour value) {
+      value.getClass();
+  ensureSourceContoursIsMutable();
+      sourceContours_.add(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    private void addAllSourceContours(
+        java.lang.Iterable<? extends sl_link.SlLink.DrawingSourceContour> values) {
+      ensureSourceContoursIsMutable();
+      com.google.protobuf.AbstractMessageLite.addAll(
+          values, sourceContours_);
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    private void clearSourceContours() {
+      sourceContours_ = emptyProtobufList();
+    }
+    /**
+     * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+     */
+    private void removeSourceContours(int index) {
+      ensureSourceContoursIsMutable();
+      sourceContours_.remove(index);
     }
 
     public static sl_link.SlLink.DrawingLayerPayload parseFrom(
@@ -93379,6 +95024,136 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>uint32 registration_version = 4;</code>
+       * @return The registrationVersion.
+       */
+      @java.lang.Override
+      public int getRegistrationVersion() {
+        return instance.getRegistrationVersion();
+      }
+      /**
+       * <code>uint32 registration_version = 4;</code>
+       * @param value The registrationVersion to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRegistrationVersion(int value) {
+        copyOnWrite();
+        instance.setRegistrationVersion(value);
+        return this;
+      }
+      /**
+       * <code>uint32 registration_version = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRegistrationVersion() {
+        copyOnWrite();
+        instance.clearRegistrationVersion();
+        return this;
+      }
+
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      @java.lang.Override
+      public java.util.List<sl_link.SlLink.DrawingSourceContour> getSourceContoursList() {
+        return java.util.Collections.unmodifiableList(
+            instance.getSourceContoursList());
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      @java.lang.Override
+      public int getSourceContoursCount() {
+        return instance.getSourceContoursCount();
+      }/**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.DrawingSourceContour getSourceContours(int index) {
+        return instance.getSourceContours(index);
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder setSourceContours(
+          int index, sl_link.SlLink.DrawingSourceContour value) {
+        copyOnWrite();
+        instance.setSourceContours(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder setSourceContours(
+          int index, sl_link.SlLink.DrawingSourceContour.Builder builderForValue) {
+        copyOnWrite();
+        instance.setSourceContours(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder addSourceContours(sl_link.SlLink.DrawingSourceContour value) {
+        copyOnWrite();
+        instance.addSourceContours(value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder addSourceContours(
+          int index, sl_link.SlLink.DrawingSourceContour value) {
+        copyOnWrite();
+        instance.addSourceContours(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder addSourceContours(
+          sl_link.SlLink.DrawingSourceContour.Builder builderForValue) {
+        copyOnWrite();
+        instance.addSourceContours(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder addSourceContours(
+          int index, sl_link.SlLink.DrawingSourceContour.Builder builderForValue) {
+        copyOnWrite();
+        instance.addSourceContours(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder addAllSourceContours(
+          java.lang.Iterable<? extends sl_link.SlLink.DrawingSourceContour> values) {
+        copyOnWrite();
+        instance.addAllSourceContours(values);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder clearSourceContours() {
+        copyOnWrite();
+        instance.clearSourceContours();
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.DrawingSourceContour source_contours = 5;</code>
+       */
+      public Builder removeSourceContours(int index) {
+        copyOnWrite();
+        instance.removeSourceContours(index);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.DrawingLayerPayload)
     }
     @java.lang.Override
@@ -93400,10 +95175,13 @@ public final class SlLink {
               "foundations_",
               sl_link.SlLink.PolygonRegion.class,
               "removeLayer_",
+              "registrationVersion_",
+              "sourceContours_",
+              sl_link.SlLink.DrawingSourceContour.class,
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
-                "\u001b\u0003\u0007";
+                "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
+                "\u001b\u0003\u0007\u0004\u000b\u0005\u001b";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -95457,6 +97235,30 @@ public final class SlLink {
      * @return The layer.
      */
     sl_link.SlLink.DrawingObstacleLayerInfo getLayer();
+
+    /**
+     * <code>string device_id = 11;</code>
+     * @return The deviceId.
+     */
+    java.lang.String getDeviceId();
+    /**
+     * <code>string device_id = 11;</code>
+     * @return The bytes for deviceId.
+     */
+    com.google.protobuf.ByteString
+        getDeviceIdBytes();
+
+    /**
+     * <code>string asset_revision = 12;</code>
+     * @return The assetRevision.
+     */
+    java.lang.String getAssetRevision();
+    /**
+     * <code>string asset_revision = 12;</code>
+     * @return The bytes for assetRevision.
+     */
+    com.google.protobuf.ByteString
+        getAssetRevisionBytes();
   }
   /**
    * Protobuf type {@code sl_link.DrawingDraftResponse}
@@ -95471,6 +97273,8 @@ public final class SlLink {
       requestId_ = "";
       draftId_ = "";
       checks_ = emptyProtobufList();
+      deviceId_ = "";
+      assetRevision_ = "";
     }
     private int bitField0_;
     public static final int RESULT_FIELD_NUMBER = 1;
@@ -95898,6 +97702,100 @@ public final class SlLink {
      */
     private void clearLayer() {  layer_ = null;
       bitField0_ = (bitField0_ & ~0x00000001);
+    }
+
+    public static final int DEVICE_ID_FIELD_NUMBER = 11;
+    private java.lang.String deviceId_;
+    /**
+     * <code>string device_id = 11;</code>
+     * @return The deviceId.
+     */
+    @java.lang.Override
+    public java.lang.String getDeviceId() {
+      return deviceId_;
+    }
+    /**
+     * <code>string device_id = 11;</code>
+     * @return The bytes for deviceId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDeviceIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(deviceId_);
+    }
+    /**
+     * <code>string device_id = 11;</code>
+     * @param value The deviceId to set.
+     */
+    private void setDeviceId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      deviceId_ = value;
+    }
+    /**
+     * <code>string device_id = 11;</code>
+     */
+    private void clearDeviceId() {
+
+      deviceId_ = getDefaultInstance().getDeviceId();
+    }
+    /**
+     * <code>string device_id = 11;</code>
+     * @param value The bytes for deviceId to set.
+     */
+    private void setDeviceIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      deviceId_ = value.toStringUtf8();
+
+    }
+
+    public static final int ASSET_REVISION_FIELD_NUMBER = 12;
+    private java.lang.String assetRevision_;
+    /**
+     * <code>string asset_revision = 12;</code>
+     * @return The assetRevision.
+     */
+    @java.lang.Override
+    public java.lang.String getAssetRevision() {
+      return assetRevision_;
+    }
+    /**
+     * <code>string asset_revision = 12;</code>
+     * @return The bytes for assetRevision.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAssetRevisionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(assetRevision_);
+    }
+    /**
+     * <code>string asset_revision = 12;</code>
+     * @param value The assetRevision to set.
+     */
+    private void setAssetRevision(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      assetRevision_ = value;
+    }
+    /**
+     * <code>string asset_revision = 12;</code>
+     */
+    private void clearAssetRevision() {
+
+      assetRevision_ = getDefaultInstance().getAssetRevision();
+    }
+    /**
+     * <code>string asset_revision = 12;</code>
+     * @param value The bytes for assetRevision to set.
+     */
+    private void setAssetRevisionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      assetRevision_ = value.toStringUtf8();
+
     }
 
     public static sl_link.SlLink.DrawingDraftResponse parseFrom(
@@ -96451,6 +98349,104 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>string device_id = 11;</code>
+       * @return The deviceId.
+       */
+      @java.lang.Override
+      public java.lang.String getDeviceId() {
+        return instance.getDeviceId();
+      }
+      /**
+       * <code>string device_id = 11;</code>
+       * @return The bytes for deviceId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDeviceIdBytes() {
+        return instance.getDeviceIdBytes();
+      }
+      /**
+       * <code>string device_id = 11;</code>
+       * @param value The deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDeviceId(value);
+        return this;
+      }
+      /**
+       * <code>string device_id = 11;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDeviceId() {
+        copyOnWrite();
+        instance.clearDeviceId();
+        return this;
+      }
+      /**
+       * <code>string device_id = 11;</code>
+       * @param value The bytes for deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDeviceIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string asset_revision = 12;</code>
+       * @return The assetRevision.
+       */
+      @java.lang.Override
+      public java.lang.String getAssetRevision() {
+        return instance.getAssetRevision();
+      }
+      /**
+       * <code>string asset_revision = 12;</code>
+       * @return The bytes for assetRevision.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getAssetRevisionBytes() {
+        return instance.getAssetRevisionBytes();
+      }
+      /**
+       * <code>string asset_revision = 12;</code>
+       * @param value The assetRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAssetRevision(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setAssetRevision(value);
+        return this;
+      }
+      /**
+       * <code>string asset_revision = 12;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAssetRevision() {
+        copyOnWrite();
+        instance.clearAssetRevision();
+        return this;
+      }
+      /**
+       * <code>string asset_revision = 12;</code>
+       * @param value The bytes for assetRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAssetRevisionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setAssetRevisionBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.DrawingDraftResponse)
     }
     @java.lang.Override
@@ -96479,10 +98475,13 @@ public final class SlLink {
               "featureVersion_",
               "maxChunkBytes_",
               "layer_",
+              "deviceId_",
+              "assetRevision_",
             };
             java.lang.String info =
-                "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0001\u0000\u0001\f\u0002\u0208\u0003\u0208" +
-                "\u0004\u0208\u0005\u000b\u0006\u0007\u0007\u001b\b\u000b\t\u000b\n\u1009\u0000";
+                "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0001\u0000\u0001\f\u0002\u0208\u0003\u0208" +
+                "\u0004\u0208\u0005\u000b\u0006\u0007\u0007\u001b\b\u000b\t\u000b\n\u1009\u0000\u000b" +
+                "\u0208\f\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
