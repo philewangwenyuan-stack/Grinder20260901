@@ -52,6 +52,7 @@ def exclusive(name, request_type=None):
 def new_session(node):
     # A path response (including a delayed legacy plan) must not re-arm START.
     node._needs_task_configuration = hasattr(node, "_map_session")
+    node._snapshot_breakpoint = node._candidate_task = None
     node._map_session = secrets.randbits(62) + 1
     node._last_activation_id = ""
     node._configured_session = None

@@ -13,7 +13,7 @@ try:
 except Exception:
     rospy = None
 
-from grinder_scheduler.models import MapSnapshot, normalize_planning_direction, explicit_region_start
+from grinder_scheduler.models import MapSnapshot, normalize_planning_direction, explicit_region_start, explicit_region_end
 from grinder_scheduler.map_grid_utils import occupancy_grid_array
 
 
@@ -159,6 +159,9 @@ class MapService:
             "heading_deg": float(start_pose.get("heading_deg", 0.0)),
         } if start_pose else {}
         normalized["start_pose_explicit"] = bool(start_pose)
+        normalized["end_pose_configured"] = bool(
+            explicit_region_end(region) if "end_pose_configured" in region else
+            region.get("end_pose", explicit_region_end(existing)))
         normalized["end_pose"] = {
             "x": float(end_pose.get("x", default_end["x"])),
             "y": float(end_pose.get("y", default_end["y"])),
@@ -283,6 +286,15 @@ class MapService:
                 "origin_y": info.origin.position.y,
                 "map_version": self._map_version,
             }
+
+    def task_planning_grid(self):
+        with self._lock:
+            if self._raw_msg is None:
+                raise ValueError("地图未加载")
+            grid = self._compose_grid_locked()
+            unknown = self._raw_grid < 0
+            grid[unknown] = 100
+            return grid, unknown
 
     def compose_map(self):
         with self._lock:
@@ -991,6 +1003,7 @@ class MapService:
                     "start_pose": explicit_region_start(item),
                     "start_pose_explicit": bool(explicit_region_start(item)),
                     "end_pose": dict(item.get("end_pose", {}) or {}),
+                    "end_pose_configured": bool(explicit_region_end(item)),
                     "process_settings": dict(item.get("process_settings", {}) or {}),
                 }
             for index, item in enumerate(regions.get("obstacle_regions", [])):

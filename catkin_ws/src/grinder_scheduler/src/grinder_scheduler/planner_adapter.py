@@ -331,6 +331,22 @@ class PlannerAdapter:
                     start_point = module.Point(row=int(rows[nearest]), col=int(cols[nearest]))
                     start_source = "nearest_region_entry"
             end_point = boundary[-1]
+            if region.get("end_pose_explicit") is False and not has_request_end and not region_end_pose:
+                # A boundary vertex may be outside the planner's inset work mask.
+                # Pick an interior hint only for snapshot areas with an automatic exit.
+                poly = np.asarray([[p.col,p.row] for p in boundary],dtype=np.int32)
+                x,y,w,h = cv2.boundingRect(poly)
+                x0,y0 = max(0,x),max(0,y)
+                x1,y1 = min(x+w,grid_map.shape[1]),min(y+h,grid_map.shape[0])
+                roi = np.zeros((y1-y0+2,x1-x0+2),np.uint8)
+                cv2.fillPoly(roi,[poly-np.array([x0-1,y0-1],np.int32)],1)
+                clearance = cv2.distanceTransform(roi,cv2.DIST_L2,cv2.DIST_MASK_PRECISE)[1:-1,1:-1]
+                inset = max(1,math.ceil(max(task_config.vehicle_width,task_config.vehicle_length)*ratio/2))
+                rows,cols = np.where((clearance>inset) & (inflated_for_connection[y0:y1,x0:x1]==0))
+                if not rows.size:
+                    raise ValueError("区域 {}：没有可用的内部终点".format(region_tag))
+                nearest = np.argmin((rows+y0-end_point.row)**2+(cols+x0-end_point.col)**2)
+                end_point = module.Point(row=int(rows[nearest])+y0,col=int(cols[nearest])+x0)
             if has_request_end and self._world_point_in_region(end_x, end_y, region):
                 end_point = self._world_to_point(module, end_x, end_y, map_info, ratio)
                 rospy.loginfo(

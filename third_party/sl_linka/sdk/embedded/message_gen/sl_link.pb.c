@@ -96,7 +96,13 @@ PB_BIND(sl_link_TaskRuntimeSettingsResponse, sl_link_TaskRuntimeSettingsResponse
 PB_BIND(sl_link_TaskStatusReport, sl_link_TaskStatusReport, AUTO)
 
 
-PB_BIND(sl_link_PathPointPlanRequest, sl_link_PathPointPlanRequest, AUTO)
+PB_BIND(sl_link_TaskAreaSnapshot, sl_link_TaskAreaSnapshot, 2)
+
+
+PB_BIND(sl_link_TaskPlanSnapshot, sl_link_TaskPlanSnapshot, AUTO)
+
+
+PB_BIND(sl_link_PathPointPlanRequest, sl_link_PathPointPlanRequest, 2)
 
 
 PB_BIND(sl_link_PathPointPlanResponse, sl_link_PathPointPlanResponse, AUTO)

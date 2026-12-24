@@ -72,10 +72,13 @@ from google.protobuf.json_format import ParseDict
 from grinder_scheduler.map_grid_utils import MapGridSource, MapPayloadBuilder, occupancy_grid_array
 from grinder_scheduler.media_streamer import FFmpegMediaStreamer
 from grinder_scheduler.map_catalog_response import fill_map_catalog_response
+from grinder_scheduler import task_snapshot
 from grinder_scheduler.map_activation import activate, exclusive, new_session
 from grinder_scheduler.map_publications import MapPublicationStore
 from grinder_scheduler.map_asset_revision import get_or_compute_map_asset_revision
 from grinder_scheduler.models import (
+    explicit_region_start,
+    explicit_region_end,
     PlannerPath,
     SchedulerState,
     TaskConfigModel,
@@ -749,6 +752,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._persist_state_dir, rospy.get_param("~platform_project_id", ""),
             rospy.get_param("~mqtt_dev_code", ""))
         self._map_activation_enabled = bool(rospy.get_param("~map_activation_enabled", True))
+        self._task_snapshots_enabled = (self._persist_state_enabled and self._map_activation_enabled and
+                                        bool(self._map_publications.device) and
+                                        bool(rospy.get_param("~task_snapshots_enabled", False)))
+        self._candidate_task = self._starting_snapshot = self._snapshot_execution = None
+        self._start_journal = task_snapshot.StartJournal(self._persist_state_dir) if self._persist_state_enabled else None
         self._map_catalog_max_items = max(1, int(rospy.get_param("~map_catalog_max_items", 200)))
         self._map_catalog_include_thumbnails = bool(rospy.get_param("~map_catalog_include_thumbnails", True))
         self._map_catalog_max_thumbnail_b64_total = max(
@@ -1661,7 +1669,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._rebuild_active_segments()
         pose = self.ros_data_bridge.get_pose()
         checkpoint = getattr(self, "_continuation_checkpoint", None)
-        if checkpoint and checkpoint["path"] is self.current_path:
+        if getattr(self, "_starting_snapshot", None):
+            # Overlapping passes can have identical nearest points. Start at the
+            # confirmed approach, never project the start onto a later pass.
+            projection = self._project_pose_to_path_progress(
+                float(pose.get("x",0.0)), float(pose.get("y",0.0)), min_s=0.0, max_s=0.03)
+        elif checkpoint and checkpoint["path"] is self.current_path:
             segment_index = min(checkpoint["segment_index"], len(self._active_segments) - 1)
             segment = self._active_segments[segment_index]
             projection = self._project_pose_to_path_progress(
@@ -1734,7 +1747,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if self.state != SchedulerState.RUNNING or self.current_path is None or not self.current_path.points:
             return
         self._continuation_checkpoint = None
-        self._mark_current_region_repeat_done()
+        if getattr(self,"_snapshot_execution",None):
+            task_snapshot.advance_laps(self,finished=True)
+        else:
+            self._mark_current_region_repeat_done()
         if self._try_advance_to_next_region() or self.state != SchedulerState.RUNNING:
             return
         self._exec_active = False
@@ -3524,11 +3540,15 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 "saved_at": int(time.time()),
                 "persist_runtime_task_state": bool(self._persist_runtime_task_state),
             }
-            if self._persist_runtime_task_state:
+            active_snapshot = getattr(self,"_snapshot_execution",None)
+            if active_snapshot:
+                payload["chassis_settings"].update(active_snapshot.get("previous_process",{}))
+            persist_task = self._persist_runtime_task_state and self.task_config is not getattr(self,"_snapshot_task_config",None)
+            if persist_task:
                 payload["task_config"] = asdict(self.task_config)
                 payload["task_bindings"] = dict(self._task_bindings)
                 payload["current_path"] = None
-            if self._persist_runtime_task_state and self.current_path is not None:
+            if persist_task and self.current_path is not None:
                 payload["current_path"] = {
                     "planning_schema": PERSISTED_PATH_SCHEMA,
                     "navigation_identity": getattr(self.current_path, "navigation_identity", None),
@@ -4341,6 +4361,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._record_field_event("disc_motion_resume", wheels=wheels)
 
     def _sync_task_regions_from_overlay(self, update_task_binding=True):
+        if getattr(self, "_snapshot_execution", None):
+            return
         overlay_regions = self.map_service.get_overlay_regions() or {}
         crop_region = overlay_regions.get("crop_region")
         if isinstance(crop_region, dict) and bool(crop_region.get("enabled", True)):
@@ -4835,6 +4857,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @motion_action(cancel_result=False)
     def _replan_execution(self):
+        if getattr(self, "_snapshot_execution", None):
+            self.replan_requested = False
+            self._snapshot_execution["invalid"] = True
+            self._pause_execution(reason="plan_invalid")
+            return
         self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="task_replan")
         self.disc_enable_pub.publish(Bool(data=False))
         self._safe_stop_motion()
@@ -4854,6 +4881,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @motion_action(cancel_result=False)
     def _plan_current_task(self, force_use_all_regions=False, request_start_pose=None, request_end_pose=None, request_global_direction=None):
+        if getattr(self, "_snapshot_execution", None):
+            return False
         t_plan_total = time.perf_counter()
         self._ensure_offline_map_service_for_current_map("plan_current_task_entry")
         if not self._drawing_preflight():
@@ -6225,9 +6254,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             rospy.logwarn("Task start blocked: Super-LIO localization is not ready: %s", exc)
             return False, "Super-LIO localization is not ready: {}".format(exc)
         self._sync_task_regions_from_overlay()
-        if getattr(self, "_continuation_checkpoint", None):
+        if getattr(self, "_continuation_checkpoint", None) and not getattr(self, "_snapshot_execution", None):
             self._merge_task_obstacle_regions_for_planning(self._current_map_id(), self.task_config.task_id)
-        if self._prepare_task_continuation_start() is False:
+        if not getattr(self, "_snapshot_execution", None) and self._prepare_task_continuation_start() is False:
             return False, "续跑条件已变化，请重新预览后启动"
         if (self.current_path is None or self.state == SchedulerState.ERROR) and not self._plan_current_task():
             return False, self.last_error or "Failed to plan task"
@@ -6278,6 +6307,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return False, "Super-LIO localization is not ready: {}".format(heartbeat_reason)
         if self._collision_imminent_active:
             return False, "Cannot start while navigation collision is imminent"
+        pending = getattr(self, "_starting_snapshot", None)
+        if pending:
+            task_snapshot.recheck(self, pending, self._motion.generation)
+            self._motion.check()
         checkpoint = getattr(self, "_continuation_checkpoint", None)
         if getattr(self, "_pillar_grinding", None) is not None:
             self._begin_pillar_grinding(checkpoint.get("pillar_grinding") if checkpoint else None)
@@ -6334,6 +6367,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "pathPointCount": len(path.points),
             "pathLengthM": round(float(path.length_m), 6),
         }
+        execution = getattr(self, "_snapshot_execution", None)
+        if execution:
+            header.update(executionId=execution["execution"],planId=execution["plan"],
+                          configRevision=execution["config_revision"])
         points = tuple((p.get("x"), p.get("y"), p.get("path_type"), p.get("point_type"))
                        for p in path.points)
         return reporter.enqueue_path(lambda: self._mqtt_path_report(header, points))
@@ -6399,6 +6436,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _resume_execution(self):
         if self.state != SchedulerState.PAUSED:
             return False, "Only the current paused task can resume"
+        if getattr(self, "_snapshot_execution", None):
+            try:
+                task_snapshot.check_resume(self,self._snapshot_execution)
+            except Exception as exc:
+                return False, str(exc)
         heartbeat_ready, heartbeat_reason, _ = self._localization_motion_status()
         if not heartbeat_ready:
             return False, "Super-LIO localization is not ready: {}".format(heartbeat_reason)
@@ -6472,6 +6514,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if was_active:
             try:
                 self._capture_task_continuation()
+                snapshot = getattr(self,"_snapshot_execution",None)
+                if snapshot and self._continuation_checkpoint and not snapshot.get("invalid"):
+                    self._snapshot_breakpoint = (snapshot,self._continuation_checkpoint)
             except Exception as exc:
                 self._continuation_checkpoint = None
                 rospy.logwarn("Could not capture task continuation: %s", exc)
@@ -6962,6 +7007,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._active_segment_last_progress_s = progress_s
         self.current_path_index = max(self.current_path_index, int(projection.get("index", self.current_path_index)))
         if 0 <= self.current_path_index < len(self.current_path.points):
+            if getattr(self,"_snapshot_execution",None):
+                task_snapshot.advance_laps(self)
             point = self.current_path.points[self.current_path_index]
             if not self._apply_region_process_for_path_point(point):
                 return
@@ -7034,9 +7081,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         region_ids = list(self._exec_region_order or [])
         region_ids.extend(point_region_id(p) for p in self.current_path.points)
         service = getattr(self, "map_service", None)
-        self._execution_region_processes = capture_region_recipes(
-            service, region_ids, self._max_chassis_run_speed,
-            getattr(self, "_task_runtime_max_disc_speed_rpm", 1500)) if service is not None else {}
+        snapshot = getattr(self, "_snapshot_execution", None)
+        if snapshot:
+            self._execution_region_processes = deepcopy(snapshot["recipes"])
+        else:
+            self._execution_region_processes = capture_region_recipes(
+                service, region_ids, self._max_chassis_run_speed,
+                getattr(self, "_task_runtime_max_disc_speed_rpm", 1500)) if service is not None else {}
         self._applied_process_region_id = ""
         index = max(0, int(getattr(self, "current_path_index", 0)))
         # For the initial connector use the first upcoming work region's speed;
@@ -7505,7 +7556,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._safe_stop_motion()
         self.disc_enable_pub.publish(Bool(data=False))
         self.last_error = message
-        self._mark_current_region_repeat_done()
+        if not getattr(self,"_snapshot_execution",None):
+            self._mark_current_region_repeat_done()
         self._set_cmd_vel_forward_runtime_active(False, publish_zero=True, reason="scheduler_error")
         self.state = SchedulerState.ERROR
         self._task_stop_reason = str(message or "error")
@@ -7550,6 +7602,20 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             ready, reason, snapshot = self._localization_motion_status()
             if hasattr(report, "map_session") and session == getattr(self, "_map_session", 0):
                 report.map_session = session
+                saved = getattr(self,"_snapshot_breakpoint",None)
+                if (saved and hasattr(report,"stopped_execution_id") and
+                        getattr(self,"_task_snapshots_enabled",False) and ready and
+                        saved[0]["binding"]["session"] == session and self.state == SchedulerState.STOPPED):
+                    previous, checkpoint = saved
+                    edge = checkpoint["continuation"]
+                    report.stopped_execution_id = previous["execution"]
+                    report.stopped_task_id = previous["task"]
+                    report.stopped_region_id = edge["region_id"]
+                    report.stopped_lap = edge["lap"]
+                    report.stopped_direction = edge["direction"]
+                    report.stopped_pose.x = edge["start_pose"]["x"]
+                    report.stopped_pose.y = edge["start_pose"]["y"]
+                    report.stopped_pose.heading_deg = edge["heading_deg"]
                 report.last_activation_id = getattr(self, "_last_activation_id", "")
                 report.localization_map_id = snapshot.get("map_id", "")
                 report.localization_map_revision = snapshot.get("map_revision", "")
@@ -7961,6 +8027,21 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return ""
 
     def _finalize_task_result(self, stop_reason=""):
+        snapshot = getattr(self, "_snapshot_execution", None)
+        try:
+            return self._finish_task_result(stop_reason)
+        finally:
+            if snapshot:
+                task_snapshot.restore_process(self,snapshot)
+                self._snapshot_execution = None
+                self._needs_task_configuration = True
+                self._continuation_checkpoint = None
+                try:
+                    self._start_journal.update(snapshot,"finished" if snapshot["state"]=="running" else "interrupted",stop_reason)
+                except OSError as exc:
+                    rospy.logerr("Cannot finalize task receipt: %s",exc)
+
+    def _finish_task_result(self, stop_reason=""):
         self._drawing_forget_task()
         coverage = self._coverage
         executed_area_m2 = coverage.finish() if coverage is not None else 0.0
@@ -7981,7 +8062,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             task_id = str(self.task_config.task_id or "task").strip() or "task"
             if not map_id:
                 return
-            self._mark_current_region_repeat_done()
+            if not getattr(self,"_snapshot_execution",None):
+                self._mark_current_region_repeat_done()
             region_results = []
             all_completed = True
             selected = list(self._effective_selected_work_region_ids(list(self.task_config.work_regions or [])) or [])
@@ -8043,7 +8125,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     }
                 )
             key = "{}::{}".format(map_id, task_id)
-            record = self._task_bindings.get(key, {}) if isinstance(self._task_bindings.get(key, {}), dict) else {}
+            record = {} if getattr(self,"_snapshot_execution",None) else dict(self._task_bindings.get(key) or {})
             record.update(
                 {
                     "task_id": task_id,
@@ -8074,9 +8156,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     },
                 }
             )
-            self._task_bindings[key] = record
+            if not getattr(self,"_snapshot_execution",None):
+                self._task_bindings[key] = record
             self._last_task_result = dict(record.get("task_result", {}) or {})
-            self._save_local_state()
+            if getattr(self,"_snapshot_execution",None):
+                self._save_task_registry_state()
+            else:
+                self._save_local_state()
         except Exception as exc:
             rospy.logwarn("Failed to finalize task result: %s", exc)
             # A preview or binding failure must not lose an execution's area.
@@ -8208,7 +8294,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         map_id = str(self._current_map_id() or self.task_config.map_id or "").strip()
         started_at_ms = int(time.time() * 1000.0)
         started_at = started_at_ms // 1000
-        execution_id = "{}_{}".format(task_id, started_at_ms)
+        snapshot = getattr(self, "_snapshot_execution", None)
+        execution_id = snapshot["execution"] if snapshot else "{}_{}".format(task_id, started_at_ms)
         if getattr(self, "_field_log", None) is not None:
             self._record_field_event("task_start", map_id=map_id, execution_id=execution_id)
         statistics = getattr(self, "_work_time_statistics", None)
@@ -8233,6 +8320,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "trajectory_path": trajectory_path,
             "trajectory_point_count": 0,
         }
+        if snapshot:
+            record.update(plan_id=snapshot["plan"],config_revision=snapshot["config_revision"],
+                          task_name=snapshot["name"],task_binding=snapshot["binding"],
+                          parent_execution_id=snapshot.get("parent_execution_id",""))
         record["raw_map_snapshot"] = self._save_task_execution_raw_map_snapshot(
             execution_id,
             map_id,
@@ -9119,6 +9210,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 response = pb.TaskConfigResponse(result=pb.RESULT_FAILED, task_id=task_id,
                     message="地图会话或定位已变化，请重新确认")
                 return response.SerializeToString(), pb.MSG_ID_TASK_CONFIG_RESPONSE, pb.COMP_SCHEDULER
+        self._candidate_task = None
+        self._snapshot_breakpoint = None
         previous_plan_identity = self._continuation_identity() if self.current_path is not None else None
         map_id_ok, current_map_id = self._validate_requested_map_id(getattr(request, "map_id", ""), "TaskConfig")
         if not map_id_ok:
@@ -9333,6 +9426,21 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.result = pb.RESULT_FAILED
             response.message = "Task command session expired or superseded"
             return response.SerializeToString(), pb.MSG_ID_TASK_COMMAND_RESPONSE, pb.COMP_SCHEDULER
+        if request.command == pb.TASK_CMD_QUERY_START or (request.command == pb.TASK_CMD_START and
+                (request.confirmed_plan_id or request.start_operation_id)):
+            local = self._motion.local
+            prior = getattr(local, "delivery_validator", None)
+            try:
+                if connection_valid is not None:
+                    local.delivery_validator = lambda: connection_valid() and (prior is None or prior())
+                ok, message = task_snapshot.start(self, request, request.command == pb.TASK_CMD_QUERY_START, control_generation)
+                response.result = pb.RESULT_SUCCESS if ok else pb.RESULT_FAILED
+                response.message = message
+            except Exception as exc:
+                response.result, response.message = pb.RESULT_FAILED, str(exc)
+            finally:
+                local.delivery_validator = prior
+            return response.SerializeToString(), pb.MSG_ID_TASK_COMMAND_RESPONSE, pb.COMP_SCHEDULER
         rejection = None
         active = getattr(self, "_exec_active", False) or self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED)
         if not payload or request.command not in (pb.TASK_CMD_START, pb.TASK_CMD_PAUSE, pb.TASK_CMD_RESUME, pb.TASK_CMD_STOP):
@@ -9511,6 +9619,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         request.ParseFromString(payload)
         if request.read_only:
             return self._current_task_path_chunks(request)
+        if request.HasField("snapshot"):
+            return task_snapshot.preview_chunks(self, request)
 
         plan_request = pb.PathPlanRequest()
         plan_request.request_id = str(request.request_id or "")
@@ -12016,11 +12126,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             for region in list(regions.get("work_regions", []) or []):
                 item = response.work_regions.add()
                 self._fill_polygon_region_message(item.region, region, pb.REGION_TYPE_WORK)
-                start_pose = region.get("start_pose", {})
+                snapshot_templates = getattr(self,"_task_snapshots_enabled",False)
+                start_pose = explicit_region_start(region) if snapshot_templates else region.get("start_pose",{})
                 if isinstance(start_pose, dict) and start_pose:
                     item.start_pose_available = True
                     self._fill_pose2d_message(item.start_pose, start_pose)
-                end_pose = region.get("end_pose", {})
+                end_pose = explicit_region_end(region) if snapshot_templates else region.get("end_pose", {})
                 if isinstance(end_pose, dict) and end_pose:
                     item.end_pose_available = True
                     self._fill_pose2d_message(item.end_pose, end_pose)

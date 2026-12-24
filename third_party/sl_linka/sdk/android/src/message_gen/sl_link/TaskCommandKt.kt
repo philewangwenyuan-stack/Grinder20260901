@@ -67,6 +67,40 @@ public object TaskCommandKt {
     public fun clearCommand() {
       _builder.clearCommand()
     }
+
+    /**
+     * `string confirmed_plan_id = 3;`
+     */
+    public var confirmedPlanId: kotlin.String
+      @JvmName("getConfirmedPlanId")
+      get() = _builder.getConfirmedPlanId()
+      @JvmName("setConfirmedPlanId")
+      set(value) {
+        _builder.setConfirmedPlanId(value)
+      }
+    /**
+     * `string confirmed_plan_id = 3;`
+     */
+    public fun clearConfirmedPlanId() {
+      _builder.clearConfirmedPlanId()
+    }
+
+    /**
+     * `string start_operation_id = 4;`
+     */
+    public var startOperationId: kotlin.String
+      @JvmName("getStartOperationId")
+      get() = _builder.getStartOperationId()
+      @JvmName("setStartOperationId")
+      set(value) {
+        _builder.setStartOperationId(value)
+      }
+    /**
+     * `string start_operation_id = 4;`
+     */
+    public fun clearStartOperationId() {
+      _builder.clearStartOperationId()
+    }
   }
 }
 public inline fun sl_link.SlLink.TaskCommand.copy(block: `sl_link`.TaskCommandKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.TaskCommand =

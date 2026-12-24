@@ -195,7 +195,8 @@ typedef enum _sl_link_TaskCommandType {
     sl_link_TaskCommandType_TASK_CMD_START = 0,
     sl_link_TaskCommandType_TASK_CMD_PAUSE = 1,
     sl_link_TaskCommandType_TASK_CMD_RESUME = 2,
-    sl_link_TaskCommandType_TASK_CMD_STOP = 3
+    sl_link_TaskCommandType_TASK_CMD_STOP = 3,
+    sl_link_TaskCommandType_TASK_CMD_QUERY_START = 4
 } sl_link_TaskCommandType;
 
 typedef enum _sl_link_MapEditOperation {
@@ -559,6 +560,14 @@ typedef struct _sl_link_DeviceStatusReport {
     pb_callback_t localization_lifecycle;
     uint64_t map_session;
     pb_callback_t last_activation_id;
+    /* Valid only in this map session. Never implies automatic resume. */
+    pb_callback_t stopped_execution_id;
+    pb_callback_t stopped_task_id;
+    pb_callback_t stopped_region_id;
+    uint32_t stopped_lap;
+    pb_callback_t stopped_direction;
+    bool has_stopped_pose;
+    sl_link_Pose2D stopped_pose;
 } sl_link_DeviceStatusReport;
 
 typedef struct _sl_link_CameraFrameRequest {
@@ -663,6 +672,8 @@ typedef struct _sl_link_TaskConfigResponse {
 typedef struct _sl_link_TaskCommand {
     pb_callback_t task_id;
     sl_link_TaskCommandType command;
+    pb_callback_t confirmed_plan_id;
+    pb_callback_t start_operation_id;
 } sl_link_TaskCommand;
 
 typedef struct _sl_link_TaskCommandResponse {
@@ -731,6 +742,30 @@ typedef struct _sl_link_TaskStatusReport {
     uint64_t coverage_started_at_ms;
     bool coverage_partial;
 } sl_link_TaskStatusReport;
+
+/* Never send these work areas through legacy TaskConfig (it edits map overlays). */
+typedef struct _sl_link_TaskAreaSnapshot {
+    bool has_area;
+    sl_link_PolygonRegion area;
+    uint32_t laps;
+    bool has_entry;
+    sl_link_Pose2D entry;
+    bool has_exit;
+    sl_link_Pose2D exit;
+    pb_callback_t template_id;
+} sl_link_TaskAreaSnapshot;
+
+typedef struct _sl_link_TaskPlanSnapshot {
+    uint32_t schema_version;
+    pb_callback_t name;
+    pb_callback_t asset_revision;
+    uint64_t map_session;
+    pb_callback_t areas;
+    pb_callback_t obstacles;
+    uint32_t drawing_version;
+    bool skip_stale_drawing;
+    pb_callback_t parent_execution_id;
+} sl_link_TaskPlanSnapshot;
 
 typedef struct _sl_link_PathPointPlanResponse {
     pb_callback_t task_id;
@@ -1308,7 +1343,7 @@ typedef struct _sl_link_ChannelSessionRequest {
     sl_link_ChannelRole role;
     pb_callback_t token;
     uint32_t map_contract_version;
-    uint32_t map_capabilities; /* bit 0: versioned catalog, bit 1: explicit map activation */
+    uint32_t map_capabilities; /* bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots */
 } sl_link_ChannelSessionRequest;
 
 typedef struct _sl_link_ChannelSessionResponse {
@@ -1555,6 +1590,9 @@ typedef struct _sl_link_PathPointPlanRequest {
     sl_link_MapDraftBinding edit_binding;
     /* Return only the existing current-task path. Never plan or alter execution. */
     bool read_only;
+    /* Requires capability bit 2. request_id identifies the exact preview. */
+    bool has_snapshot;
+    sl_link_TaskPlanSnapshot snapshot;
 } sl_link_PathPointPlanRequest;
 
 typedef struct _sl_link_MapEditCommand {
@@ -1774,8 +1812,8 @@ extern "C" {
 #define _sl_link_TaskState_ARRAYSIZE ((sl_link_TaskState)(sl_link_TaskState_TASK_STATE_ERROR+1))
 
 #define _sl_link_TaskCommandType_MIN sl_link_TaskCommandType_TASK_CMD_START
-#define _sl_link_TaskCommandType_MAX sl_link_TaskCommandType_TASK_CMD_STOP
-#define _sl_link_TaskCommandType_ARRAYSIZE ((sl_link_TaskCommandType)(sl_link_TaskCommandType_TASK_CMD_STOP+1))
+#define _sl_link_TaskCommandType_MAX sl_link_TaskCommandType_TASK_CMD_QUERY_START
+#define _sl_link_TaskCommandType_ARRAYSIZE ((sl_link_TaskCommandType)(sl_link_TaskCommandType_TASK_CMD_QUERY_START+1))
 
 #define _sl_link_MapEditOperation_MIN sl_link_MapEditOperation_MAP_EDIT_OP_UNKNOWN
 #define _sl_link_MapEditOperation_MAX sl_link_MapEditOperation_MAP_EDIT_OP_UPSERT_CROP_REGION
@@ -1868,6 +1906,8 @@ extern "C" {
 #define sl_link_TaskRuntimeSettingsResponse_result_ENUMTYPE sl_link_ResultCode
 
 #define sl_link_TaskStatusReport_state_ENUMTYPE sl_link_TaskState
+
+
 
 
 #define sl_link_PathPointPlanResponse_result_ENUMTYPE sl_link_ResultCode
@@ -2016,7 +2056,7 @@ extern "C" {
 #define sl_link_SettingsWriteResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_ChassisSettings_init_default, false, sl_link_MapSettings_init_default, false, sl_link_RppSettings_init_default, 0, 0, 0, false, sl_link_MapProcessSettings_init_default, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default}
 #define sl_link_Pose2D_init_default              {0, 0, 0}
 #define sl_link_LocalizationCovariance_init_default {0, 0, 0, 0, 0, 0, 0}
-#define sl_link_DeviceStatusReport_init_default  {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_default, 0, 0, false, sl_link_LocalizationCovariance_init_default, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_default, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}}
+#define sl_link_DeviceStatusReport_init_default  {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_default, 0, 0, false, sl_link_LocalizationCovariance_init_default, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_default, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_default}
 #define sl_link_SystemHealth_init_default        {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_CameraFrameRequest_init_default  {0, 0}
 #define sl_link_CameraFrameChunk_init_default    {0, 0, 0, 0, _sl_link_CameraCodec_MIN, 0, 0, {{NULL}, NULL}}
@@ -2027,12 +2067,14 @@ extern "C" {
 #define sl_link_RegionRepeatItem_init_default    {{{NULL}, NULL}, 0}
 #define sl_link_TaskConfig_init_default          {{{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0}
 #define sl_link_TaskConfigResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
-#define sl_link_TaskCommand_init_default         {{{NULL}, NULL}, _sl_link_TaskCommandType_MIN}
+#define sl_link_TaskCommand_init_default         {{{NULL}, NULL}, _sl_link_TaskCommandType_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskCommandResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskRuntimeSettingsRequest_init_default {{{NULL}, NULL}, false, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskRuntimeSettingsResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskStatusReport_init_default    {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_default, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_default, false, 0, 0, 0, 0}
-#define sl_link_PathPointPlanRequest_init_default {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_default, false, sl_link_Pose2D_init_default, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_default, 0}
+#define sl_link_TaskAreaSnapshot_init_default    {false, sl_link_PolygonRegion_init_default, 0, false, sl_link_Pose2D_init_default, false, sl_link_Pose2D_init_default, {{NULL}, NULL}}
+#define sl_link_TaskPlanSnapshot_init_default    {0, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}}
+#define sl_link_PathPointPlanRequest_init_default {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_default, false, sl_link_Pose2D_init_default, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_default, 0, false, sl_link_TaskPlanSnapshot_init_default}
 #define sl_link_PathPointPlanResponse_init_default {{{NULL}, NULL}, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
 #define sl_link_MapPreviewRequest_init_default   {0, {{NULL}, NULL}, 0, {{NULL}, NULL}}
 #define sl_link_MapPreviewResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, false, sl_link_Pose2D_init_default, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, false, sl_link_LocalizationCovariance_init_default, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}}
@@ -2129,7 +2171,7 @@ extern "C" {
 #define sl_link_SettingsWriteResponse_init_zero  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, false, sl_link_ChassisSettings_init_zero, false, sl_link_MapSettings_init_zero, false, sl_link_RppSettings_init_zero, 0, 0, 0, false, sl_link_MapProcessSettings_init_zero, {{NULL}, NULL}, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero}
 #define sl_link_Pose2D_init_zero                 {0, 0, 0}
 #define sl_link_LocalizationCovariance_init_zero {0, 0, 0, 0, 0, 0, 0}
-#define sl_link_DeviceStatusReport_init_zero     {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_zero, 0, 0, false, sl_link_LocalizationCovariance_init_zero, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_zero, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}}
+#define sl_link_DeviceStatusReport_init_zero     {0, _sl_link_SystemStatus_MIN, _sl_link_WifiResult_MIN, _sl_link_WorkMode_MIN, 0, 0, 0, 0, _sl_link_DiscLiftState_MIN, 0, false, sl_link_Pose2D_init_zero, 0, 0, false, sl_link_LocalizationCovariance_init_zero, 0, 0, 0, 0, {{NULL}, NULL}, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, false, 0, false, sl_link_SystemHealth_init_zero, false, 0, false, 0, false, 0, {{NULL}, NULL}, false, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_zero}
 #define sl_link_SystemHealth_init_zero           {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_CameraFrameRequest_init_zero     {0, 0}
 #define sl_link_CameraFrameChunk_init_zero       {0, 0, 0, 0, _sl_link_CameraCodec_MIN, 0, 0, {{NULL}, NULL}}
@@ -2140,12 +2182,14 @@ extern "C" {
 #define sl_link_RegionRepeatItem_init_zero       {{{NULL}, NULL}, 0}
 #define sl_link_TaskConfig_init_zero             {{{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0}
 #define sl_link_TaskConfigResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
-#define sl_link_TaskCommand_init_zero            {{{NULL}, NULL}, _sl_link_TaskCommandType_MIN}
+#define sl_link_TaskCommand_init_zero            {{{NULL}, NULL}, _sl_link_TaskCommandType_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskCommandResponse_init_zero    {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_TaskRuntimeSettingsRequest_init_zero {{{NULL}, NULL}, false, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskRuntimeSettingsResponse_init_zero {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0, false, 0, 0, 0, 0, false, 0, false, 0, false, 0}
 #define sl_link_TaskStatusReport_init_zero       {{{NULL}, NULL}, _sl_link_TaskState_MIN, 0, 0, {{NULL}, NULL}, false, sl_link_Pose2D_init_zero, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, 0, false, sl_link_LocalizationCovariance_init_zero, false, 0, 0, 0, 0}
-#define sl_link_PathPointPlanRequest_init_zero   {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_zero, false, sl_link_Pose2D_init_zero, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_zero, 0}
+#define sl_link_TaskAreaSnapshot_init_zero       {false, sl_link_PolygonRegion_init_zero, 0, false, sl_link_Pose2D_init_zero, false, sl_link_Pose2D_init_zero, {{NULL}, NULL}}
+#define sl_link_TaskPlanSnapshot_init_zero       {0, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}}
+#define sl_link_PathPointPlanRequest_init_zero   {{{NULL}, NULL}, 0, {{NULL}, NULL}, 0, false, sl_link_Pose2D_init_zero, false, sl_link_Pose2D_init_zero, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_zero, 0, false, sl_link_TaskPlanSnapshot_init_zero}
 #define sl_link_PathPointPlanResponse_init_zero  {{{NULL}, NULL}, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0}
 #define sl_link_MapPreviewRequest_init_zero      {0, {{NULL}, NULL}, 0, {{NULL}, NULL}}
 #define sl_link_MapPreviewResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, 0, 0, 0, false, sl_link_Pose2D_init_zero, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, false, sl_link_LocalizationCovariance_init_zero, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}}
@@ -2404,6 +2448,12 @@ extern "C" {
 #define sl_link_DeviceStatusReport_localization_lifecycle_tag 36
 #define sl_link_DeviceStatusReport_map_session_tag 37
 #define sl_link_DeviceStatusReport_last_activation_id_tag 38
+#define sl_link_DeviceStatusReport_stopped_execution_id_tag 39
+#define sl_link_DeviceStatusReport_stopped_task_id_tag 40
+#define sl_link_DeviceStatusReport_stopped_region_id_tag 41
+#define sl_link_DeviceStatusReport_stopped_lap_tag 42
+#define sl_link_DeviceStatusReport_stopped_direction_tag 43
+#define sl_link_DeviceStatusReport_stopped_pose_tag 44
 #define sl_link_CameraFrameRequest_snapshot_tag  1
 #define sl_link_CameraFrameRequest_max_chunk_size_tag 2
 #define sl_link_CameraFrameChunk_frame_id_tag    1
@@ -2471,6 +2521,8 @@ extern "C" {
 #define sl_link_TaskConfigResponse_task_id_tag   3
 #define sl_link_TaskCommand_task_id_tag          1
 #define sl_link_TaskCommand_command_tag          2
+#define sl_link_TaskCommand_confirmed_plan_id_tag 3
+#define sl_link_TaskCommand_start_operation_id_tag 4
 #define sl_link_TaskCommandResponse_result_tag   1
 #define sl_link_TaskCommandResponse_message_tag  2
 #define sl_link_TaskCommandResponse_task_id_tag  3
@@ -2511,6 +2563,20 @@ extern "C" {
 #define sl_link_TaskStatusReport_coverage_segment_tag 19
 #define sl_link_TaskStatusReport_coverage_started_at_ms_tag 20
 #define sl_link_TaskStatusReport_coverage_partial_tag 21
+#define sl_link_TaskAreaSnapshot_area_tag        1
+#define sl_link_TaskAreaSnapshot_laps_tag        2
+#define sl_link_TaskAreaSnapshot_entry_tag       3
+#define sl_link_TaskAreaSnapshot_exit_tag        4
+#define sl_link_TaskAreaSnapshot_template_id_tag 5
+#define sl_link_TaskPlanSnapshot_schema_version_tag 1
+#define sl_link_TaskPlanSnapshot_name_tag        2
+#define sl_link_TaskPlanSnapshot_asset_revision_tag 3
+#define sl_link_TaskPlanSnapshot_map_session_tag 4
+#define sl_link_TaskPlanSnapshot_areas_tag       5
+#define sl_link_TaskPlanSnapshot_obstacles_tag   6
+#define sl_link_TaskPlanSnapshot_drawing_version_tag 7
+#define sl_link_TaskPlanSnapshot_skip_stale_drawing_tag 8
+#define sl_link_TaskPlanSnapshot_parent_execution_id_tag 9
 #define sl_link_PathPointPlanResponse_task_id_tag 1
 #define sl_link_PathPointPlanResponse_chunk_index_tag 2
 #define sl_link_PathPointPlanResponse_total_chunks_tag 3
@@ -3028,6 +3094,7 @@ extern "C" {
 #define sl_link_PathPointPlanRequest_drawing_draft_version_tag 10
 #define sl_link_PathPointPlanRequest_edit_binding_tag 11
 #define sl_link_PathPointPlanRequest_read_only_tag 12
+#define sl_link_PathPointPlanRequest_snapshot_tag 13
 #define sl_link_MapEditCommand_edit_id_tag       1
 #define sl_link_MapEditCommand_operation_tag     2
 #define sl_link_MapEditCommand_region_name_tag   3
@@ -3384,12 +3451,19 @@ X(a, CALLBACK, SINGULAR, STRING,   localization_map_id,  34) \
 X(a, CALLBACK, SINGULAR, STRING,   localization_map_revision,  35) \
 X(a, CALLBACK, SINGULAR, STRING,   localization_lifecycle,  36) \
 X(a, STATIC,   SINGULAR, UINT64,   map_session,      37) \
-X(a, CALLBACK, SINGULAR, STRING,   last_activation_id,  38)
+X(a, CALLBACK, SINGULAR, STRING,   last_activation_id,  38) \
+X(a, CALLBACK, SINGULAR, STRING,   stopped_execution_id,  39) \
+X(a, CALLBACK, SINGULAR, STRING,   stopped_task_id,  40) \
+X(a, CALLBACK, SINGULAR, STRING,   stopped_region_id,  41) \
+X(a, STATIC,   SINGULAR, UINT32,   stopped_lap,      42) \
+X(a, CALLBACK, SINGULAR, STRING,   stopped_direction,  43) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  stopped_pose,     44)
 #define sl_link_DeviceStatusReport_CALLBACK pb_default_field_callback
 #define sl_link_DeviceStatusReport_DEFAULT NULL
 #define sl_link_DeviceStatusReport_position_MSGTYPE sl_link_Pose2D
 #define sl_link_DeviceStatusReport_localization_covariance_MSGTYPE sl_link_LocalizationCovariance
 #define sl_link_DeviceStatusReport_system_health_MSGTYPE sl_link_SystemHealth
+#define sl_link_DeviceStatusReport_stopped_pose_MSGTYPE sl_link_Pose2D
 
 #define sl_link_SystemHealth_FIELDLIST(X, a) \
 X(a, STATIC,   OPTIONAL, FLOAT,    cpu_temperature_c,   1) \
@@ -3514,7 +3588,9 @@ X(a, CALLBACK, SINGULAR, STRING,   task_id,           3)
 
 #define sl_link_TaskCommand_FIELDLIST(X, a) \
 X(a, CALLBACK, SINGULAR, STRING,   task_id,           1) \
-X(a, STATIC,   SINGULAR, UENUM,    command,           2)
+X(a, STATIC,   SINGULAR, UENUM,    command,           2) \
+X(a, CALLBACK, SINGULAR, STRING,   confirmed_plan_id,   3) \
+X(a, CALLBACK, SINGULAR, STRING,   start_operation_id,   4)
 #define sl_link_TaskCommand_CALLBACK pb_default_field_callback
 #define sl_link_TaskCommand_DEFAULT NULL
 
@@ -3576,6 +3652,33 @@ X(a, STATIC,   SINGULAR, BOOL,     coverage_partial,  21)
 #define sl_link_TaskStatusReport_position_MSGTYPE sl_link_Pose2D
 #define sl_link_TaskStatusReport_localization_covariance_MSGTYPE sl_link_LocalizationCovariance
 
+#define sl_link_TaskAreaSnapshot_FIELDLIST(X, a) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  area,              1) \
+X(a, STATIC,   SINGULAR, UINT32,   laps,              2) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  entry,             3) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  exit,              4) \
+X(a, CALLBACK, SINGULAR, STRING,   template_id,       5)
+#define sl_link_TaskAreaSnapshot_CALLBACK pb_default_field_callback
+#define sl_link_TaskAreaSnapshot_DEFAULT NULL
+#define sl_link_TaskAreaSnapshot_area_MSGTYPE sl_link_PolygonRegion
+#define sl_link_TaskAreaSnapshot_entry_MSGTYPE sl_link_Pose2D
+#define sl_link_TaskAreaSnapshot_exit_MSGTYPE sl_link_Pose2D
+
+#define sl_link_TaskPlanSnapshot_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, UINT32,   schema_version,    1) \
+X(a, CALLBACK, SINGULAR, STRING,   name,              2) \
+X(a, CALLBACK, SINGULAR, STRING,   asset_revision,    3) \
+X(a, STATIC,   SINGULAR, UINT64,   map_session,       4) \
+X(a, CALLBACK, REPEATED, MESSAGE,  areas,             5) \
+X(a, CALLBACK, REPEATED, MESSAGE,  obstacles,         6) \
+X(a, STATIC,   SINGULAR, UINT32,   drawing_version,   7) \
+X(a, STATIC,   SINGULAR, BOOL,     skip_stale_drawing,   8) \
+X(a, CALLBACK, SINGULAR, STRING,   parent_execution_id,   9)
+#define sl_link_TaskPlanSnapshot_CALLBACK pb_default_field_callback
+#define sl_link_TaskPlanSnapshot_DEFAULT NULL
+#define sl_link_TaskPlanSnapshot_areas_MSGTYPE sl_link_TaskAreaSnapshot
+#define sl_link_TaskPlanSnapshot_obstacles_MSGTYPE sl_link_PolygonRegion
+
 #define sl_link_PathPointPlanRequest_FIELDLIST(X, a) \
 X(a, CALLBACK, SINGULAR, STRING,   task_id,           1) \
 X(a, STATIC,   SINGULAR, UINT32,   max_chunk_size,    2) \
@@ -3588,12 +3691,14 @@ X(a, CALLBACK, SINGULAR, STRING,   map_id,            8) \
 X(a, CALLBACK, SINGULAR, STRING,   drawing_draft_id,   9) \
 X(a, STATIC,   SINGULAR, UINT32,   drawing_draft_version,  10) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  edit_binding,     11) \
-X(a, STATIC,   SINGULAR, BOOL,     read_only,        12)
+X(a, STATIC,   SINGULAR, BOOL,     read_only,        12) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  snapshot,         13)
 #define sl_link_PathPointPlanRequest_CALLBACK pb_default_field_callback
 #define sl_link_PathPointPlanRequest_DEFAULT NULL
 #define sl_link_PathPointPlanRequest_start_pose_MSGTYPE sl_link_Pose2D
 #define sl_link_PathPointPlanRequest_end_pose_MSGTYPE sl_link_Pose2D
 #define sl_link_PathPointPlanRequest_edit_binding_MSGTYPE sl_link_MapDraftBinding
+#define sl_link_PathPointPlanRequest_snapshot_MSGTYPE sl_link_TaskPlanSnapshot
 
 #define sl_link_PathPointPlanResponse_FIELDLIST(X, a) \
 X(a, CALLBACK, SINGULAR, STRING,   task_id,           1) \
@@ -4588,6 +4693,8 @@ extern const pb_msgdesc_t sl_link_TaskCommandResponse_msg;
 extern const pb_msgdesc_t sl_link_TaskRuntimeSettingsRequest_msg;
 extern const pb_msgdesc_t sl_link_TaskRuntimeSettingsResponse_msg;
 extern const pb_msgdesc_t sl_link_TaskStatusReport_msg;
+extern const pb_msgdesc_t sl_link_TaskAreaSnapshot_msg;
+extern const pb_msgdesc_t sl_link_TaskPlanSnapshot_msg;
 extern const pb_msgdesc_t sl_link_PathPointPlanRequest_msg;
 extern const pb_msgdesc_t sl_link_PathPointPlanResponse_msg;
 extern const pb_msgdesc_t sl_link_MapPreviewRequest_msg;
@@ -4703,6 +4810,8 @@ extern const pb_msgdesc_t sl_link_LogArchiveResponse_msg;
 #define sl_link_TaskRuntimeSettingsRequest_fields &sl_link_TaskRuntimeSettingsRequest_msg
 #define sl_link_TaskRuntimeSettingsResponse_fields &sl_link_TaskRuntimeSettingsResponse_msg
 #define sl_link_TaskStatusReport_fields &sl_link_TaskStatusReport_msg
+#define sl_link_TaskAreaSnapshot_fields &sl_link_TaskAreaSnapshot_msg
+#define sl_link_TaskPlanSnapshot_fields &sl_link_TaskPlanSnapshot_msg
 #define sl_link_PathPointPlanRequest_fields &sl_link_PathPointPlanRequest_msg
 #define sl_link_PathPointPlanResponse_fields &sl_link_PathPointPlanResponse_msg
 #define sl_link_MapPreviewRequest_fields &sl_link_MapPreviewRequest_msg
@@ -4811,6 +4920,8 @@ extern const pb_msgdesc_t sl_link_LogArchiveResponse_msg;
 /* sl_link_TaskRuntimeSettingsRequest_size depends on runtime parameters */
 /* sl_link_TaskRuntimeSettingsResponse_size depends on runtime parameters */
 /* sl_link_TaskStatusReport_size depends on runtime parameters */
+/* sl_link_TaskAreaSnapshot_size depends on runtime parameters */
+/* sl_link_TaskPlanSnapshot_size depends on runtime parameters */
 /* sl_link_PathPointPlanRequest_size depends on runtime parameters */
 /* sl_link_PathPointPlanResponse_size depends on runtime parameters */
 /* sl_link_MapPreviewRequest_size depends on runtime parameters */

@@ -895,6 +895,123 @@ public object DeviceStatusReportKt {
     public fun clearLastActivationId() {
       _builder.clearLastActivationId()
     }
+
+    /**
+     * ```
+     * Valid only in this map session. Never implies automatic resume.
+     * ```
+     *
+     * `string stopped_execution_id = 39;`
+     */
+    public var stoppedExecutionId: kotlin.String
+      @JvmName("getStoppedExecutionId")
+      get() = _builder.getStoppedExecutionId()
+      @JvmName("setStoppedExecutionId")
+      set(value) {
+        _builder.setStoppedExecutionId(value)
+      }
+    /**
+     * ```
+     * Valid only in this map session. Never implies automatic resume.
+     * ```
+     *
+     * `string stopped_execution_id = 39;`
+     */
+    public fun clearStoppedExecutionId() {
+      _builder.clearStoppedExecutionId()
+    }
+
+    /**
+     * `string stopped_task_id = 40;`
+     */
+    public var stoppedTaskId: kotlin.String
+      @JvmName("getStoppedTaskId")
+      get() = _builder.getStoppedTaskId()
+      @JvmName("setStoppedTaskId")
+      set(value) {
+        _builder.setStoppedTaskId(value)
+      }
+    /**
+     * `string stopped_task_id = 40;`
+     */
+    public fun clearStoppedTaskId() {
+      _builder.clearStoppedTaskId()
+    }
+
+    /**
+     * `string stopped_region_id = 41;`
+     */
+    public var stoppedRegionId: kotlin.String
+      @JvmName("getStoppedRegionId")
+      get() = _builder.getStoppedRegionId()
+      @JvmName("setStoppedRegionId")
+      set(value) {
+        _builder.setStoppedRegionId(value)
+      }
+    /**
+     * `string stopped_region_id = 41;`
+     */
+    public fun clearStoppedRegionId() {
+      _builder.clearStoppedRegionId()
+    }
+
+    /**
+     * <code>uint32 stopped_lap = 42;</code>
+     */
+    public var stoppedLap: kotlin.Int
+      @JvmName("getStoppedLap")
+      get() = _builder.getStoppedLap()
+      @JvmName("setStoppedLap")
+      set(value) {
+        _builder.setStoppedLap(value)
+      }
+    /**
+     * `uint32 stopped_lap = 42;`
+     */
+    public fun clearStoppedLap() {
+      _builder.clearStoppedLap()
+    }
+
+    /**
+     * `string stopped_direction = 43;`
+     */
+    public var stoppedDirection: kotlin.String
+      @JvmName("getStoppedDirection")
+      get() = _builder.getStoppedDirection()
+      @JvmName("setStoppedDirection")
+      set(value) {
+        _builder.setStoppedDirection(value)
+      }
+    /**
+     * `string stopped_direction = 43;`
+     */
+    public fun clearStoppedDirection() {
+      _builder.clearStoppedDirection()
+    }
+
+    /**
+     * `.sl_link.Pose2D stopped_pose = 44;`
+     */
+    public var stoppedPose: sl_link.SlLink.Pose2D
+      @JvmName("getStoppedPose")
+      get() = _builder.getStoppedPose()
+      @JvmName("setStoppedPose")
+      set(value) {
+        _builder.setStoppedPose(value)
+      }
+    /**
+     * `.sl_link.Pose2D stopped_pose = 44;`
+     */
+    public fun clearStoppedPose() {
+      _builder.clearStoppedPose()
+    }
+    /**
+     * `.sl_link.Pose2D stopped_pose = 44;`
+     * @return Whether the stoppedPose field is set.
+     */
+    public fun hasStoppedPose(): kotlin.Boolean {
+      return _builder.hasStoppedPose()
+    }
   }
 }
 public inline fun sl_link.SlLink.DeviceStatusReport.copy(block: `sl_link`.DeviceStatusReportKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.DeviceStatusReport =
@@ -908,4 +1025,7 @@ public val sl_link.SlLink.DeviceStatusReportOrBuilder.localizationCovarianceOrNu
 
 public val sl_link.SlLink.DeviceStatusReportOrBuilder.systemHealthOrNull: sl_link.SlLink.SystemHealth?
   get() = if (hasSystemHealth()) getSystemHealth() else null
+
+public val sl_link.SlLink.DeviceStatusReportOrBuilder.stoppedPoseOrNull: sl_link.SlLink.Pose2D?
+  get() = if (hasStoppedPose()) getStoppedPose() else null
 

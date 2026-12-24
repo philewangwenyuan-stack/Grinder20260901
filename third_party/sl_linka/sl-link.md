@@ -1463,3 +1463,12 @@ MapRegionPointResponse.work_regions[].region.process（PolygonRegion字段10）�
 - DrawingLayerPayload.registration_version 为 2 时，DrawingTransform 的角度、平移、比例和误差始终是最终值。adjustment 记录自动刚体解、绕原图毫米坐标支点的角度增量、之后施加的地图米坐标平移、最大残差和 DXF 单位。pivot_control 从 1 开始，0 表示图纸中心。坐标已换算为毫米，units 仅用于重新解析原始文件。
 - 每个地基以 drawing_ref 唯一关联 source_contours 中的一条轮廓，xy_mm 按 x、y 交替，与 points 顺序一致。手绘轮廓也采用同一约定。板端独立复算控制点和最终轮廓。移除层需明确 remove_layer 且不带地基和源轮廓。
 - 缺省版本和 1 兼容旧自动配准。已升级的图层禁止降级覆盖或移除。旧板端不能提交手调结果。按 expected_layer_version 做并发校验，保存失败须保留本地修改。
+
+### S4 任务预览与启动回执
+
+数据通道地图契约 v1 在显式激活基础上协商 `map_capabilities & 0x04`。
+仅在协商成功后使用以下字段。禁止把快照转换为旧版地图编辑或旧版 TaskConfig。
+
+- `PathPointPlanRequest.snapshot`（13）携带 TaskPlanSnapshot v1。区域顺序即执行顺序，entry/exit 以字段存在性区分自动端点和坐标零值。request_id 是本次预览 ID。分片响应需同时匹配 map_id、task_id 和 request_id。
+- `TaskCommand` 的 START 携带 confirmed_plan_id（3）和唯一 start_operation_id（4）。相同三元组 task_id、plan_id、operation_id 重复提交只读取已受理记录。超时使用 TASK_CMD_QUERY_START（4）查询同一三元组。pending 或无法确认时不得自动重发启动。
+- `DeviceStatusReport` 39 至 44 提供停止执行、原任务、区域、遍次、方向及续作起点。显式续作以新 task_id 和原 parent_execution_id 重新请求预览。此字段不用于暂停恢复。断点无效时不得静默从头执行。

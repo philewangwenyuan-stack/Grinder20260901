@@ -2277,6 +2277,10 @@ public final class SlLink {
      * <code>TASK_CMD_STOP = 3;</code>
      */
     TASK_CMD_STOP(3),
+    /**
+     * <code>TASK_CMD_QUERY_START = 4;</code>
+     */
+    TASK_CMD_QUERY_START(4),
     UNRECOGNIZED(-1),
     ;
 
@@ -2296,6 +2300,10 @@ public final class SlLink {
      * <code>TASK_CMD_STOP = 3;</code>
      */
     public static final int TASK_CMD_STOP_VALUE = 3;
+    /**
+     * <code>TASK_CMD_QUERY_START = 4;</code>
+     */
+    public static final int TASK_CMD_QUERY_START_VALUE = 4;
 
 
     @java.lang.Override
@@ -2323,6 +2331,7 @@ public final class SlLink {
         case 1: return TASK_CMD_PAUSE;
         case 2: return TASK_CMD_RESUME;
         case 3: return TASK_CMD_STOP;
+        case 4: return TASK_CMD_QUERY_START;
         default: return null;
       }
     }
@@ -18668,6 +18677,79 @@ public final class SlLink {
      */
     com.google.protobuf.ByteString
         getLastActivationIdBytes();
+
+    /**
+     * <pre>
+     * Valid only in this map session. Never implies automatic resume.
+     * </pre>
+     *
+     * <code>string stopped_execution_id = 39;</code>
+     * @return The stoppedExecutionId.
+     */
+    java.lang.String getStoppedExecutionId();
+    /**
+     * <pre>
+     * Valid only in this map session. Never implies automatic resume.
+     * </pre>
+     *
+     * <code>string stopped_execution_id = 39;</code>
+     * @return The bytes for stoppedExecutionId.
+     */
+    com.google.protobuf.ByteString
+        getStoppedExecutionIdBytes();
+
+    /**
+     * <code>string stopped_task_id = 40;</code>
+     * @return The stoppedTaskId.
+     */
+    java.lang.String getStoppedTaskId();
+    /**
+     * <code>string stopped_task_id = 40;</code>
+     * @return The bytes for stoppedTaskId.
+     */
+    com.google.protobuf.ByteString
+        getStoppedTaskIdBytes();
+
+    /**
+     * <code>string stopped_region_id = 41;</code>
+     * @return The stoppedRegionId.
+     */
+    java.lang.String getStoppedRegionId();
+    /**
+     * <code>string stopped_region_id = 41;</code>
+     * @return The bytes for stoppedRegionId.
+     */
+    com.google.protobuf.ByteString
+        getStoppedRegionIdBytes();
+
+    /**
+     * <code>uint32 stopped_lap = 42;</code>
+     * @return The stoppedLap.
+     */
+    int getStoppedLap();
+
+    /**
+     * <code>string stopped_direction = 43;</code>
+     * @return The stoppedDirection.
+     */
+    java.lang.String getStoppedDirection();
+    /**
+     * <code>string stopped_direction = 43;</code>
+     * @return The bytes for stoppedDirection.
+     */
+    com.google.protobuf.ByteString
+        getStoppedDirectionBytes();
+
+    /**
+     * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+     * @return Whether the stoppedPose field is set.
+     */
+    boolean hasStoppedPose();
+    /**
+     * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+     * @return The stoppedPose.
+     */
+    sl_link.SlLink.Pose2D getStoppedPose();
   }
   /**
    * Protobuf type {@code sl_link.DeviceStatusReport}
@@ -18685,6 +18767,10 @@ public final class SlLink {
       localizationMapRevision_ = "";
       localizationLifecycle_ = "";
       lastActivationId_ = "";
+      stoppedExecutionId_ = "";
+      stoppedTaskId_ = "";
+      stoppedRegionId_ = "";
+      stoppedDirection_ = "";
     }
     private int bitField0_;
     public static final int UTC_TIME_FIELD_NUMBER = 1;
@@ -20176,6 +20262,286 @@ public final class SlLink {
       checkByteStringIsUtf8(value);
       lastActivationId_ = value.toStringUtf8();
 
+    }
+
+    public static final int STOPPED_EXECUTION_ID_FIELD_NUMBER = 39;
+    private java.lang.String stoppedExecutionId_;
+    /**
+     * <pre>
+     * Valid only in this map session. Never implies automatic resume.
+     * </pre>
+     *
+     * <code>string stopped_execution_id = 39;</code>
+     * @return The stoppedExecutionId.
+     */
+    @java.lang.Override
+    public java.lang.String getStoppedExecutionId() {
+      return stoppedExecutionId_;
+    }
+    /**
+     * <pre>
+     * Valid only in this map session. Never implies automatic resume.
+     * </pre>
+     *
+     * <code>string stopped_execution_id = 39;</code>
+     * @return The bytes for stoppedExecutionId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getStoppedExecutionIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(stoppedExecutionId_);
+    }
+    /**
+     * <pre>
+     * Valid only in this map session. Never implies automatic resume.
+     * </pre>
+     *
+     * <code>string stopped_execution_id = 39;</code>
+     * @param value The stoppedExecutionId to set.
+     */
+    private void setStoppedExecutionId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      stoppedExecutionId_ = value;
+    }
+    /**
+     * <pre>
+     * Valid only in this map session. Never implies automatic resume.
+     * </pre>
+     *
+     * <code>string stopped_execution_id = 39;</code>
+     */
+    private void clearStoppedExecutionId() {
+
+      stoppedExecutionId_ = getDefaultInstance().getStoppedExecutionId();
+    }
+    /**
+     * <pre>
+     * Valid only in this map session. Never implies automatic resume.
+     * </pre>
+     *
+     * <code>string stopped_execution_id = 39;</code>
+     * @param value The bytes for stoppedExecutionId to set.
+     */
+    private void setStoppedExecutionIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      stoppedExecutionId_ = value.toStringUtf8();
+
+    }
+
+    public static final int STOPPED_TASK_ID_FIELD_NUMBER = 40;
+    private java.lang.String stoppedTaskId_;
+    /**
+     * <code>string stopped_task_id = 40;</code>
+     * @return The stoppedTaskId.
+     */
+    @java.lang.Override
+    public java.lang.String getStoppedTaskId() {
+      return stoppedTaskId_;
+    }
+    /**
+     * <code>string stopped_task_id = 40;</code>
+     * @return The bytes for stoppedTaskId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getStoppedTaskIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(stoppedTaskId_);
+    }
+    /**
+     * <code>string stopped_task_id = 40;</code>
+     * @param value The stoppedTaskId to set.
+     */
+    private void setStoppedTaskId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      stoppedTaskId_ = value;
+    }
+    /**
+     * <code>string stopped_task_id = 40;</code>
+     */
+    private void clearStoppedTaskId() {
+
+      stoppedTaskId_ = getDefaultInstance().getStoppedTaskId();
+    }
+    /**
+     * <code>string stopped_task_id = 40;</code>
+     * @param value The bytes for stoppedTaskId to set.
+     */
+    private void setStoppedTaskIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      stoppedTaskId_ = value.toStringUtf8();
+
+    }
+
+    public static final int STOPPED_REGION_ID_FIELD_NUMBER = 41;
+    private java.lang.String stoppedRegionId_;
+    /**
+     * <code>string stopped_region_id = 41;</code>
+     * @return The stoppedRegionId.
+     */
+    @java.lang.Override
+    public java.lang.String getStoppedRegionId() {
+      return stoppedRegionId_;
+    }
+    /**
+     * <code>string stopped_region_id = 41;</code>
+     * @return The bytes for stoppedRegionId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getStoppedRegionIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(stoppedRegionId_);
+    }
+    /**
+     * <code>string stopped_region_id = 41;</code>
+     * @param value The stoppedRegionId to set.
+     */
+    private void setStoppedRegionId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      stoppedRegionId_ = value;
+    }
+    /**
+     * <code>string stopped_region_id = 41;</code>
+     */
+    private void clearStoppedRegionId() {
+
+      stoppedRegionId_ = getDefaultInstance().getStoppedRegionId();
+    }
+    /**
+     * <code>string stopped_region_id = 41;</code>
+     * @param value The bytes for stoppedRegionId to set.
+     */
+    private void setStoppedRegionIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      stoppedRegionId_ = value.toStringUtf8();
+
+    }
+
+    public static final int STOPPED_LAP_FIELD_NUMBER = 42;
+    private int stoppedLap_;
+    /**
+     * <code>uint32 stopped_lap = 42;</code>
+     * @return The stoppedLap.
+     */
+    @java.lang.Override
+    public int getStoppedLap() {
+      return stoppedLap_;
+    }
+    /**
+     * <code>uint32 stopped_lap = 42;</code>
+     * @param value The stoppedLap to set.
+     */
+    private void setStoppedLap(int value) {
+
+      stoppedLap_ = value;
+    }
+    /**
+     * <code>uint32 stopped_lap = 42;</code>
+     */
+    private void clearStoppedLap() {
+
+      stoppedLap_ = 0;
+    }
+
+    public static final int STOPPED_DIRECTION_FIELD_NUMBER = 43;
+    private java.lang.String stoppedDirection_;
+    /**
+     * <code>string stopped_direction = 43;</code>
+     * @return The stoppedDirection.
+     */
+    @java.lang.Override
+    public java.lang.String getStoppedDirection() {
+      return stoppedDirection_;
+    }
+    /**
+     * <code>string stopped_direction = 43;</code>
+     * @return The bytes for stoppedDirection.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getStoppedDirectionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(stoppedDirection_);
+    }
+    /**
+     * <code>string stopped_direction = 43;</code>
+     * @param value The stoppedDirection to set.
+     */
+    private void setStoppedDirection(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      stoppedDirection_ = value;
+    }
+    /**
+     * <code>string stopped_direction = 43;</code>
+     */
+    private void clearStoppedDirection() {
+
+      stoppedDirection_ = getDefaultInstance().getStoppedDirection();
+    }
+    /**
+     * <code>string stopped_direction = 43;</code>
+     * @param value The bytes for stoppedDirection to set.
+     */
+    private void setStoppedDirectionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      stoppedDirection_ = value.toStringUtf8();
+
+    }
+
+    public static final int STOPPED_POSE_FIELD_NUMBER = 44;
+    private sl_link.SlLink.Pose2D stoppedPose_;
+    /**
+     * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+     */
+    @java.lang.Override
+    public boolean hasStoppedPose() {
+      return ((bitField0_ & 0x00002000) != 0);
+    }
+    /**
+     * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.Pose2D getStoppedPose() {
+      return stoppedPose_ == null ? sl_link.SlLink.Pose2D.getDefaultInstance() : stoppedPose_;
+    }
+    /**
+     * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+     */
+    private void setStoppedPose(sl_link.SlLink.Pose2D value) {
+      value.getClass();
+  stoppedPose_ = value;
+      bitField0_ |= 0x00002000;
+      }
+    /**
+     * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+     */
+    @java.lang.SuppressWarnings({"ReferenceEquality"})
+    private void mergeStoppedPose(sl_link.SlLink.Pose2D value) {
+      value.getClass();
+  if (stoppedPose_ != null &&
+          stoppedPose_ != sl_link.SlLink.Pose2D.getDefaultInstance()) {
+        stoppedPose_ =
+          sl_link.SlLink.Pose2D.newBuilder(stoppedPose_).mergeFrom(value).buildPartial();
+      } else {
+        stoppedPose_ = value;
+      }
+      bitField0_ |= 0x00002000;
+    }
+    /**
+     * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+     */
+    private void clearStoppedPose() {  stoppedPose_ = null;
+      bitField0_ = (bitField0_ & ~0x00002000);
     }
 
     public static sl_link.SlLink.DeviceStatusReport parseFrom(
@@ -21847,6 +22213,297 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <pre>
+       * Valid only in this map session. Never implies automatic resume.
+       * </pre>
+       *
+       * <code>string stopped_execution_id = 39;</code>
+       * @return The stoppedExecutionId.
+       */
+      @java.lang.Override
+      public java.lang.String getStoppedExecutionId() {
+        return instance.getStoppedExecutionId();
+      }
+      /**
+       * <pre>
+       * Valid only in this map session. Never implies automatic resume.
+       * </pre>
+       *
+       * <code>string stopped_execution_id = 39;</code>
+       * @return The bytes for stoppedExecutionId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getStoppedExecutionIdBytes() {
+        return instance.getStoppedExecutionIdBytes();
+      }
+      /**
+       * <pre>
+       * Valid only in this map session. Never implies automatic resume.
+       * </pre>
+       *
+       * <code>string stopped_execution_id = 39;</code>
+       * @param value The stoppedExecutionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedExecutionId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setStoppedExecutionId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Valid only in this map session. Never implies automatic resume.
+       * </pre>
+       *
+       * <code>string stopped_execution_id = 39;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStoppedExecutionId() {
+        copyOnWrite();
+        instance.clearStoppedExecutionId();
+        return this;
+      }
+      /**
+       * <pre>
+       * Valid only in this map session. Never implies automatic resume.
+       * </pre>
+       *
+       * <code>string stopped_execution_id = 39;</code>
+       * @param value The bytes for stoppedExecutionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedExecutionIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setStoppedExecutionIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string stopped_task_id = 40;</code>
+       * @return The stoppedTaskId.
+       */
+      @java.lang.Override
+      public java.lang.String getStoppedTaskId() {
+        return instance.getStoppedTaskId();
+      }
+      /**
+       * <code>string stopped_task_id = 40;</code>
+       * @return The bytes for stoppedTaskId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getStoppedTaskIdBytes() {
+        return instance.getStoppedTaskIdBytes();
+      }
+      /**
+       * <code>string stopped_task_id = 40;</code>
+       * @param value The stoppedTaskId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedTaskId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setStoppedTaskId(value);
+        return this;
+      }
+      /**
+       * <code>string stopped_task_id = 40;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStoppedTaskId() {
+        copyOnWrite();
+        instance.clearStoppedTaskId();
+        return this;
+      }
+      /**
+       * <code>string stopped_task_id = 40;</code>
+       * @param value The bytes for stoppedTaskId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedTaskIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setStoppedTaskIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string stopped_region_id = 41;</code>
+       * @return The stoppedRegionId.
+       */
+      @java.lang.Override
+      public java.lang.String getStoppedRegionId() {
+        return instance.getStoppedRegionId();
+      }
+      /**
+       * <code>string stopped_region_id = 41;</code>
+       * @return The bytes for stoppedRegionId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getStoppedRegionIdBytes() {
+        return instance.getStoppedRegionIdBytes();
+      }
+      /**
+       * <code>string stopped_region_id = 41;</code>
+       * @param value The stoppedRegionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedRegionId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setStoppedRegionId(value);
+        return this;
+      }
+      /**
+       * <code>string stopped_region_id = 41;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStoppedRegionId() {
+        copyOnWrite();
+        instance.clearStoppedRegionId();
+        return this;
+      }
+      /**
+       * <code>string stopped_region_id = 41;</code>
+       * @param value The bytes for stoppedRegionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedRegionIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setStoppedRegionIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint32 stopped_lap = 42;</code>
+       * @return The stoppedLap.
+       */
+      @java.lang.Override
+      public int getStoppedLap() {
+        return instance.getStoppedLap();
+      }
+      /**
+       * <code>uint32 stopped_lap = 42;</code>
+       * @param value The stoppedLap to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedLap(int value) {
+        copyOnWrite();
+        instance.setStoppedLap(value);
+        return this;
+      }
+      /**
+       * <code>uint32 stopped_lap = 42;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStoppedLap() {
+        copyOnWrite();
+        instance.clearStoppedLap();
+        return this;
+      }
+
+      /**
+       * <code>string stopped_direction = 43;</code>
+       * @return The stoppedDirection.
+       */
+      @java.lang.Override
+      public java.lang.String getStoppedDirection() {
+        return instance.getStoppedDirection();
+      }
+      /**
+       * <code>string stopped_direction = 43;</code>
+       * @return The bytes for stoppedDirection.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getStoppedDirectionBytes() {
+        return instance.getStoppedDirectionBytes();
+      }
+      /**
+       * <code>string stopped_direction = 43;</code>
+       * @param value The stoppedDirection to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedDirection(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setStoppedDirection(value);
+        return this;
+      }
+      /**
+       * <code>string stopped_direction = 43;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStoppedDirection() {
+        copyOnWrite();
+        instance.clearStoppedDirection();
+        return this;
+      }
+      /**
+       * <code>string stopped_direction = 43;</code>
+       * @param value The bytes for stoppedDirection to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStoppedDirectionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setStoppedDirectionBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+       */
+      @java.lang.Override
+      public boolean hasStoppedPose() {
+        return instance.hasStoppedPose();
+      }
+      /**
+       * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.Pose2D getStoppedPose() {
+        return instance.getStoppedPose();
+      }
+      /**
+       * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+       */
+      public Builder setStoppedPose(sl_link.SlLink.Pose2D value) {
+        copyOnWrite();
+        instance.setStoppedPose(value);
+        return this;
+        }
+      /**
+       * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+       */
+      public Builder setStoppedPose(
+          sl_link.SlLink.Pose2D.Builder builderForValue) {
+        copyOnWrite();
+        instance.setStoppedPose(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+       */
+      public Builder mergeStoppedPose(sl_link.SlLink.Pose2D value) {
+        copyOnWrite();
+        instance.mergeStoppedPose(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.Pose2D stopped_pose = 44;</code>
+       */
+      public Builder clearStoppedPose() {  copyOnWrite();
+        instance.clearStoppedPose();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.DeviceStatusReport)
     }
     @java.lang.Override
@@ -21902,15 +22559,21 @@ public final class SlLink {
               "localizationLifecycle_",
               "mapSession_",
               "lastActivationId_",
+              "stoppedExecutionId_",
+              "stoppedTaskId_",
+              "stoppedRegionId_",
+              "stoppedLap_",
+              "stoppedDirection_",
+              "stoppedPose_",
             };
             java.lang.String info =
-                "\u0000&\u0000\u0001\u0001&&\u0000\u0000\u0000\u0001\u000b\u0002\f\u0003\f\u0004\f" +
+                "\u0000,\u0000\u0001\u0001,,\u0000\u0000\u0000\u0001\u000b\u0002\f\u0003\f\u0004\f" +
                 "\u0005\u0001\u0006\u0001\u0007\u000b\b\u0007\t\f\n\u0007\u000b\u1009\u0000\f\u0007" +
                 "\r\u0001\u000e\u1009\u0001\u000f\u0007\u0010\u000b\u0011\u0007\u0012\u0007\u0013" +
                 "\u0208\u0014\u0001\u0015\u1007\u0002\u0016\u1007\u0003\u0017\u1007\u0004\u0018\u1007" +
                 "\u0005\u0019\u0208\u001a\u1004\u0006\u001b\u1004\u0007\u001c\u1009\b\u001d\u100b" +
                 "\t\u001e\u100b\n\u001f\u100b\u000b \u0208!\u1007\f\"\u0208#\u0208$\u0208%\u0003&" +
-                "\u0208";
+                "\u0208\'\u0208(\u0208)\u0208*\u000b+\u0208,\u1009\r";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -30318,6 +30981,30 @@ public final class SlLink {
      * @return The command.
      */
     sl_link.SlLink.TaskCommandType getCommand();
+
+    /**
+     * <code>string confirmed_plan_id = 3;</code>
+     * @return The confirmedPlanId.
+     */
+    java.lang.String getConfirmedPlanId();
+    /**
+     * <code>string confirmed_plan_id = 3;</code>
+     * @return The bytes for confirmedPlanId.
+     */
+    com.google.protobuf.ByteString
+        getConfirmedPlanIdBytes();
+
+    /**
+     * <code>string start_operation_id = 4;</code>
+     * @return The startOperationId.
+     */
+    java.lang.String getStartOperationId();
+    /**
+     * <code>string start_operation_id = 4;</code>
+     * @return The bytes for startOperationId.
+     */
+    com.google.protobuf.ByteString
+        getStartOperationIdBytes();
   }
   /**
    * Protobuf type {@code sl_link.TaskCommand}
@@ -30329,6 +31016,8 @@ public final class SlLink {
       TaskCommandOrBuilder {
     private TaskCommand() {
       taskId_ = "";
+      confirmedPlanId_ = "";
+      startOperationId_ = "";
     }
     public static final int TASK_ID_FIELD_NUMBER = 1;
     private java.lang.String taskId_;
@@ -30417,6 +31106,100 @@ public final class SlLink {
     private void clearCommand() {
 
       command_ = 0;
+    }
+
+    public static final int CONFIRMED_PLAN_ID_FIELD_NUMBER = 3;
+    private java.lang.String confirmedPlanId_;
+    /**
+     * <code>string confirmed_plan_id = 3;</code>
+     * @return The confirmedPlanId.
+     */
+    @java.lang.Override
+    public java.lang.String getConfirmedPlanId() {
+      return confirmedPlanId_;
+    }
+    /**
+     * <code>string confirmed_plan_id = 3;</code>
+     * @return The bytes for confirmedPlanId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getConfirmedPlanIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(confirmedPlanId_);
+    }
+    /**
+     * <code>string confirmed_plan_id = 3;</code>
+     * @param value The confirmedPlanId to set.
+     */
+    private void setConfirmedPlanId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      confirmedPlanId_ = value;
+    }
+    /**
+     * <code>string confirmed_plan_id = 3;</code>
+     */
+    private void clearConfirmedPlanId() {
+
+      confirmedPlanId_ = getDefaultInstance().getConfirmedPlanId();
+    }
+    /**
+     * <code>string confirmed_plan_id = 3;</code>
+     * @param value The bytes for confirmedPlanId to set.
+     */
+    private void setConfirmedPlanIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      confirmedPlanId_ = value.toStringUtf8();
+
+    }
+
+    public static final int START_OPERATION_ID_FIELD_NUMBER = 4;
+    private java.lang.String startOperationId_;
+    /**
+     * <code>string start_operation_id = 4;</code>
+     * @return The startOperationId.
+     */
+    @java.lang.Override
+    public java.lang.String getStartOperationId() {
+      return startOperationId_;
+    }
+    /**
+     * <code>string start_operation_id = 4;</code>
+     * @return The bytes for startOperationId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getStartOperationIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(startOperationId_);
+    }
+    /**
+     * <code>string start_operation_id = 4;</code>
+     * @param value The startOperationId to set.
+     */
+    private void setStartOperationId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      startOperationId_ = value;
+    }
+    /**
+     * <code>string start_operation_id = 4;</code>
+     */
+    private void clearStartOperationId() {
+
+      startOperationId_ = getDefaultInstance().getStartOperationId();
+    }
+    /**
+     * <code>string start_operation_id = 4;</code>
+     * @param value The bytes for startOperationId to set.
+     */
+    private void setStartOperationIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      startOperationId_ = value.toStringUtf8();
+
     }
 
     public static sl_link.SlLink.TaskCommand parseFrom(
@@ -30611,6 +31394,104 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>string confirmed_plan_id = 3;</code>
+       * @return The confirmedPlanId.
+       */
+      @java.lang.Override
+      public java.lang.String getConfirmedPlanId() {
+        return instance.getConfirmedPlanId();
+      }
+      /**
+       * <code>string confirmed_plan_id = 3;</code>
+       * @return The bytes for confirmedPlanId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getConfirmedPlanIdBytes() {
+        return instance.getConfirmedPlanIdBytes();
+      }
+      /**
+       * <code>string confirmed_plan_id = 3;</code>
+       * @param value The confirmedPlanId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setConfirmedPlanId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setConfirmedPlanId(value);
+        return this;
+      }
+      /**
+       * <code>string confirmed_plan_id = 3;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearConfirmedPlanId() {
+        copyOnWrite();
+        instance.clearConfirmedPlanId();
+        return this;
+      }
+      /**
+       * <code>string confirmed_plan_id = 3;</code>
+       * @param value The bytes for confirmedPlanId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setConfirmedPlanIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setConfirmedPlanIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string start_operation_id = 4;</code>
+       * @return The startOperationId.
+       */
+      @java.lang.Override
+      public java.lang.String getStartOperationId() {
+        return instance.getStartOperationId();
+      }
+      /**
+       * <code>string start_operation_id = 4;</code>
+       * @return The bytes for startOperationId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getStartOperationIdBytes() {
+        return instance.getStartOperationIdBytes();
+      }
+      /**
+       * <code>string start_operation_id = 4;</code>
+       * @param value The startOperationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartOperationId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setStartOperationId(value);
+        return this;
+      }
+      /**
+       * <code>string start_operation_id = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStartOperationId() {
+        copyOnWrite();
+        instance.clearStartOperationId();
+        return this;
+      }
+      /**
+       * <code>string start_operation_id = 4;</code>
+       * @param value The bytes for startOperationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartOperationIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setStartOperationIdBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.TaskCommand)
     }
     @java.lang.Override
@@ -30629,10 +31510,12 @@ public final class SlLink {
             java.lang.Object[] objects = new java.lang.Object[] {
               "taskId_",
               "command_",
+              "confirmedPlanId_",
+              "startOperationId_",
             };
             java.lang.String info =
-                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\f" +
-                "";
+                "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+                "\u0003\u0208\u0004\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -34733,6 +35616,1872 @@ public final class SlLink {
     }
   }
 
+  public interface TaskAreaSnapshotOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.TaskAreaSnapshot)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>.sl_link.PolygonRegion area = 1;</code>
+     * @return Whether the area field is set.
+     */
+    boolean hasArea();
+    /**
+     * <code>.sl_link.PolygonRegion area = 1;</code>
+     * @return The area.
+     */
+    sl_link.SlLink.PolygonRegion getArea();
+
+    /**
+     * <code>uint32 laps = 2;</code>
+     * @return The laps.
+     */
+    int getLaps();
+
+    /**
+     * <code>.sl_link.Pose2D entry = 3;</code>
+     * @return Whether the entry field is set.
+     */
+    boolean hasEntry();
+    /**
+     * <code>.sl_link.Pose2D entry = 3;</code>
+     * @return The entry.
+     */
+    sl_link.SlLink.Pose2D getEntry();
+
+    /**
+     * <code>.sl_link.Pose2D exit = 4;</code>
+     * @return Whether the exit field is set.
+     */
+    boolean hasExit();
+    /**
+     * <code>.sl_link.Pose2D exit = 4;</code>
+     * @return The exit.
+     */
+    sl_link.SlLink.Pose2D getExit();
+
+    /**
+     * <code>string template_id = 5;</code>
+     * @return The templateId.
+     */
+    java.lang.String getTemplateId();
+    /**
+     * <code>string template_id = 5;</code>
+     * @return The bytes for templateId.
+     */
+    com.google.protobuf.ByteString
+        getTemplateIdBytes();
+  }
+  /**
+   * <pre>
+   * Never send these work areas through legacy TaskConfig (it edits map overlays).
+   * </pre>
+   *
+   * Protobuf type {@code sl_link.TaskAreaSnapshot}
+   */
+  public  static final class TaskAreaSnapshot extends
+      com.google.protobuf.GeneratedMessageLite<
+          TaskAreaSnapshot, TaskAreaSnapshot.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.TaskAreaSnapshot)
+      TaskAreaSnapshotOrBuilder {
+    private TaskAreaSnapshot() {
+      templateId_ = "";
+    }
+    private int bitField0_;
+    public static final int AREA_FIELD_NUMBER = 1;
+    private sl_link.SlLink.PolygonRegion area_;
+    /**
+     * <code>.sl_link.PolygonRegion area = 1;</code>
+     */
+    @java.lang.Override
+    public boolean hasArea() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <code>.sl_link.PolygonRegion area = 1;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.PolygonRegion getArea() {
+      return area_ == null ? sl_link.SlLink.PolygonRegion.getDefaultInstance() : area_;
+    }
+    /**
+     * <code>.sl_link.PolygonRegion area = 1;</code>
+     */
+    private void setArea(sl_link.SlLink.PolygonRegion value) {
+      value.getClass();
+  area_ = value;
+      bitField0_ |= 0x00000001;
+      }
+    /**
+     * <code>.sl_link.PolygonRegion area = 1;</code>
+     */
+    @java.lang.SuppressWarnings({"ReferenceEquality"})
+    private void mergeArea(sl_link.SlLink.PolygonRegion value) {
+      value.getClass();
+  if (area_ != null &&
+          area_ != sl_link.SlLink.PolygonRegion.getDefaultInstance()) {
+        area_ =
+          sl_link.SlLink.PolygonRegion.newBuilder(area_).mergeFrom(value).buildPartial();
+      } else {
+        area_ = value;
+      }
+      bitField0_ |= 0x00000001;
+    }
+    /**
+     * <code>.sl_link.PolygonRegion area = 1;</code>
+     */
+    private void clearArea() {  area_ = null;
+      bitField0_ = (bitField0_ & ~0x00000001);
+    }
+
+    public static final int LAPS_FIELD_NUMBER = 2;
+    private int laps_;
+    /**
+     * <code>uint32 laps = 2;</code>
+     * @return The laps.
+     */
+    @java.lang.Override
+    public int getLaps() {
+      return laps_;
+    }
+    /**
+     * <code>uint32 laps = 2;</code>
+     * @param value The laps to set.
+     */
+    private void setLaps(int value) {
+
+      laps_ = value;
+    }
+    /**
+     * <code>uint32 laps = 2;</code>
+     */
+    private void clearLaps() {
+
+      laps_ = 0;
+    }
+
+    public static final int ENTRY_FIELD_NUMBER = 3;
+    private sl_link.SlLink.Pose2D entry_;
+    /**
+     * <code>.sl_link.Pose2D entry = 3;</code>
+     */
+    @java.lang.Override
+    public boolean hasEntry() {
+      return ((bitField0_ & 0x00000002) != 0);
+    }
+    /**
+     * <code>.sl_link.Pose2D entry = 3;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.Pose2D getEntry() {
+      return entry_ == null ? sl_link.SlLink.Pose2D.getDefaultInstance() : entry_;
+    }
+    /**
+     * <code>.sl_link.Pose2D entry = 3;</code>
+     */
+    private void setEntry(sl_link.SlLink.Pose2D value) {
+      value.getClass();
+  entry_ = value;
+      bitField0_ |= 0x00000002;
+      }
+    /**
+     * <code>.sl_link.Pose2D entry = 3;</code>
+     */
+    @java.lang.SuppressWarnings({"ReferenceEquality"})
+    private void mergeEntry(sl_link.SlLink.Pose2D value) {
+      value.getClass();
+  if (entry_ != null &&
+          entry_ != sl_link.SlLink.Pose2D.getDefaultInstance()) {
+        entry_ =
+          sl_link.SlLink.Pose2D.newBuilder(entry_).mergeFrom(value).buildPartial();
+      } else {
+        entry_ = value;
+      }
+      bitField0_ |= 0x00000002;
+    }
+    /**
+     * <code>.sl_link.Pose2D entry = 3;</code>
+     */
+    private void clearEntry() {  entry_ = null;
+      bitField0_ = (bitField0_ & ~0x00000002);
+    }
+
+    public static final int EXIT_FIELD_NUMBER = 4;
+    private sl_link.SlLink.Pose2D exit_;
+    /**
+     * <code>.sl_link.Pose2D exit = 4;</code>
+     */
+    @java.lang.Override
+    public boolean hasExit() {
+      return ((bitField0_ & 0x00000004) != 0);
+    }
+    /**
+     * <code>.sl_link.Pose2D exit = 4;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.Pose2D getExit() {
+      return exit_ == null ? sl_link.SlLink.Pose2D.getDefaultInstance() : exit_;
+    }
+    /**
+     * <code>.sl_link.Pose2D exit = 4;</code>
+     */
+    private void setExit(sl_link.SlLink.Pose2D value) {
+      value.getClass();
+  exit_ = value;
+      bitField0_ |= 0x00000004;
+      }
+    /**
+     * <code>.sl_link.Pose2D exit = 4;</code>
+     */
+    @java.lang.SuppressWarnings({"ReferenceEquality"})
+    private void mergeExit(sl_link.SlLink.Pose2D value) {
+      value.getClass();
+  if (exit_ != null &&
+          exit_ != sl_link.SlLink.Pose2D.getDefaultInstance()) {
+        exit_ =
+          sl_link.SlLink.Pose2D.newBuilder(exit_).mergeFrom(value).buildPartial();
+      } else {
+        exit_ = value;
+      }
+      bitField0_ |= 0x00000004;
+    }
+    /**
+     * <code>.sl_link.Pose2D exit = 4;</code>
+     */
+    private void clearExit() {  exit_ = null;
+      bitField0_ = (bitField0_ & ~0x00000004);
+    }
+
+    public static final int TEMPLATE_ID_FIELD_NUMBER = 5;
+    private java.lang.String templateId_;
+    /**
+     * <code>string template_id = 5;</code>
+     * @return The templateId.
+     */
+    @java.lang.Override
+    public java.lang.String getTemplateId() {
+      return templateId_;
+    }
+    /**
+     * <code>string template_id = 5;</code>
+     * @return The bytes for templateId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTemplateIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(templateId_);
+    }
+    /**
+     * <code>string template_id = 5;</code>
+     * @param value The templateId to set.
+     */
+    private void setTemplateId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      templateId_ = value;
+    }
+    /**
+     * <code>string template_id = 5;</code>
+     */
+    private void clearTemplateId() {
+
+      templateId_ = getDefaultInstance().getTemplateId();
+    }
+    /**
+     * <code>string template_id = 5;</code>
+     * @param value The bytes for templateId to set.
+     */
+    private void setTemplateIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      templateId_ = value.toStringUtf8();
+
+    }
+
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.TaskAreaSnapshot parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.TaskAreaSnapshot parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.TaskAreaSnapshot prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Never send these work areas through legacy TaskConfig (it edits map overlays).
+     * </pre>
+     *
+     * Protobuf type {@code sl_link.TaskAreaSnapshot}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.TaskAreaSnapshot, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.TaskAreaSnapshot)
+        sl_link.SlLink.TaskAreaSnapshotOrBuilder {
+      // Construct using sl_link.SlLink.TaskAreaSnapshot.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>.sl_link.PolygonRegion area = 1;</code>
+       */
+      @java.lang.Override
+      public boolean hasArea() {
+        return instance.hasArea();
+      }
+      /**
+       * <code>.sl_link.PolygonRegion area = 1;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.PolygonRegion getArea() {
+        return instance.getArea();
+      }
+      /**
+       * <code>.sl_link.PolygonRegion area = 1;</code>
+       */
+      public Builder setArea(sl_link.SlLink.PolygonRegion value) {
+        copyOnWrite();
+        instance.setArea(value);
+        return this;
+        }
+      /**
+       * <code>.sl_link.PolygonRegion area = 1;</code>
+       */
+      public Builder setArea(
+          sl_link.SlLink.PolygonRegion.Builder builderForValue) {
+        copyOnWrite();
+        instance.setArea(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>.sl_link.PolygonRegion area = 1;</code>
+       */
+      public Builder mergeArea(sl_link.SlLink.PolygonRegion value) {
+        copyOnWrite();
+        instance.mergeArea(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.PolygonRegion area = 1;</code>
+       */
+      public Builder clearArea() {  copyOnWrite();
+        instance.clearArea();
+        return this;
+      }
+
+      /**
+       * <code>uint32 laps = 2;</code>
+       * @return The laps.
+       */
+      @java.lang.Override
+      public int getLaps() {
+        return instance.getLaps();
+      }
+      /**
+       * <code>uint32 laps = 2;</code>
+       * @param value The laps to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLaps(int value) {
+        copyOnWrite();
+        instance.setLaps(value);
+        return this;
+      }
+      /**
+       * <code>uint32 laps = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLaps() {
+        copyOnWrite();
+        instance.clearLaps();
+        return this;
+      }
+
+      /**
+       * <code>.sl_link.Pose2D entry = 3;</code>
+       */
+      @java.lang.Override
+      public boolean hasEntry() {
+        return instance.hasEntry();
+      }
+      /**
+       * <code>.sl_link.Pose2D entry = 3;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.Pose2D getEntry() {
+        return instance.getEntry();
+      }
+      /**
+       * <code>.sl_link.Pose2D entry = 3;</code>
+       */
+      public Builder setEntry(sl_link.SlLink.Pose2D value) {
+        copyOnWrite();
+        instance.setEntry(value);
+        return this;
+        }
+      /**
+       * <code>.sl_link.Pose2D entry = 3;</code>
+       */
+      public Builder setEntry(
+          sl_link.SlLink.Pose2D.Builder builderForValue) {
+        copyOnWrite();
+        instance.setEntry(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>.sl_link.Pose2D entry = 3;</code>
+       */
+      public Builder mergeEntry(sl_link.SlLink.Pose2D value) {
+        copyOnWrite();
+        instance.mergeEntry(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.Pose2D entry = 3;</code>
+       */
+      public Builder clearEntry() {  copyOnWrite();
+        instance.clearEntry();
+        return this;
+      }
+
+      /**
+       * <code>.sl_link.Pose2D exit = 4;</code>
+       */
+      @java.lang.Override
+      public boolean hasExit() {
+        return instance.hasExit();
+      }
+      /**
+       * <code>.sl_link.Pose2D exit = 4;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.Pose2D getExit() {
+        return instance.getExit();
+      }
+      /**
+       * <code>.sl_link.Pose2D exit = 4;</code>
+       */
+      public Builder setExit(sl_link.SlLink.Pose2D value) {
+        copyOnWrite();
+        instance.setExit(value);
+        return this;
+        }
+      /**
+       * <code>.sl_link.Pose2D exit = 4;</code>
+       */
+      public Builder setExit(
+          sl_link.SlLink.Pose2D.Builder builderForValue) {
+        copyOnWrite();
+        instance.setExit(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>.sl_link.Pose2D exit = 4;</code>
+       */
+      public Builder mergeExit(sl_link.SlLink.Pose2D value) {
+        copyOnWrite();
+        instance.mergeExit(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.Pose2D exit = 4;</code>
+       */
+      public Builder clearExit() {  copyOnWrite();
+        instance.clearExit();
+        return this;
+      }
+
+      /**
+       * <code>string template_id = 5;</code>
+       * @return The templateId.
+       */
+      @java.lang.Override
+      public java.lang.String getTemplateId() {
+        return instance.getTemplateId();
+      }
+      /**
+       * <code>string template_id = 5;</code>
+       * @return The bytes for templateId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getTemplateIdBytes() {
+        return instance.getTemplateIdBytes();
+      }
+      /**
+       * <code>string template_id = 5;</code>
+       * @param value The templateId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setTemplateId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setTemplateId(value);
+        return this;
+      }
+      /**
+       * <code>string template_id = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearTemplateId() {
+        copyOnWrite();
+        instance.clearTemplateId();
+        return this;
+      }
+      /**
+       * <code>string template_id = 5;</code>
+       * @param value The bytes for templateId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setTemplateIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setTemplateIdBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.TaskAreaSnapshot)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.TaskAreaSnapshot();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "bitField0_",
+              "area_",
+              "laps_",
+              "entry_",
+              "exit_",
+              "templateId_",
+            };
+            java.lang.String info =
+                "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+                "\u000b\u0003\u1009\u0001\u0004\u1009\u0002\u0005\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.TaskAreaSnapshot> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.TaskAreaSnapshot.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.TaskAreaSnapshot>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.TaskAreaSnapshot)
+    private static final sl_link.SlLink.TaskAreaSnapshot DEFAULT_INSTANCE;
+    static {
+      TaskAreaSnapshot defaultInstance = new TaskAreaSnapshot();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        TaskAreaSnapshot.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.TaskAreaSnapshot getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<TaskAreaSnapshot> PARSER;
+
+    public static com.google.protobuf.Parser<TaskAreaSnapshot> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface TaskPlanSnapshotOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.TaskPlanSnapshot)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>uint32 schema_version = 1;</code>
+     * @return The schemaVersion.
+     */
+    int getSchemaVersion();
+
+    /**
+     * <code>string name = 2;</code>
+     * @return The name.
+     */
+    java.lang.String getName();
+    /**
+     * <code>string name = 2;</code>
+     * @return The bytes for name.
+     */
+    com.google.protobuf.ByteString
+        getNameBytes();
+
+    /**
+     * <code>string asset_revision = 3;</code>
+     * @return The assetRevision.
+     */
+    java.lang.String getAssetRevision();
+    /**
+     * <code>string asset_revision = 3;</code>
+     * @return The bytes for assetRevision.
+     */
+    com.google.protobuf.ByteString
+        getAssetRevisionBytes();
+
+    /**
+     * <code>uint64 map_session = 4;</code>
+     * @return The mapSession.
+     */
+    long getMapSession();
+
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    java.util.List<sl_link.SlLink.TaskAreaSnapshot>
+        getAreasList();
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    sl_link.SlLink.TaskAreaSnapshot getAreas(int index);
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    int getAreasCount();
+
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    java.util.List<sl_link.SlLink.PolygonRegion>
+        getObstaclesList();
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    sl_link.SlLink.PolygonRegion getObstacles(int index);
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    int getObstaclesCount();
+
+    /**
+     * <code>uint32 drawing_version = 7;</code>
+     * @return The drawingVersion.
+     */
+    int getDrawingVersion();
+
+    /**
+     * <code>bool skip_stale_drawing = 8;</code>
+     * @return The skipStaleDrawing.
+     */
+    boolean getSkipStaleDrawing();
+
+    /**
+     * <code>string parent_execution_id = 9;</code>
+     * @return The parentExecutionId.
+     */
+    java.lang.String getParentExecutionId();
+    /**
+     * <code>string parent_execution_id = 9;</code>
+     * @return The bytes for parentExecutionId.
+     */
+    com.google.protobuf.ByteString
+        getParentExecutionIdBytes();
+  }
+  /**
+   * Protobuf type {@code sl_link.TaskPlanSnapshot}
+   */
+  public  static final class TaskPlanSnapshot extends
+      com.google.protobuf.GeneratedMessageLite<
+          TaskPlanSnapshot, TaskPlanSnapshot.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.TaskPlanSnapshot)
+      TaskPlanSnapshotOrBuilder {
+    private TaskPlanSnapshot() {
+      name_ = "";
+      assetRevision_ = "";
+      areas_ = emptyProtobufList();
+      obstacles_ = emptyProtobufList();
+      parentExecutionId_ = "";
+    }
+    public static final int SCHEMA_VERSION_FIELD_NUMBER = 1;
+    private int schemaVersion_;
+    /**
+     * <code>uint32 schema_version = 1;</code>
+     * @return The schemaVersion.
+     */
+    @java.lang.Override
+    public int getSchemaVersion() {
+      return schemaVersion_;
+    }
+    /**
+     * <code>uint32 schema_version = 1;</code>
+     * @param value The schemaVersion to set.
+     */
+    private void setSchemaVersion(int value) {
+
+      schemaVersion_ = value;
+    }
+    /**
+     * <code>uint32 schema_version = 1;</code>
+     */
+    private void clearSchemaVersion() {
+
+      schemaVersion_ = 0;
+    }
+
+    public static final int NAME_FIELD_NUMBER = 2;
+    private java.lang.String name_;
+    /**
+     * <code>string name = 2;</code>
+     * @return The name.
+     */
+    @java.lang.Override
+    public java.lang.String getName() {
+      return name_;
+    }
+    /**
+     * <code>string name = 2;</code>
+     * @return The bytes for name.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNameBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(name_);
+    }
+    /**
+     * <code>string name = 2;</code>
+     * @param value The name to set.
+     */
+    private void setName(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      name_ = value;
+    }
+    /**
+     * <code>string name = 2;</code>
+     */
+    private void clearName() {
+
+      name_ = getDefaultInstance().getName();
+    }
+    /**
+     * <code>string name = 2;</code>
+     * @param value The bytes for name to set.
+     */
+    private void setNameBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      name_ = value.toStringUtf8();
+
+    }
+
+    public static final int ASSET_REVISION_FIELD_NUMBER = 3;
+    private java.lang.String assetRevision_;
+    /**
+     * <code>string asset_revision = 3;</code>
+     * @return The assetRevision.
+     */
+    @java.lang.Override
+    public java.lang.String getAssetRevision() {
+      return assetRevision_;
+    }
+    /**
+     * <code>string asset_revision = 3;</code>
+     * @return The bytes for assetRevision.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAssetRevisionBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(assetRevision_);
+    }
+    /**
+     * <code>string asset_revision = 3;</code>
+     * @param value The assetRevision to set.
+     */
+    private void setAssetRevision(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      assetRevision_ = value;
+    }
+    /**
+     * <code>string asset_revision = 3;</code>
+     */
+    private void clearAssetRevision() {
+
+      assetRevision_ = getDefaultInstance().getAssetRevision();
+    }
+    /**
+     * <code>string asset_revision = 3;</code>
+     * @param value The bytes for assetRevision to set.
+     */
+    private void setAssetRevisionBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      assetRevision_ = value.toStringUtf8();
+
+    }
+
+    public static final int MAP_SESSION_FIELD_NUMBER = 4;
+    private long mapSession_;
+    /**
+     * <code>uint64 map_session = 4;</code>
+     * @return The mapSession.
+     */
+    @java.lang.Override
+    public long getMapSession() {
+      return mapSession_;
+    }
+    /**
+     * <code>uint64 map_session = 4;</code>
+     * @param value The mapSession to set.
+     */
+    private void setMapSession(long value) {
+
+      mapSession_ = value;
+    }
+    /**
+     * <code>uint64 map_session = 4;</code>
+     */
+    private void clearMapSession() {
+
+      mapSession_ = 0L;
+    }
+
+    public static final int AREAS_FIELD_NUMBER = 5;
+    private com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.TaskAreaSnapshot> areas_;
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    @java.lang.Override
+    public java.util.List<sl_link.SlLink.TaskAreaSnapshot> getAreasList() {
+      return areas_;
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    public java.util.List<? extends sl_link.SlLink.TaskAreaSnapshotOrBuilder>
+        getAreasOrBuilderList() {
+      return areas_;
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    @java.lang.Override
+    public int getAreasCount() {
+      return areas_.size();
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.TaskAreaSnapshot getAreas(int index) {
+      return areas_.get(index);
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    public sl_link.SlLink.TaskAreaSnapshotOrBuilder getAreasOrBuilder(
+        int index) {
+      return areas_.get(index);
+    }
+    private void ensureAreasIsMutable() {
+      com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.TaskAreaSnapshot> tmp = areas_;
+      if (!tmp.isModifiable()) {
+        areas_ =
+            com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+       }
+    }
+
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    private void setAreas(
+        int index, sl_link.SlLink.TaskAreaSnapshot value) {
+      value.getClass();
+  ensureAreasIsMutable();
+      areas_.set(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    private void addAreas(sl_link.SlLink.TaskAreaSnapshot value) {
+      value.getClass();
+  ensureAreasIsMutable();
+      areas_.add(value);
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    private void addAreas(
+        int index, sl_link.SlLink.TaskAreaSnapshot value) {
+      value.getClass();
+  ensureAreasIsMutable();
+      areas_.add(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    private void addAllAreas(
+        java.lang.Iterable<? extends sl_link.SlLink.TaskAreaSnapshot> values) {
+      ensureAreasIsMutable();
+      com.google.protobuf.AbstractMessageLite.addAll(
+          values, areas_);
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    private void clearAreas() {
+      areas_ = emptyProtobufList();
+    }
+    /**
+     * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+     */
+    private void removeAreas(int index) {
+      ensureAreasIsMutable();
+      areas_.remove(index);
+    }
+
+    public static final int OBSTACLES_FIELD_NUMBER = 6;
+    private com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.PolygonRegion> obstacles_;
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    @java.lang.Override
+    public java.util.List<sl_link.SlLink.PolygonRegion> getObstaclesList() {
+      return obstacles_;
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    public java.util.List<? extends sl_link.SlLink.PolygonRegionOrBuilder>
+        getObstaclesOrBuilderList() {
+      return obstacles_;
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    @java.lang.Override
+    public int getObstaclesCount() {
+      return obstacles_.size();
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.PolygonRegion getObstacles(int index) {
+      return obstacles_.get(index);
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    public sl_link.SlLink.PolygonRegionOrBuilder getObstaclesOrBuilder(
+        int index) {
+      return obstacles_.get(index);
+    }
+    private void ensureObstaclesIsMutable() {
+      com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.PolygonRegion> tmp = obstacles_;
+      if (!tmp.isModifiable()) {
+        obstacles_ =
+            com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+       }
+    }
+
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    private void setObstacles(
+        int index, sl_link.SlLink.PolygonRegion value) {
+      value.getClass();
+  ensureObstaclesIsMutable();
+      obstacles_.set(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    private void addObstacles(sl_link.SlLink.PolygonRegion value) {
+      value.getClass();
+  ensureObstaclesIsMutable();
+      obstacles_.add(value);
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    private void addObstacles(
+        int index, sl_link.SlLink.PolygonRegion value) {
+      value.getClass();
+  ensureObstaclesIsMutable();
+      obstacles_.add(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    private void addAllObstacles(
+        java.lang.Iterable<? extends sl_link.SlLink.PolygonRegion> values) {
+      ensureObstaclesIsMutable();
+      com.google.protobuf.AbstractMessageLite.addAll(
+          values, obstacles_);
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    private void clearObstacles() {
+      obstacles_ = emptyProtobufList();
+    }
+    /**
+     * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+     */
+    private void removeObstacles(int index) {
+      ensureObstaclesIsMutable();
+      obstacles_.remove(index);
+    }
+
+    public static final int DRAWING_VERSION_FIELD_NUMBER = 7;
+    private int drawingVersion_;
+    /**
+     * <code>uint32 drawing_version = 7;</code>
+     * @return The drawingVersion.
+     */
+    @java.lang.Override
+    public int getDrawingVersion() {
+      return drawingVersion_;
+    }
+    /**
+     * <code>uint32 drawing_version = 7;</code>
+     * @param value The drawingVersion to set.
+     */
+    private void setDrawingVersion(int value) {
+
+      drawingVersion_ = value;
+    }
+    /**
+     * <code>uint32 drawing_version = 7;</code>
+     */
+    private void clearDrawingVersion() {
+
+      drawingVersion_ = 0;
+    }
+
+    public static final int SKIP_STALE_DRAWING_FIELD_NUMBER = 8;
+    private boolean skipStaleDrawing_;
+    /**
+     * <code>bool skip_stale_drawing = 8;</code>
+     * @return The skipStaleDrawing.
+     */
+    @java.lang.Override
+    public boolean getSkipStaleDrawing() {
+      return skipStaleDrawing_;
+    }
+    /**
+     * <code>bool skip_stale_drawing = 8;</code>
+     * @param value The skipStaleDrawing to set.
+     */
+    private void setSkipStaleDrawing(boolean value) {
+
+      skipStaleDrawing_ = value;
+    }
+    /**
+     * <code>bool skip_stale_drawing = 8;</code>
+     */
+    private void clearSkipStaleDrawing() {
+
+      skipStaleDrawing_ = false;
+    }
+
+    public static final int PARENT_EXECUTION_ID_FIELD_NUMBER = 9;
+    private java.lang.String parentExecutionId_;
+    /**
+     * <code>string parent_execution_id = 9;</code>
+     * @return The parentExecutionId.
+     */
+    @java.lang.Override
+    public java.lang.String getParentExecutionId() {
+      return parentExecutionId_;
+    }
+    /**
+     * <code>string parent_execution_id = 9;</code>
+     * @return The bytes for parentExecutionId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getParentExecutionIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(parentExecutionId_);
+    }
+    /**
+     * <code>string parent_execution_id = 9;</code>
+     * @param value The parentExecutionId to set.
+     */
+    private void setParentExecutionId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      parentExecutionId_ = value;
+    }
+    /**
+     * <code>string parent_execution_id = 9;</code>
+     */
+    private void clearParentExecutionId() {
+
+      parentExecutionId_ = getDefaultInstance().getParentExecutionId();
+    }
+    /**
+     * <code>string parent_execution_id = 9;</code>
+     * @param value The bytes for parentExecutionId to set.
+     */
+    private void setParentExecutionIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      parentExecutionId_ = value.toStringUtf8();
+
+    }
+
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.TaskPlanSnapshot parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.TaskPlanSnapshot parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.TaskPlanSnapshot parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.TaskPlanSnapshot prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code sl_link.TaskPlanSnapshot}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.TaskPlanSnapshot, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.TaskPlanSnapshot)
+        sl_link.SlLink.TaskPlanSnapshotOrBuilder {
+      // Construct using sl_link.SlLink.TaskPlanSnapshot.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>uint32 schema_version = 1;</code>
+       * @return The schemaVersion.
+       */
+      @java.lang.Override
+      public int getSchemaVersion() {
+        return instance.getSchemaVersion();
+      }
+      /**
+       * <code>uint32 schema_version = 1;</code>
+       * @param value The schemaVersion to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSchemaVersion(int value) {
+        copyOnWrite();
+        instance.setSchemaVersion(value);
+        return this;
+      }
+      /**
+       * <code>uint32 schema_version = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSchemaVersion() {
+        copyOnWrite();
+        instance.clearSchemaVersion();
+        return this;
+      }
+
+      /**
+       * <code>string name = 2;</code>
+       * @return The name.
+       */
+      @java.lang.Override
+      public java.lang.String getName() {
+        return instance.getName();
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @return The bytes for name.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getNameBytes() {
+        return instance.getNameBytes();
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @param value The name to set.
+       * @return This builder for chaining.
+       */
+      public Builder setName(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setName(value);
+        return this;
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearName() {
+        copyOnWrite();
+        instance.clearName();
+        return this;
+      }
+      /**
+       * <code>string name = 2;</code>
+       * @param value The bytes for name to set.
+       * @return This builder for chaining.
+       */
+      public Builder setNameBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setNameBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string asset_revision = 3;</code>
+       * @return The assetRevision.
+       */
+      @java.lang.Override
+      public java.lang.String getAssetRevision() {
+        return instance.getAssetRevision();
+      }
+      /**
+       * <code>string asset_revision = 3;</code>
+       * @return The bytes for assetRevision.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getAssetRevisionBytes() {
+        return instance.getAssetRevisionBytes();
+      }
+      /**
+       * <code>string asset_revision = 3;</code>
+       * @param value The assetRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAssetRevision(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setAssetRevision(value);
+        return this;
+      }
+      /**
+       * <code>string asset_revision = 3;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAssetRevision() {
+        copyOnWrite();
+        instance.clearAssetRevision();
+        return this;
+      }
+      /**
+       * <code>string asset_revision = 3;</code>
+       * @param value The bytes for assetRevision to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAssetRevisionBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setAssetRevisionBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 map_session = 4;</code>
+       * @return The mapSession.
+       */
+      @java.lang.Override
+      public long getMapSession() {
+        return instance.getMapSession();
+      }
+      /**
+       * <code>uint64 map_session = 4;</code>
+       * @param value The mapSession to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMapSession(long value) {
+        copyOnWrite();
+        instance.setMapSession(value);
+        return this;
+      }
+      /**
+       * <code>uint64 map_session = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMapSession() {
+        copyOnWrite();
+        instance.clearMapSession();
+        return this;
+      }
+
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      @java.lang.Override
+      public java.util.List<sl_link.SlLink.TaskAreaSnapshot> getAreasList() {
+        return java.util.Collections.unmodifiableList(
+            instance.getAreasList());
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      @java.lang.Override
+      public int getAreasCount() {
+        return instance.getAreasCount();
+      }/**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.TaskAreaSnapshot getAreas(int index) {
+        return instance.getAreas(index);
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder setAreas(
+          int index, sl_link.SlLink.TaskAreaSnapshot value) {
+        copyOnWrite();
+        instance.setAreas(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder setAreas(
+          int index, sl_link.SlLink.TaskAreaSnapshot.Builder builderForValue) {
+        copyOnWrite();
+        instance.setAreas(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder addAreas(sl_link.SlLink.TaskAreaSnapshot value) {
+        copyOnWrite();
+        instance.addAreas(value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder addAreas(
+          int index, sl_link.SlLink.TaskAreaSnapshot value) {
+        copyOnWrite();
+        instance.addAreas(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder addAreas(
+          sl_link.SlLink.TaskAreaSnapshot.Builder builderForValue) {
+        copyOnWrite();
+        instance.addAreas(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder addAreas(
+          int index, sl_link.SlLink.TaskAreaSnapshot.Builder builderForValue) {
+        copyOnWrite();
+        instance.addAreas(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder addAllAreas(
+          java.lang.Iterable<? extends sl_link.SlLink.TaskAreaSnapshot> values) {
+        copyOnWrite();
+        instance.addAllAreas(values);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder clearAreas() {
+        copyOnWrite();
+        instance.clearAreas();
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.TaskAreaSnapshot areas = 5;</code>
+       */
+      public Builder removeAreas(int index) {
+        copyOnWrite();
+        instance.removeAreas(index);
+        return this;
+      }
+
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      @java.lang.Override
+      public java.util.List<sl_link.SlLink.PolygonRegion> getObstaclesList() {
+        return java.util.Collections.unmodifiableList(
+            instance.getObstaclesList());
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      @java.lang.Override
+      public int getObstaclesCount() {
+        return instance.getObstaclesCount();
+      }/**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.PolygonRegion getObstacles(int index) {
+        return instance.getObstacles(index);
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder setObstacles(
+          int index, sl_link.SlLink.PolygonRegion value) {
+        copyOnWrite();
+        instance.setObstacles(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder setObstacles(
+          int index, sl_link.SlLink.PolygonRegion.Builder builderForValue) {
+        copyOnWrite();
+        instance.setObstacles(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder addObstacles(sl_link.SlLink.PolygonRegion value) {
+        copyOnWrite();
+        instance.addObstacles(value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder addObstacles(
+          int index, sl_link.SlLink.PolygonRegion value) {
+        copyOnWrite();
+        instance.addObstacles(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder addObstacles(
+          sl_link.SlLink.PolygonRegion.Builder builderForValue) {
+        copyOnWrite();
+        instance.addObstacles(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder addObstacles(
+          int index, sl_link.SlLink.PolygonRegion.Builder builderForValue) {
+        copyOnWrite();
+        instance.addObstacles(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder addAllObstacles(
+          java.lang.Iterable<? extends sl_link.SlLink.PolygonRegion> values) {
+        copyOnWrite();
+        instance.addAllObstacles(values);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder clearObstacles() {
+        copyOnWrite();
+        instance.clearObstacles();
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.PolygonRegion obstacles = 6;</code>
+       */
+      public Builder removeObstacles(int index) {
+        copyOnWrite();
+        instance.removeObstacles(index);
+        return this;
+      }
+
+      /**
+       * <code>uint32 drawing_version = 7;</code>
+       * @return The drawingVersion.
+       */
+      @java.lang.Override
+      public int getDrawingVersion() {
+        return instance.getDrawingVersion();
+      }
+      /**
+       * <code>uint32 drawing_version = 7;</code>
+       * @param value The drawingVersion to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDrawingVersion(int value) {
+        copyOnWrite();
+        instance.setDrawingVersion(value);
+        return this;
+      }
+      /**
+       * <code>uint32 drawing_version = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDrawingVersion() {
+        copyOnWrite();
+        instance.clearDrawingVersion();
+        return this;
+      }
+
+      /**
+       * <code>bool skip_stale_drawing = 8;</code>
+       * @return The skipStaleDrawing.
+       */
+      @java.lang.Override
+      public boolean getSkipStaleDrawing() {
+        return instance.getSkipStaleDrawing();
+      }
+      /**
+       * <code>bool skip_stale_drawing = 8;</code>
+       * @param value The skipStaleDrawing to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSkipStaleDrawing(boolean value) {
+        copyOnWrite();
+        instance.setSkipStaleDrawing(value);
+        return this;
+      }
+      /**
+       * <code>bool skip_stale_drawing = 8;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSkipStaleDrawing() {
+        copyOnWrite();
+        instance.clearSkipStaleDrawing();
+        return this;
+      }
+
+      /**
+       * <code>string parent_execution_id = 9;</code>
+       * @return The parentExecutionId.
+       */
+      @java.lang.Override
+      public java.lang.String getParentExecutionId() {
+        return instance.getParentExecutionId();
+      }
+      /**
+       * <code>string parent_execution_id = 9;</code>
+       * @return The bytes for parentExecutionId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getParentExecutionIdBytes() {
+        return instance.getParentExecutionIdBytes();
+      }
+      /**
+       * <code>string parent_execution_id = 9;</code>
+       * @param value The parentExecutionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setParentExecutionId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setParentExecutionId(value);
+        return this;
+      }
+      /**
+       * <code>string parent_execution_id = 9;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearParentExecutionId() {
+        copyOnWrite();
+        instance.clearParentExecutionId();
+        return this;
+      }
+      /**
+       * <code>string parent_execution_id = 9;</code>
+       * @param value The bytes for parentExecutionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setParentExecutionIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setParentExecutionIdBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.TaskPlanSnapshot)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.TaskPlanSnapshot();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "schemaVersion_",
+              "name_",
+              "assetRevision_",
+              "mapSession_",
+              "areas_",
+              sl_link.SlLink.TaskAreaSnapshot.class,
+              "obstacles_",
+              sl_link.SlLink.PolygonRegion.class,
+              "drawingVersion_",
+              "skipStaleDrawing_",
+              "parentExecutionId_",
+            };
+            java.lang.String info =
+                "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0002\u0000\u0001\u000b\u0002\u0208\u0003\u0208" +
+                "\u0004\u0003\u0005\u001b\u0006\u001b\u0007\u000b\b\u0007\t\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.TaskPlanSnapshot> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.TaskPlanSnapshot.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.TaskPlanSnapshot>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.TaskPlanSnapshot)
+    private static final sl_link.SlLink.TaskPlanSnapshot DEFAULT_INSTANCE;
+    static {
+      TaskPlanSnapshot defaultInstance = new TaskPlanSnapshot();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        TaskPlanSnapshot.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.TaskPlanSnapshot getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<TaskPlanSnapshot> PARSER;
+
+    public static com.google.protobuf.Parser<TaskPlanSnapshot> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
   public interface PathPointPlanRequestOrBuilder extends
       // @@protoc_insertion_point(interface_extends:sl_link.PathPointPlanRequest)
       com.google.protobuf.MessageLiteOrBuilder {
@@ -34891,6 +37640,25 @@ public final class SlLink {
      * @return The readOnly.
      */
     boolean getReadOnly();
+
+    /**
+     * <pre>
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * </pre>
+     *
+     * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+     * @return Whether the snapshot field is set.
+     */
+    boolean hasSnapshot();
+    /**
+     * <pre>
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * </pre>
+     *
+     * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+     * @return The snapshot.
+     */
+    sl_link.SlLink.TaskPlanSnapshot getSnapshot();
   }
   /**
    * Protobuf type {@code sl_link.PathPointPlanRequest}
@@ -35480,6 +38248,72 @@ public final class SlLink {
     private void clearReadOnly() {
 
       readOnly_ = false;
+    }
+
+    public static final int SNAPSHOT_FIELD_NUMBER = 13;
+    private sl_link.SlLink.TaskPlanSnapshot snapshot_;
+    /**
+     * <pre>
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * </pre>
+     *
+     * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+     */
+    @java.lang.Override
+    public boolean hasSnapshot() {
+      return ((bitField0_ & 0x00000008) != 0);
+    }
+    /**
+     * <pre>
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * </pre>
+     *
+     * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.TaskPlanSnapshot getSnapshot() {
+      return snapshot_ == null ? sl_link.SlLink.TaskPlanSnapshot.getDefaultInstance() : snapshot_;
+    }
+    /**
+     * <pre>
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * </pre>
+     *
+     * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+     */
+    private void setSnapshot(sl_link.SlLink.TaskPlanSnapshot value) {
+      value.getClass();
+  snapshot_ = value;
+      bitField0_ |= 0x00000008;
+      }
+    /**
+     * <pre>
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * </pre>
+     *
+     * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+     */
+    @java.lang.SuppressWarnings({"ReferenceEquality"})
+    private void mergeSnapshot(sl_link.SlLink.TaskPlanSnapshot value) {
+      value.getClass();
+  if (snapshot_ != null &&
+          snapshot_ != sl_link.SlLink.TaskPlanSnapshot.getDefaultInstance()) {
+        snapshot_ =
+          sl_link.SlLink.TaskPlanSnapshot.newBuilder(snapshot_).mergeFrom(value).buildPartial();
+      } else {
+        snapshot_ = value;
+      }
+      bitField0_ |= 0x00000008;
+    }
+    /**
+     * <pre>
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * </pre>
+     *
+     * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+     */
+    private void clearSnapshot() {  snapshot_ = null;
+      bitField0_ = (bitField0_ & ~0x00000008);
     }
 
     public static sl_link.SlLink.PathPointPlanRequest parseFrom(
@@ -36178,6 +39012,77 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <pre>
+       * Requires capability bit 2. request_id identifies the exact preview.
+       * </pre>
+       *
+       * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+       */
+      @java.lang.Override
+      public boolean hasSnapshot() {
+        return instance.hasSnapshot();
+      }
+      /**
+       * <pre>
+       * Requires capability bit 2. request_id identifies the exact preview.
+       * </pre>
+       *
+       * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.TaskPlanSnapshot getSnapshot() {
+        return instance.getSnapshot();
+      }
+      /**
+       * <pre>
+       * Requires capability bit 2. request_id identifies the exact preview.
+       * </pre>
+       *
+       * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+       */
+      public Builder setSnapshot(sl_link.SlLink.TaskPlanSnapshot value) {
+        copyOnWrite();
+        instance.setSnapshot(value);
+        return this;
+        }
+      /**
+       * <pre>
+       * Requires capability bit 2. request_id identifies the exact preview.
+       * </pre>
+       *
+       * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+       */
+      public Builder setSnapshot(
+          sl_link.SlLink.TaskPlanSnapshot.Builder builderForValue) {
+        copyOnWrite();
+        instance.setSnapshot(builderForValue.build());
+        return this;
+      }
+      /**
+       * <pre>
+       * Requires capability bit 2. request_id identifies the exact preview.
+       * </pre>
+       *
+       * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+       */
+      public Builder mergeSnapshot(sl_link.SlLink.TaskPlanSnapshot value) {
+        copyOnWrite();
+        instance.mergeSnapshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Requires capability bit 2. request_id identifies the exact preview.
+       * </pre>
+       *
+       * <code>.sl_link.TaskPlanSnapshot snapshot = 13;</code>
+       */
+      public Builder clearSnapshot() {  copyOnWrite();
+        instance.clearSnapshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.PathPointPlanRequest)
     }
     @java.lang.Override
@@ -36207,11 +39112,12 @@ public final class SlLink {
               "drawingDraftVersion_",
               "editBinding_",
               "readOnly_",
+              "snapshot_",
             };
             java.lang.String info =
-                "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u000b\u0003\u0208" +
+                "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u000b\u0003\u0208" +
                 "\u0004\u0007\u0005\u1009\u0000\u0006\u1009\u0001\u0007\u0208\b\u0208\t\u0208\n\u000b" +
-                "\u000b\u1009\u0002\f\u0007";
+                "\u000b\u1009\u0002\f\u0007\r\u1009\u0003";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -85734,7 +88640,7 @@ public final class SlLink {
 
     /**
      * <pre>
-     * bit 0: versioned catalog, bit 1: explicit map activation
+     * bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -85914,7 +88820,7 @@ public final class SlLink {
     private int mapCapabilities_;
     /**
      * <pre>
-     * bit 0: versioned catalog, bit 1: explicit map activation
+     * bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -85926,7 +88832,7 @@ public final class SlLink {
     }
     /**
      * <pre>
-     * bit 0: versioned catalog, bit 1: explicit map activation
+     * bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -85938,7 +88844,7 @@ public final class SlLink {
     }
     /**
      * <pre>
-     * bit 0: versioned catalog, bit 1: explicit map activation
+     * bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
      * </pre>
      *
      * <code>uint32 map_capabilities = 5;</code>
@@ -86216,7 +89122,7 @@ public final class SlLink {
 
       /**
        * <pre>
-       * bit 0: versioned catalog, bit 1: explicit map activation
+       * bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
        * </pre>
        *
        * <code>uint32 map_capabilities = 5;</code>
@@ -86228,7 +89134,7 @@ public final class SlLink {
       }
       /**
        * <pre>
-       * bit 0: versioned catalog, bit 1: explicit map activation
+       * bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
        * </pre>
        *
        * <code>uint32 map_capabilities = 5;</code>
@@ -86242,7 +89148,7 @@ public final class SlLink {
       }
       /**
        * <pre>
-       * bit 0: versioned catalog, bit 1: explicit map activation
+       * bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
        * </pre>
        *
        * <code>uint32 map_capabilities = 5;</code>

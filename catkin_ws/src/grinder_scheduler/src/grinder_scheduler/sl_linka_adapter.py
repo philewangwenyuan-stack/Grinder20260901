@@ -576,6 +576,8 @@ class SlLinkAServer:
                         negotiation.map_capabilities & 1):
                     response.map_contract_version = 1
                     supported = 3 if getattr(outer._handler, "_map_activation_enabled", True) else 1
+                    if supported == 3 and getattr(outer._handler, "_task_snapshots_enabled", False):
+                        supported |= 4
                     response.map_capabilities = negotiation.map_capabilities & supported
                 if asynchronous:
                     # A control heartbeat must never wait for TX on the receive

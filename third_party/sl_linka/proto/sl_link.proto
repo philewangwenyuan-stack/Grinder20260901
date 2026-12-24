@@ -199,6 +199,7 @@ enum TaskCommandType {
   TASK_CMD_PAUSE = 0x01;
   TASK_CMD_RESUME = 0x02;
   TASK_CMD_STOP = 0x03;
+  TASK_CMD_QUERY_START = 0x04;
 }
 
 enum MapEditOperation {
@@ -488,6 +489,13 @@ message DeviceStatusReport {
   string localization_lifecycle = 36;
   uint64 map_session = 37;
   string last_activation_id = 38;
+  // Valid only in this map session. Never implies automatic resume.
+  string stopped_execution_id = 39;
+  string stopped_task_id = 40;
+  string stopped_region_id = 41;
+  uint32 stopped_lap = 42;
+  string stopped_direction = 43;
+  Pose2D stopped_pose = 44;
 }
 
 // Linux board telemetry. Optional fields distinguish unsupported/read failure from zero.
@@ -613,6 +621,8 @@ message TaskConfigResponse {
 message TaskCommand {
   string task_id = 1;
   TaskCommandType command = 2;
+  string confirmed_plan_id = 3;
+  string start_operation_id = 4;
 }
 
 message TaskCommandResponse {
@@ -670,6 +680,26 @@ message TaskStatusReport {
   bool coverage_partial = 21;
 }
 
+// Never send these work areas through legacy TaskConfig (it edits map overlays).
+message TaskAreaSnapshot {
+  PolygonRegion area = 1;
+  uint32 laps = 2;
+  Pose2D entry = 3;
+  Pose2D exit = 4;
+  string template_id = 5;
+}
+message TaskPlanSnapshot {
+  uint32 schema_version = 1;
+  string name = 2;
+  string asset_revision = 3;
+  uint64 map_session = 4;
+  repeated TaskAreaSnapshot areas = 5;
+  repeated PolygonRegion obstacles = 6;
+  uint32 drawing_version = 7;
+  bool skip_stale_drawing = 8;
+  string parent_execution_id = 9;
+}
+
 message PathPointPlanRequest {
   // Non-empty: plan with the matching task configuration and its temporary
   // obstacles. Empty: plan only with current-map work/public obstacle regions.
@@ -689,6 +719,8 @@ message PathPointPlanRequest {
   MapDraftBinding edit_binding = 11;
   // Return only the existing current-task path. Never plan or alter execution.
   bool read_only = 12;
+  // Requires capability bit 2. request_id identifies the exact preview.
+  TaskPlanSnapshot snapshot = 13;
 }
 
 message PathPointPlanResponse {
@@ -1354,7 +1386,7 @@ message ChannelSessionRequest {
   ChannelRole role = 2;
   string token = 3;
   uint32 map_contract_version = 4;
-  uint32 map_capabilities = 5; // bit 0: versioned catalog, bit 1: explicit map activation
+  uint32 map_capabilities = 5; // bit 0: versioned catalog, bit 1: explicit map activation, bit 2: task snapshots
 }
 
 message ChannelSessionResponse {

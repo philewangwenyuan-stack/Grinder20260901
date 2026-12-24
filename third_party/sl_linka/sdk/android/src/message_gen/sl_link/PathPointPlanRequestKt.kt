@@ -297,6 +297,42 @@ public object PathPointPlanRequestKt {
     public fun clearReadOnly() {
       _builder.clearReadOnly()
     }
+
+    /**
+     * ```
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * ```
+     *
+     * `.sl_link.TaskPlanSnapshot snapshot = 13;`
+     */
+    public var snapshot: sl_link.SlLink.TaskPlanSnapshot
+      @JvmName("getSnapshot")
+      get() = _builder.getSnapshot()
+      @JvmName("setSnapshot")
+      set(value) {
+        _builder.setSnapshot(value)
+      }
+    /**
+     * ```
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * ```
+     *
+     * `.sl_link.TaskPlanSnapshot snapshot = 13;`
+     */
+    public fun clearSnapshot() {
+      _builder.clearSnapshot()
+    }
+    /**
+     * ```
+     * Requires capability bit 2. request_id identifies the exact preview.
+     * ```
+     *
+     * `.sl_link.TaskPlanSnapshot snapshot = 13;`
+     * @return Whether the snapshot field is set.
+     */
+    public fun hasSnapshot(): kotlin.Boolean {
+      return _builder.hasSnapshot()
+    }
   }
 }
 public inline fun sl_link.SlLink.PathPointPlanRequest.copy(block: `sl_link`.PathPointPlanRequestKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.PathPointPlanRequest =
@@ -310,3 +346,6 @@ public val sl_link.SlLink.PathPointPlanRequestOrBuilder.endPoseOrNull: sl_link.S
 
 public val sl_link.SlLink.PathPointPlanRequestOrBuilder.editBindingOrNull: sl_link.SlLink.MapDraftBinding?
   get() = if (hasEditBinding()) getEditBinding() else null
+
+public val sl_link.SlLink.PathPointPlanRequestOrBuilder.snapshotOrNull: sl_link.SlLink.TaskPlanSnapshot?
+  get() = if (hasSnapshot()) getSnapshot() else null

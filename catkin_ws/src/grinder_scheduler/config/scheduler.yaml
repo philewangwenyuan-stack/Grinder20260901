@@ -412,3 +412,5 @@ planning_cache_max_bytes: 134217728
 
 # Offer explicit map activation to negotiated clients. Legacy busy checks stay enabled.
 map_activation_enabled: true
+# Opt in only after paired APP/board verification, never downgrade snapshots to map edits.
+task_snapshots_enabled: false

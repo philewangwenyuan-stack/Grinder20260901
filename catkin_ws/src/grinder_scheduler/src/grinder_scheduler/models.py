@@ -43,6 +43,18 @@ def explicit_region_start(region):
     return pose
 
 
+def explicit_region_end(region):
+    """Recognize the synthesized lower-right exit in maps predating provenance."""
+    pose = dict(region.get("end_pose") or {})
+    if not pose or "end_pose_configured" in region:
+        return pose if region.get("end_pose_configured") else {}
+    points = region.get("points") or []
+    if points and (abs(pose.get("x",0)-max(p["x"] for p in points)) <= 1e-6 and
+                   abs(pose.get("y",0)-min(p["y"] for p in points)) <= 1e-6):
+        return {}
+    return pose
+
+
 class SchedulerState(enum.Enum):
     IDLE = "IDLE"
     READY = "READY"
