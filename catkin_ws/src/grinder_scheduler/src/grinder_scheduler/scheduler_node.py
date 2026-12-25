@@ -500,6 +500,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         new_session(self)
         self._map_switching = False
         self._map_trial = None
+        self._hot_pending = False
         self._navigation_refresh_pending = False
         self._max_chassis_run_speed = max(
             0.01,
@@ -1027,6 +1028,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 and rospy.get_param("~super_lio_expansion_sessions", False) is True):
             self._expansion = map_expansion.Expansion(self,
                 rospy.get_param("~super_lio_expansion_publication", False) is True)
+            self._expansion.local_tracking = rospy.get_param("~super_lio_expansion_local_tracking", False) is True
+            self._expansion.free_space = rospy.get_param("~super_lio_expansion_free_space", False) is True
+            self._expansion.automatic = rospy.get_param("~super_lio_expansion_automatic", False) is True
+            self._expansion.hot = rospy.get_param("~super_lio_expansion_hot", False) is True
             threading.Thread(target=self._expansion_watch, daemon=True).start()
         if self._map_publications.enabled:
             threading.Thread(target=self._trial_watch, daemon=True).start()
@@ -4215,15 +4220,36 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             if transition is not None:
                 transition.reset()
 
+    def _seed_expansion_pose(self, mid, revision, seed):
+        message = PoseWithCovarianceStamped()
+        message.header.frame_id = "map"
+        message.header.stamp = rospy.Time.now()
+        message.pose.pose.position.x = seed["x"]
+        message.pose.pose.position.y = seed["y"]
+        half = math.radians(seed["heading_deg"])*.5
+        message.pose.pose.orientation.z = math.sin(half)
+        message.pose.pose.orientation.w = math.cos(half)
+        for index, value in ((0,.04), (7,.04), (14,1e6), (21,1e6), (28,1e6), (35,.03)):
+            message.pose.covariance[index] = value
+        result = self._super_lio_set_initial_pose_proxy(map_id=mid, map_revision=revision, pose=message)
+        if not result.success:
+            rospy.logwarn("Expansion seed rejected, awaiting operator initial pose")
+
     def _trial_watch(self):
         while not rospy.is_shutdown():
             time.sleep(.2)
-            if self._map_trial is None:
+            if self._map_trial is None and not self._hot_pending:
                 continue
             try:
                 with self._map_mode_delete_lock:
                     if self._map_trial:
+                        self._hot_pending = False
                         self._map_trial.tick(self)
+                    elif self._hot_pending:
+                        from grinder_scheduler.map_trial import hot_install
+                        with self._expansion.lock:
+                            hot_install(self, self._expansion)
+                            self._hot_pending = self._expansion.data["state"] == "pending"
             except Exception as error:
                 rospy.logerr_throttle(3., "Map verification locked: %s", error)
                 time.sleep(1.)
@@ -4274,9 +4300,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 not all(snapshot.get(k) and snapshot[k] == data.get(k)
                         for k in ("map_id", "map_revision"))):
             return
+        if not snapshot.get("base_only", True):
+            ready = snapshot.get("ready", False) and snapshot.get("quality_valid", False)
         report.expansion_state = "failed" if running and not ready else data["state"]
         report.expansion_keyframes = data["frames"]
-        report.expansion_tracking = "base_only"
+        report.expansion_tracking = "base_only" if snapshot.get("base_only", True) else "local"
         report.expansion_reason = ("base_lost" if running and not ready else
                                    data["reason"][:48].encode("ascii", "ignore").decode())
         report.expansion_candidate = "offline_only"
@@ -4289,6 +4317,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             snapshot = {
                 "ready": values.get("ready") == "true" and int(status.level) == 0,
                 "quality_valid": values.get("quality_valid") == "true",
+                "base_only": values.get("base_only", "true") == "true",
+                "tracking_segment": values.get("tracking_segment", ""),
                 "state": values.get("state", ""),
                 "map_id": values.get("map_id", ""),
                 "map_revision": values.get("map_revision", ""),
@@ -4312,6 +4342,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return False, "localization_heartbeat_timeout", status
         if not status.get("ready") or status.get("state") != "READY":
             return False, status.get("reason") or "localization_not_ready", status
+        if not status.get("base_only", True):
+            expansion = getattr(self, "_expansion", None)
+            draft = getattr(expansion, "data", None) or {}
+            if (not status.get("quality_valid") or age > .5 or not expansion or not expansion.local_tracking
+                    or not expansion.occupied or draft.get("state") not in ("recording","sealing")
+                    or not status.get("tracking_segment") or draft.get("segment") != status["tracking_segment"]):
+                return False, "unbound_local_tracking", status
         expected_map = str(self.task_config.map_id or self._current_map_id()).strip()
         if (not expected_map or expected_map != self._current_map_id()
                 or expected_map != status.get("map_id") or not status.get("map_revision")):
@@ -7748,6 +7785,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             session = getattr(self, "_map_session", 0)
             ready, reason, snapshot = self._localization_motion_status()
             trial = getattr(self, "_map_trial", None)
+            if not snapshot.get("base_only", True):
+                ready, reason = False, "expansion_local"
             if trial:
                 ready = False
                 if trial.reason or snapshot.get("state") == "READY":
@@ -7774,7 +7813,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 report.localization_map_revision = snapshot.get("map_revision", "")
                 report.localization_lifecycle = ("READY" if ready else reason if reason in (
                     "map_switching", "navigation_refresh_required", "localization_heartbeat_timeout",
-                    "rollback_pending", "trial_verifying",
+                    "rollback_pending", "trial_verifying", "expansion_local",
                     "localization_map_identity_mismatch") else snapshot.get("state", "UNKNOWN"))
             report.localization_ready = ready
             report.localization_pause_latched = (

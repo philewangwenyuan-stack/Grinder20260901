@@ -21,6 +21,9 @@ def arm(node, mid, revision):
     state = json.loads(path.read_bytes())
     if not state.get("trial") or state.get("accepted"):
         return
+    if (blocked(node) and node._map_trial.mid == mid and node._map_trial.state == state
+            and not node._map_trial.reason):
+        return
     if blocked(node) or state["asset"] != revision or state["map"] != mid:
         raise ValueError("续建核验会话冲突")
     state["armed"] = True
@@ -75,7 +78,7 @@ class Trial:
                                (status.get("ready") and not same)))):
             self.reject("新图定位失败、失联或超时")
             return "rollback"
-        if not (same and fresh and status.get("ready") and status.get("quality_valid")
+        if not (same and fresh and status.get("base_only", True) and status.get("ready") and status.get("quality_valid")
                 and status.get("state") == "READY"):
             self.last = self.since = None
             self.samples = 0
@@ -153,3 +156,69 @@ class Trial:
         node._clear_navigation_costmaps()
         node._map_switching = False
         node._map_trial = None
+
+
+def stationary_seed(node, mid, revision, now):
+    import math
+    ok, _, status = node._localization_motion_status()
+    pose = node.ros_data_bridge.get_pose()
+    if not (ok and status.get("base_only", True) and status.get("quality_valid")
+            and status.get("map_id") == mid and status.get("map_revision") == revision
+            and pose.get("odom_available") and 0 <= now-pose["odom_received_monotonic"] <= .3
+            and pose["linear_speed_mps"] <= .015 and pose["angular_speed_radps"] <= .02
+            and all(math.isfinite(pose[k]) for k in ("x","y","heading_deg"))):
+        return None
+    return dict(pose, captured=now)
+
+
+def hot_install(node, manager):
+    """Called under map serialization, never from a control callback."""
+    from .map_activation import activate
+    store = node._map_publications
+    d = manager.data
+    mid, op = d["map"], d["operation"]
+    if node._exec_active or node._motion.latched or node._manual_command_active:
+        return
+    status = node.last_chassis_status
+    if (not node._chassis_connection_for_report() or status.disc_enabled or status.disc_speed_feedback
+            or not node._expansion_wheels.stopped(time.monotonic())):
+        return
+    if not node._map_switching:
+        manager.seed = stationary_seed(node, mid, d["base"], time.monotonic())
+    node._map_switching = True
+    node._navigation_refresh_pending = True
+    node._stop_expansion_drive()
+    node._prepare_for_map_mode_switch("expansion_install")
+    node._ensure_super_lio_proxies()
+    if not node._super_lio_stop_proxy().success:
+        raise RuntimeError("等待原图定位退出")
+    recover(store, node._super_lio_map_root, only=mid, operation=op)
+    receipt = store.lookup(mid, op)
+    if not receipt:
+        manager.persist("stored", "装载检查未通过，保留原图，请重新定位")
+        node._map_switching = False
+        return
+    head = store._index(mid)["head"]
+    if head["publicationId"] != receipt["publicationId"] or head["parentId"] != d["parent"]:
+        raise ValueError("装载版本已变化")
+    revision = head["assetRevision"]
+    node._load_map_registry_state()
+    node._drawing_obstacle_store = None
+    arm(node, mid, revision)
+    if not node._map_trial:
+        raise RuntimeError("装载缺少首次定位核验记录")
+    try:
+        manager.persist("discarded")
+        node.map_service = node._build_offline_map_service_for_map(mid)
+        node._preview_snapshot_cache_key = node._preview_snapshot_cache = None
+        node._last_seen_map_id = ""
+        activate(node, mid, "expansion_install", expected=revision)
+        seed = getattr(manager, "seed", None)
+        now = time.monotonic()
+        wheels = node._expansion_wheels
+        if (seed and 0 <= now-seed["captured"] <= 30 and wheels.stopped(now)
+                and wheels.observation[2] <= seed["captured"] and not node._motion.latched):
+            node._seed_expansion_pose(mid, revision, seed)
+    except Exception:
+        node._map_trial.reject("热装载或首次定位启动失败")
+        raise

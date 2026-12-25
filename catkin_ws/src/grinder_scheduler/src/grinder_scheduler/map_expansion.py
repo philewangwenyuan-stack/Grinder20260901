@@ -98,6 +98,7 @@ class Expansion:
         self.node = node
         self.store = node._map_publications
         self.publication = publication
+        self.local_tracking = self.free_space = self.automatic = self.hot = False
         self.occupied = self.interrupted = False
         self.driving = ""
         self.deadline = 0.
@@ -160,7 +161,7 @@ class Expansion:
               and head["assetRevision"] == request.base_revision, "原地图版本已变化，不能拼接")
         if ready:
             ok, _, status = node._localization_motion_status()
-            check(ok and status["map_id"] == request.map_id and
+            check(ok and status.get("base_only", True) and status["map_id"] == request.map_id and
                   status["map_revision"] == request.base_revision, "请先在原图可靠区域完成定位")
             check(not node._motion.latched and not node._exec_active
                   and not node._manual_command_active and node.state.value not in ("RUNNING","PAUSED","PLANNING"), "请先停车并确认设备空闲")
@@ -192,7 +193,7 @@ class Expansion:
         self.deadline = time.monotonic()+6
         self.launch("expansion_record", self.path.parent/ d["base"], self.path.parent/segment,
                     "--map-id", d["map"], "--publication-id", d["parent"], "--controlled",
-                    "--duration", "100")
+                    "--duration", "100", *(["--local"] if self.local_tracking and not d["testFor"] else []))
 
     def stop_wheels(self):
         self.driving = ""
@@ -247,7 +248,9 @@ class Expansion:
                         return
                 progress = root/"progress.json"
                 if progress.exists():
-                    count = json.loads(progress.read_bytes())["frames"]
+                    update = json.loads(progress.read_bytes())
+                    d["local"] = bool(update.get("local"))
+                    count = update["frames"]
                     if count > d["current"]:
                         d["current"] = count
                         self.last_progress = now
@@ -344,7 +347,7 @@ class Expansion:
             job.mkdir()
             _atomic_json(job/"input.json", dict(map=mid, revision=d["base"], parent=d["parent"],
                          assets=str(assets.resolve()), layers=layers,
-                         tests=d.get("tests", {}),
+                         tests=d.get("tests", {}), free_space=self.free_space, automatic=self.automatic,
                          segments=[str((self.path.parent/x).resolve()) for x in d["parts"]]))
             self.persist("verifying")
             self.launch("expansion_candidate", job)
@@ -367,7 +370,8 @@ class Expansion:
             intent = dict(self.store._identity(mid), target=d["parent"], expected=d["seq"],
                           operation=d["operation"], expansion=d["job"], candidate=d["candidate"])
             # Lock out old-map writes until the boot transaction and localization recheck.
-            self.persist("pending", "已提交，需重启板端服务装载新版本并重新定位")
+            self.persist("pending", "已提交，等待停车后切换并核验定位" if self.hot else
+                         "已提交，需重启板端服务装载新版本并重新定位")
             try:
                 _atomic_json(path, intent)
             except Exception:
@@ -375,6 +379,8 @@ class Expansion:
                     self.persist("review")
                 raise
             new_session(self.node)
+            if self.hot:
+                self.node._hot_pending = True
         else:
             raise ValueError("当前阶段不允许此操作")
 
@@ -383,7 +389,9 @@ class Expansion:
         if not self.publication or d["state"] != "review":
             return False
         result = d["result"]
-        return (qualified(result) and result["grid"]["conflicts"] == 0 and result["grid"]["occupied_added"] > 0
+        return ((not result.get("automatic") or self.automatic)
+                and (not result.get("grid", {}).get("free_added") or self.free_space)
+                and qualified(result) and result["grid"]["conflicts"] == 0 and result["grid"]["occupied_added"] > 0
                 and result["yaw"] == 0 and result["parent"] == d["parent"]
                 and result["base"] == d["base"] and _digest(result) == d["candidate"])
 
@@ -410,6 +418,8 @@ class Expansion:
                     b.segment_id, b.candidate_id = d["segment"], d["candidate"]
                     reply.frames, reply.segments = d["frames"]+d["current"], len(d["parts"])
                     reply.state, reply.message = d["state"], d["reason"]
+                    if d.get("local") and reply.state == "recording":
+                        reply.message = "局部跟踪 · 请立即返回原图重叠区，恢复原图定位后再暂停"
                     if d.get("testFor") and reply.state == "recording":
                         reply.message = "独立复测 · 第 %d 段 · 请沿原图重叠区域移动并回访" % (d["parts"].index(d["testFor"])+1)
                     if d["state"] == "review":
@@ -424,11 +434,13 @@ class Expansion:
                         if not qualified(result):
                             reply.message = "仅供对比 · " + result.get("review_reason", "缺少完整验收证据")
                         elif reply.publishable:
-                            reply.message = "控制点、接缝和独立复测通过，装载后仍需实机定位核验"
+                            reply.message = ("自动验收" if result.get("automatic") else "控制点验收") + "、接缝和独立复测通过，装载后仍需核验定位"
                         elif reply.conflicts or not reply.added_cells:
                             reply.message = "原图存在冲突或没有新增障碍栅格，不能发布"
                         else:
                             reply.message = "未开放正式发布或原图绑定不匹配"
+                        if result["grid"].get("free_added"):
+                            reply.message += " · 绿色新增可通行 %d 格，仍受禁区和规划限制" % result["grid"]["free_added"]
                 reply.result = pb.RESULT_SUCCESS
                 if req.action != "query":
                     if len(self.receipts) >= 64:

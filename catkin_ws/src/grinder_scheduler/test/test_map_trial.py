@@ -64,3 +64,28 @@ def test_rollback_waits_for_stop_and_revokes_session(tmp_path):
     trial.restore.assert_called_once()
     assert node._map_trial is None and node.current_path is None and node._map_session != 9
     assert node._navigation_refresh_pending and node.task_config.task_id == ""
+
+
+def test_seed_requires_original_fix_fresh_and_stationary():
+    from grinder_scheduler.map_trial import stationary_seed
+    pose = dict(x=2.,y=-1.,heading_deg=92.,odom_available=True,odom_received_monotonic=10.,
+                linear_speed_mps=0.,angular_speed_radps=0.)
+    status = dict(map_id="m",map_revision="parent",quality_valid=True,base_only=True)
+    node = SimpleNamespace(_localization_motion_status=lambda:(True,"",status),
+                           ros_data_bridge=SimpleNamespace(get_pose=lambda:pose))
+    assert stationary_seed(node,"m","parent",10.1)["heading_deg"] == 92.
+    assert stationary_seed(node,"m","other",10.1) is None
+    assert stationary_seed(node,"m","parent",11.) is None
+    status["base_only"] = False
+    assert stationary_seed(node,"m","parent",10.1) is None
+    status["base_only"] = True
+    pose["angular_speed_radps"] = .1
+    assert stationary_seed(node,"m","parent",10.1) is None
+
+
+def test_trial_never_accepts_local_tracking(tmp_path):
+    trial = Trial("m",tmp_path/"installed.json",dict(asset="rev"))
+    for i in range(25):
+        now = trial.started+i*.2
+        state=dict(map_id="m",map_revision="rev",ready=True,quality_valid=True,state="READY",base_only=False)
+        assert trial.observe(now,now,state) == "waiting"

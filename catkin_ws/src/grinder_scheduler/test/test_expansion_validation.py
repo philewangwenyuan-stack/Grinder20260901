@@ -71,6 +71,24 @@ class Validation(unittest.TestCase):
             self.assertGreater(preview.points[:, 0].min(), -5)
         self.assertFalse((self.out/"map.yaml").exists())
 
+    def test_local_only_middle_is_constrained_by_return(self):
+        self.session["segment"] = self.capture.name
+        for i, x in enumerate([0,.15,.3,.5,.7,.5,.3,.15,0]):
+            info = meta(x+.015, i+1)
+            pts = np.vstack((self.points, self.novel))
+            if 3 <= i <= 5:
+                pts = self.novel
+                info.update(base_only="false", tracking_segment=self.capture.name)
+            append(self.capture, self.session, (i+1)*200000000, info,
+                   (pts-[x,0,0]).astype("f4"))
+        self.session["state"] = "sealed"
+        checkpoint(self.capture,self.session)
+        report = run(self.base,self.capture,self.out)
+        self.assertEqual(3,report["local_frames"])
+        self.assertEqual({},report["frames"][4]["base"])
+        self.assertLess(abs(report["frames"][4]["map_from_imu"][0][3]-.7),.01)
+        self.assertEqual(compute_map_asset_revision(self.base), self.session["map_revision"])
+
     def test_rotated_negative_and_unknown(self):
         (self.base/"map.yaml").write_text("resolution: 0.1\norigin: [1,2,1.5707963267948966]\n")
         self.out.mkdir()

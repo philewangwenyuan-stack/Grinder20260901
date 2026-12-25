@@ -492,6 +492,8 @@ class SuperLioModeManager:
                         "fitness": float(values.get("fitness_m2", "nan")),
                         "inlier_ratio": float(values.get("inlier_ratio", "nan")),
                         "correspondences": int(values.get("valid_correspondences", "0")),
+                        "base_only": values.get("base_only", "true"),
+                        "tracking_segment": values.get("tracking_segment", ""),
                         "converged": values.get("converged", "false").lower() == "true",
                     }
                 except (TypeError, ValueError):
@@ -643,6 +645,8 @@ class SuperLioModeManager:
         from grinder_scheduler.registration_health import explain
         explanation = explain(quality, covariance, data_valid, self._max_xy_variance,
             self._max_yaw_variance, self._fitness_max, self._inlier_ratio_min, self._min_correspondences)
+        explanation["base_only"] = quality.get("base_only", "true")
+        explanation["tracking_segment"] = quality.get("tracking_segment", "")
         explanation["sample_age_sec"] = time.monotonic() - float(quality.get("arrival", 0.0))
         x = float(position.x)
         y = float(position.y)
@@ -1266,6 +1270,8 @@ class SuperLioModeManager:
         args = ["bundle_dir:={}".format(bundle)]
         if rospy.get_param("~super_lio_expansion_validation", False) is True:
             args.append("expansion_validation:=true")
+            if rospy.get_param("~super_lio_expansion_local_tracking", False) is True:
+                args.append("expansion_local_tracking:=true")
         args.extend(self._base_laser_launch_args())
         args.extend(self._wheel_fusion_launch_args("localization"))
         args.extend(self._scan_filter_launch_args())

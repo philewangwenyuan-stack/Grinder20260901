@@ -226,6 +226,18 @@ class PairedTcpTest(unittest.TestCase):
         reply = self.handshake(self.connect(), version=1, capabilities=127)
         self.assertEqual(120, reply.map_capabilities & 120)
 
+    def test_hot_expansion_requires_extended_client(self):
+        from types import SimpleNamespace
+        self.server._handler._expansion = SimpleNamespace(publication=True,hot=True)
+        reply = self.handshake(self.connect(), version=1, capabilities=127)
+        self.assertEqual(0, reply.map_capabilities & 504)
+
+    def test_hot_expansion_negotiates_runtime_switch(self):
+        from types import SimpleNamespace
+        self.server._handler._expansion = SimpleNamespace(publication=True,hot=True)
+        reply = self.handshake(self.connect(), version=1, capabilities=511)
+        self.assertEqual(504, reply.map_capabilities & 504)
+
     def test_unknown_contract_is_legacy(self):
         response = self.handshake(self.connect(), version=2, capabilities=1)
         self.assertEqual((0, 0), (response.map_contract_version, response.map_capabilities))

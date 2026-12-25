@@ -581,10 +581,19 @@ class SlLinkAServer:
                     expansion = getattr(outer._handler, "_expansion", None)
                     if expansion and supported & 2:
                         supported |= 8 | 16 | 64
-                        if expansion.publication and negotiation.map_capabilities & 64:
-                            supported |= 32
+                        extended = any(getattr(expansion, flag, False) for flag in
+                                       ("local_tracking","free_space","automatic","hot"))
+                        if extended and not negotiation.map_capabilities & 128:
+                            supported &= ~(8 | 16 | 64)
+                        else:
+                            if extended:
+                                supported |= 128
+                            if getattr(expansion,"hot",False):
+                                supported |= 256
+                            if expansion.publication and negotiation.map_capabilities & 64:
+                                supported |= 32
                     response.map_capabilities = negotiation.map_capabilities & supported
-                    self.expansion_caps = response.map_capabilities & 120
+                    self.expansion_caps = response.map_capabilities & 504
                 if asynchronous:
                     # A control heartbeat must never wait for TX on the receive
                     # thread: that would hide fresh speeds behind an ACK write.

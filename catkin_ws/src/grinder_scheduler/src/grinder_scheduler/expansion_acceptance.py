@@ -29,7 +29,7 @@ def seam_checks(parts):
     return scores
 
 
-def recheck(root, proof, spec, calibration, original, candidate, used):
+def recheck(root, proof, spec, calibration, original, candidate, used, novel=None):
     session = json.loads((root/"session.json").read_bytes())
     digest = session.pop("checksum")
     frames = session["frames"]
@@ -42,6 +42,9 @@ def recheck(root, proof, spec, calibration, original, candidate, used):
     used.add(digest)
     previous = None
     poses, errors = [], []
+    if novel is not None:
+        votes = np.zeros(len(novel), np.int32)
+        worst = []
     for i, frame in enumerate(frames):
         meta = frame["meta"]
         require(frame["sha256"] not in used and
@@ -59,8 +62,24 @@ def recheck(root, proof, spec, calibration, original, candidate, used):
         require(np.linalg.norm(delta[:2]) <= .02 and abs(delta[2]) <= .01
                 and b["rms"] <= min(.06, a["rms"]+.01), "候选定位偏离原图")
         errors.append(b["rms"])
+        if novel is not None:
+            # Only use the transform fit to the original map. Never align the
+            # verification data to the added surface it is intended to test.
+            from .expansion_replay import apply
+            aligned = apply(world, poses[-1], old)
+            distances = cKDTree(aligned).query(novel)[0]
+            votes += distances <= .05
+            if np.sum(distances <= .10) >= 30:
+                worst.append(float(np.percentile(distances[distances <= .10], 95)))
     require(np.linalg.norm(np.ptp(poses, axis=0)) >= .5, "复测轨迹范围不足")
-    return dict(session=digest, worst_rms=max(errors))
+    result = dict(session=digest, worst_rms=max(errors))
+    if novel is not None:
+        support = float(np.mean(votes >= 3))
+        require(len(worst) >= 5 and support >= .90 and max(worst) <= .05
+                and np.linalg.eigvalsh(np.cov(novel[:,:2].T))[0] >= .04,
+                "自动验收缺少覆盖新增结构的独立复测，请扩大复测范围或使用实测控制点")
+        result.update(support=support, max_error=max(worst))
+    return result
 
 
 def qualify(job, spec, result, reports, parts, calibration):
@@ -71,12 +90,21 @@ def qualify(job, spec, result, reports, parts, calibration):
         used = {f["sha256"] for session in sessions for f in session["frames"]}
         require(len(set(result["segments"])) == len(roots), "重复采集段")
         tests = [root.parent/spec.get("tests", {}).get(root.name, root.name+"/recheck") for root in roots]
-        require(all((root/"survey.json").is_file() and (test/"session.json").is_file()
+        automatic = spec.get("automatic") is True and not any((r/"survey.json").exists() for r in roots)
+        require(all((automatic or (root/"survey.json").is_file()) and (test/"session.json").is_file()
                     for root, test in zip(roots, tests)), "缺少独立控制点或原图复测记录")
         original = cKDTree(Cloud(Path(spec["assets"])/"loc_map.pcd").points)
         candidate = cKDTree(Cloud(job/"bundle/loc_map.pcd").points)
         checks = []
         for root, session, report, test_root in zip(roots, sessions, reports, tests):
+            if automatic:
+                record = json.loads((test_root/"session.json").read_bytes())
+                require(record["frames"][0]["stamp_ns"] > session["frames"][-1]["stamp_ns"],
+                        "复测时间与采集段重叠")
+                proof = dict(recheck=record["checksum"], policy="independent-r6.1", source=report["session"])
+                test = recheck(test_root, proof, spec, calibration, original, candidate, used, parts[len(checks)])
+                checks.append(dict(source=report["session"], survey=_digest(proof), **test))
+                continue
             proof = json.loads((root/"survey.json").read_bytes())
             require(proof["policy"] == POLICY and proof["session"] == report["session"]
                     and proof["site_approved"] is True and proof["calibration"] == _digest(calibration),
@@ -91,8 +119,8 @@ def qualify(job, spec, result, reports, parts, calibration):
             test = recheck(test_root, proof, spec, calibration, original, candidate, used)
             checks.append(dict(source=report["session"], survey=_digest(proof),
                                max_error=metrics["max_m"][1], **test))
-        result.update(state="qualified", publishable=True, controls_verified=True,
+        result.update(state="qualified", publishable=True, controls_verified=not automatic, automatic=automatic,
                       localization_verified=True, cross_segment_verified=True,
-                      evidence=dict(policy=POLICY, calibration=_digest(calibration), checks=checks, seams=seams))
+                      evidence=dict(policy="independent-r6.1" if automatic else POLICY, calibration=_digest(calibration), checks=checks, seams=seams))
     except (OSError, KeyError, ValueError, TypeError, IndexError, RuntimeError, np.linalg.LinAlgError) as exc:
         result["review_reason"] = str(exc)[:120]

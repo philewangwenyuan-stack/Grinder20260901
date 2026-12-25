@@ -51,6 +51,11 @@ super_lio_expansion_validation: false
 # Controlled S7 rollout only after fixed-frame site qualification.
 super_lio_expansion_sessions: false
 super_lio_expansion_publication: false
+# R4–R6: opt in separately per validated deployment.
+super_lio_expansion_local_tracking: false
+super_lio_expansion_free_space: false
+super_lio_expansion_automatic: false
+super_lio_expansion_hot: false
 
 # Optional internal wheel observations. Enable only after replay/calibration.
 super_lio_wheel_fusion_mapping_enabled: false        # 建图模式下是否融合轮速

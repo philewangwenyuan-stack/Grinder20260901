@@ -732,6 +732,70 @@ struct ThreadACC{
 };
 
 
+void SuperLIOReLoc::selectExpansionMap(double stamp) {
+  local_frame_ = false;
+  if (!sample_enabled_ || g_update_map) return;
+  std::string id;
+  {
+    std::lock_guard<std::mutex> guard(lease_mutex_);
+    if (Clock::now() < lease_until_) id = lease_id_;
+  }
+  if (tracking_id_ != id || stamp <= expansion_stamp_ || stamp-expansion_stamp_ > .5) {
+    expansion_vox_.reset();
+    anchor_count_ = 0;
+    anchored_at_ = -1.;
+    local_expired_ = false;
+    tracking_id_ = id;
+  }
+  expansion_stamp_ = stamp;
+  if (id.empty() || local_expired_) return;
+  if (!expansion_vox_) {
+    expansion_vox_.reset(new OctVoxMapType(OctVoxMapType::Options{
+        g_ivox_resolution, std::min<std::size_t>(g_ivox_capacity, 60000)}));
+  }
+  if (anchor_count_ < 10 || points_body_v3_.empty()) return;
+  // Probe before the update. Never make a second ESKF update on the same scan.
+  const auto pose = kf_->GetSE3();
+  size_t supported = 0, sampled = 0;
+  for (size_t i = 0; i < points_body_v3_.size(); i += 1 + points_body_v3_.size()/256) {
+    KNNHeapType heap;
+    heap.reset();
+    const V3 point = pose * points_body_v3_[i];
+    ivox_->getTopK_VN(point, heap);
+    ++sampled;
+    if (heap.count >= 4) ++supported;
+  }
+  if (supported * 4 >= sampled) return;
+  if (anchored_at_ < 0 || stamp-anchored_at_ > 12.) {
+    local_expired_ = true;
+    expansion_vox_.reset();
+    return;
+  }
+  local_frame_ = true;
+}
+
+void SuperLIOReLoc::updateExpansionMap(double stamp) {
+  if (!expansion_vox_) return;
+  if (!registration_converged_ || registration_valid_correspondences_ < 60 ||
+      !(registration_inlier_ratio_ >= .5) || !(registration_fitness_m2_ <= .01)) {
+    if (local_frame_) local_expired_ = true;
+    expansion_vox_.reset();
+    anchor_count_ = 0;
+    return;
+  }
+  if (!local_frame_) {
+    anchored_at_ = stamp;
+    ++anchor_count_;
+  }
+  const auto pose = kf_->GetSE3();
+  BASIC::VV3 accepted;
+  accepted.reserve(points_body_v3_.size());
+  for (const auto& pt : points_body_v3_) {
+    if (pt.allFinite() && pt.squaredNorm() < 144.) accepted.emplace_back(pose * pt);
+  }
+  if (!accepted.empty()) expansion_vox_->insert(accepted);
+}
+
 void SuperLIOReLoc::Observe(){
   size_t ptsize = ds_undistort_->size();
   
@@ -748,7 +812,9 @@ void SuperLIOReLoc::Observe(){
     _lengths[i] = points_body_v3_[i].norm();
   }
 
-  ivox_->reset_max_group();
+  selectExpansionMap(measures_.lidar.end_time);
+  auto& reference = local_frame_ ? expansion_vox_ : ivox_;
+  reference->reset_max_group();
   int iter_num = 0;
   registration_fitness_m2_ = 0.0;
   registration_inlier_ratio_ = 0.0;
@@ -774,7 +840,7 @@ void SuperLIOReLoc::Observe(){
 
           if(!need_converge){
             top_K.reset();
-            ivox_->getTopK_VN(point_world, top_K);
+            reference->getTopK_VN(point_world, top_K);
             if(top_K.count < 4){
               effect_mask_[idx] = false;
               effect_knn_mask_[idx] = false;
@@ -846,6 +912,8 @@ void SuperLIOReLoc::Observe(){
   });
 
   registration_converged_ = kf_->DidLastUpdateConverge();
+  updateExpansionMap(measures_.lidar.end_time);
+  if (local_expired_) registration_converged_ = false;
 
   frame_num_++;
 }
@@ -943,6 +1011,8 @@ void SuperLIOReLoc::Output(){
           << " max_component=" << component_name(last.max_component));
     }
   }
+  add_value("base_only", local_frame_ ? "false" : "true");
+  add_value("tracking_segment", tracking_id_);
   diagnostics.status.push_back(registration);
   pub_registration_diag_.publish(diagnostics);
   // The deskewed scan is in the IMU frame at scan end. Never use /lio/odom
@@ -963,7 +1033,6 @@ void SuperLIOReLoc::Output(){
     add_value("map_from_imu", transform(state.R.R_, state.p));
     add_value("imu_from_lidar", transform(g_lidar_imu.R_, g_lidar_imu.t_));
     add_value("imu_from_base", transform(g_imu_base.R_, g_imu_base.t_));
-    add_value("base_only", "true");
     add_value("sample_sequence", std::to_string(++sample_sequence_));
     diagnostics.status.front() = registration;
     diagnostics.header.frame_id = "lio_imu";

@@ -67,12 +67,16 @@ def qualified(result):
             return False
     except (KeyError, TypeError, ValueError):
         return False
-    return (isinstance(evidence, dict) and evidence.get("policy") == "fixed-base-r3.1"
+    automatic = result.get("automatic") is True
+    if automatic and not all(type(c.get("support")) in (int,float) and .90 <= c["support"] <= 1 for c in checks):
+        return False
+    return (isinstance(evidence, dict) and evidence.get("policy") == (
+            "independent-r6.1" if automatic else "fixed-base-r3.1")
             and len(evidence.get("checks", [])) == len(segments)
             and len(evidence.get("seams", [])) == len(segments)*(len(segments)-1)//2
             and result.get("publishable") is True and result.get("state") == "qualified"
             and bool(result.get("segments")) and result.get("fixed_frame_verified") is True
-            and result.get("localization_verified") is True and result.get("controls_verified") is True
+            and result.get("localization_verified") is True and (automatic or result.get("controls_verified") is True)
             and (len(result["segments"]) == 1 or result.get("cross_segment_verified") is True))
 
 

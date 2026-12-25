@@ -162,6 +162,86 @@ class Sessions(fixtures.unittest.TestCase):
             self.assertEqual(pb.RESULT_BUSY, pb.TaskCommandResponse.FromString(raw).result)
         self.assertEqual("allowed", task(self.node, pb.TaskCommand(command=pb.TASK_CMD_STOP).SerializeToString()))
 
+    def test_automatic_acceptance_and_hot_switch(self):
+        import json
+        import threading
+        import numpy as np
+        from grinder_scheduler.map_trial import hot_install
+        from grinder_scheduler.expansion_record import append, checkpoint
+        manager, node = self.manager, self.node
+        manager.automatic = manager.hot = True
+        active = self.prepare()
+        fixtures.Validation.record(self)
+        self.send(active.binding,"pause","pause")
+        manager.tick()
+        manager.worker.poll.return_value = 0
+        manager.tick()
+        paused = self.send(active.binding,"query","q")
+        test = self.send(paused.binding,"recheck","verify")
+        root = manager.path.parent/test.binding.segment_id
+        root.mkdir()
+        session = dict(self.session,frames=[])
+        for i, x in enumerate([0,.15,.3,.5,.7,.5,.3,.15,0]):
+            pts = np.vstack((self.points[::-1],self.novel[::-1])) - [x,0,0]
+            append(root,session,(20+i)*200000000,fixtures.meta(x+.015,i+1),pts.astype("f4"))
+        checkpoint(root,session)
+        _atomic_json(root/"progress.json", dict(frames=9))
+        manager.tick()
+        test = self.send(test.binding,"query","q")
+        self.send(test.binding,"pause","pause2")
+        manager.tick()
+        manager.worker.poll.return_value = 0
+        manager.tick()
+        paused = self.send(test.binding,"query","q")
+        verifying = self.send(paused.binding,"freeze","freeze")
+        build(manager.path.parent/manager.data["job"])
+        manager.worker.poll.return_value = 0
+        manager.tick()
+        checked = self.send(verifying.binding,"query","q")
+        self.assertTrue(checked.publishable, checked.message)
+        self.assertTrue(manager.data["result"]["automatic"])
+        self.assertFalse(manager.data["result"]["controls_verified"])
+        self.send(checked.binding,"publish","publish")
+        self.assertTrue(node._hot_pending)
+        maps = self.root/"maps"
+        maps.mkdir()
+        self.base.rename(maps/"m")
+        _atomic_json(self.root/"map_registry.json", dict(map_registry={"m":{}}))
+        node._super_lio_map_root = maps
+        node._manual_drive_lock = threading.Lock()
+        node._localization_status_lock = threading.Lock()
+        node._map_switching = False
+        node._is_live_map_id = node._is_editing_draft = lambda mid: False
+        node._current_map_id = lambda:"m"
+        node._stop_expansion_drive = node._prepare_for_map_mode_switch = Mock()
+        node._ensure_super_lio_proxies = Mock()
+        node._super_lio_stop_proxy = Mock(return_value=SimpleNamespace(success=True))
+        node._load_map_registry_state = Mock()
+        node._find_recorded_map_by_id = lambda mid: json.loads((self.root/"map_registry.json").read_bytes())["map_registry"][mid]
+        node._build_offline_map_service_for_map = Mock()
+        node._set_active_map_id = Mock()
+        node._clear_navigation_costmaps = Mock(return_value=True)
+        node._super_lio_start_localization_proxy = Mock(return_value=SimpleNamespace(success=True))
+        node._super_lio_status_proxy = Mock(side_effect=[
+            SimpleNamespace(state="IDLE",active_map_id=""),
+            SimpleNamespace(state="LOCALIZING",active_map_id="m",active_map_revision=manager.data["result"]["asset"])])
+        node.ros_data_bridge = Mock()
+        node.ros_data_bridge.get_pose.return_value = dict(odom_available=True,odom_received_monotonic=time.monotonic(),
+            x=1,y=2,heading_deg=0,linear_speed_mps=0,angular_speed_radps=0)
+        node._localization_motion_status=lambda:(True,"",dict(map_id="m",map_revision=self.rev,quality_valid=True))
+        node._seed_expansion_pose = Mock()
+        node._expansion_wheels.observation = (1,1,1,5)
+        node._expansion_wheels.stopped=lambda now:False
+        hot_install(node,manager)
+        node._super_lio_stop_proxy.assert_not_called()
+        node._expansion_wheels.stopped=lambda now:True
+        hot_install(node,manager)
+        node._seed_expansion_pose.assert_called_once()
+        self.assertIsNotNone(node._map_trial)
+        self.assertFalse(permit(node,""))
+        self.assertEqual("discarded",manager.data["state"])
+        self.assertEqual(2,self.store._index("m")["head"]["publishSeq"])
+
     def test_seal_stash_review_and_boot(self):
         active = self.prepare()
         fixtures.Validation.record(self)

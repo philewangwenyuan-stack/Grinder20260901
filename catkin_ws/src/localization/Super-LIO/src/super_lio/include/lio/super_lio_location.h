@@ -4,6 +4,9 @@
 #define MvLIO_RE_HPP_
 
 #include <queue>
+#include <mutex>
+#include <chrono>
+#include <std_msgs/Header.h>
 #include <vector>
 #include <iostream>
 #include <cassert>
@@ -36,6 +39,10 @@ public:
     pub_map_ = nh_.advertise<sensor_msgs::PointCloud2>(g_map_topic, 10);
     nh_.param("/lio/relocation/expansion_validation", sample_enabled_, false);
     if (sample_enabled_) {
+      bool allow_local = false;
+      nh_.param("/lio/relocation/expansion_local_tracking", allow_local, false);
+      if (allow_local) lease_sub_ = nh_.subscribe("/super_lio/validation/lease", 1,
+                                 &SuperLIOReLoc::leaseCallback, this);
       sample_cloud_ = nh_.advertise<sensor_msgs::PointCloud2>("/super_lio/validation/cloud", 2);
       sample_info_ = nh_.advertise<diagnostic_msgs::DiagnosticArray>("/super_lio/validation/frame", 2);
     }
@@ -84,6 +91,25 @@ private:
   using KNNHeapType = KNNHeap<5, BASIC::V3>;
   ESKF::Ptr kf_;
   OctVoxMapType::Ptr ivox_;
+  // Owned only by the estimator thread. Never merged into the parent IVox.
+  OctVoxMapType::Ptr expansion_vox_;
+  using Clock = std::chrono::steady_clock;
+  ros::Subscriber lease_sub_;
+  std::mutex lease_mutex_;
+  Clock::time_point lease_until_{};
+  std::string lease_id_, tracking_id_;
+  bool local_frame_ = false, local_expired_ = false;
+  double anchored_at_ = -1., expansion_stamp_ = -1.;
+  unsigned anchor_count_ = 0;
+  void leaseCallback(const std_msgs::Header::ConstPtr& msg) {
+    const double age = (ros::Time::now() - msg->stamp).toSec();
+    if (msg->frame_id.size() != 32 || age < 0 || age > .3) return;
+    std::lock_guard<std::mutex> guard(lease_mutex_);
+    lease_id_ = msg->frame_id;
+    lease_until_ = Clock::now() + std::chrono::milliseconds(450);
+  }
+  void selectExpansionMap(double stamp);
+  void updateExpansionMap(double stamp);
   VoxelGridClosest<BASIC::PointType> voxel_grid_fliter_;
   ROSWrapper::Ptr data_wrapper_;
   MeasureGroup measures_;

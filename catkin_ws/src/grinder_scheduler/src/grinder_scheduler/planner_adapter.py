@@ -333,9 +333,9 @@ class PlannerAdapter:
                     start_point = module.Point(row=int(rows[nearest]), col=int(cols[nearest]))
                     start_source = "nearest_region_entry"
             end_point = boundary[-1]
-            if region.get("end_pose_explicit") is False and not has_request_end and not region_end_pose:
-                # A boundary vertex may be outside the planner's inset work mask.
-                # Pick an interior hint only for snapshot areas with an automatic exit.
+            if region.get("end_pose_explicit") is not True and not has_request_end and not region_end_pose:
+                # Legacy regions can omit the flag altogether. A boundary
+                # vertex can be outside the planner's inset work mask.
                 poly = np.asarray([[p.col,p.row] for p in boundary],dtype=np.int32)
                 x,y,w,h = cv2.boundingRect(poly)
                 x0,y0 = max(0,x),max(0,y)

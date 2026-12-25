@@ -87,6 +87,11 @@ def build(job):
     image = cv2.imread(str(job/"preview.pgm"), 0)
     metadata = yaml.safe_load((job/"preview.yaml").read_bytes())
     metadata["image"] = "map.pgm"
+    if spec.get("free_space"):
+        from .expansion_space import reconstruct, observations
+        grid["free_added"] = reconstruct(job/"preview.pgm", original.shape, metadata, grid,
+            observations([Path(p) for p in spec["segments"]], reports))
+        image = cv2.imread(str(job/"preview.pgm"), 0)
     (bundle/"map.yaml").write_text(yaml.safe_dump(metadata, default_flow_style=None))
     require(cv2.imwrite(str(bundle/"map.pgm"), image), "grid_write")
     # Actual offline loader, not just an image comparison in the writer.
@@ -112,6 +117,7 @@ def build(job):
     top = image.shape[0]-original.shape[0]-y
     compare = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
     compare[image == 0] = (225, 150, 0)
+    compare[image == 254] = (148, 217, 129)
     compare[top:top+len(original), x:x+original.shape[1]] = cv2.cvtColor(original, cv2.COLOR_GRAY2BGR)
     size = 384
     while True:

@@ -75,8 +75,10 @@ def solve(absolute, relative):
     # Small-angle pose corrections expressed about one common local pivot.
     # Base points are immutable constants. Only consecutive new frames have edges.
     size = len(absolute)
-    rows = list(3*np.eye(size))
-    rhs = list(3*np.asarray(absolute))
+    anchored = [i for i, step in enumerate(absolute) if step is not None]
+    require(anchored and anchored[0] == 0 and anchored[-1] == size-1, "unanchored_track")
+    rows = list(3*np.eye(size)[anchored])
+    rhs = [3*np.asarray(absolute[i]) for i in anchored]
     for i, step in enumerate(relative, 1):
         row = np.zeros(size)
         row[i-1:i+1] = [-1, 1]
@@ -121,29 +123,44 @@ def replay(bundle, root, output, report, controls):
     absolute, relative, poses = [], [], []
     previous = None
     local = None
+    segment = session.get("segment", "")
+    require(not segment or segment == root.name, "wrong_segment")
+    last_anchor = frames[0]["stamp_ns"]
+    report["local_frames"] = 0
     for i, frame in enumerate(frames):
-        pose = check_frame(previous, frame["stamp_ns"], frame["meta"])
+        pose = check_frame(previous, frame["stamp_ns"], frame["meta"], segment)
         if i == 0:
             center = pose[:2, 3].copy()
         poses.append(pose)
         world = scan(root, i, frame) @ pose[:, :3].T + pose[:, 3]
         stats = dict(base={}, delta={}, stamp_ns=frame["stamp_ns"])
         report["frames"].append(stats)
-        step, known = match(base, world, center, stats["base"])
+        boundary = i < 3 or i >= len(frames)-3
+        if frame["meta"]["base_only"] == "true":
+            step, known = match(base, world, center, stats["base"])
+            last_anchor = frame["stamp_ns"]
+            if boundary or (i and absolute[-1] is None):
+                check_alias(base, apply(world[known], center, step))
+        else:
+            require(not boundary and frame["stamp_ns"]-last_anchor <= 12000000000,
+                    "local_tracking_limit")
+            step = None
+            known = base.query(world, distance_upper_bound=.2)[0] <= .2
+            report["local_frames"] += 1
         absolute.append(step)
-        if i < 3 or i >= len(frames)-3:
-            check_alias(base, apply(world[known], center, step))
         # Disjoint correspondences. Only the previous accepted scan can supply a
         # relative edge. Unobserved space and a scan's own points cannot anchor it.
         novel = world[~known]
         if local is not None and len(novel) >= 30:
             delta, accepted = match(local, novel, center, stats["delta"])
-            require(np.linalg.norm(delta[:2] - (step-absolute[-2])[:2]) < .06 and
-                    abs(delta[2] - (step-absolute[-2])[2]) < .02, "layer_conflict")
+            if step is not None and absolute[-2] is not None:
+                require(np.linalg.norm(delta[:2] - (step-absolute[-2])[:2]) < .06 and
+                        abs(delta[2] - (step-absolute[-2])[2]) < .02, "layer_conflict")
             relative.append(delta)
-            stable = novel[accepted]
+            stable = novel if segment else novel[accepted]
         else:
             if i:
+                require(step is not None and absolute[-2] is not None, "broken_relative_edge")
                 relative.append(np.zeros(3))
             stable = novel
         local = cKDTree(stable) if len(stable) >= 30 else None
@@ -158,9 +175,14 @@ def replay(bundle, root, output, report, controls):
         stats = report["frames"][i]
         stats["correction"] = step.tolist()
         stats["verified"] = {}
-        residual, _ = match(base, world, center, stats["verified"])
-        require(np.linalg.norm(residual[:2]) < .04 and abs(residual[2]) < .015
-                and stats["verified"]["rms"] <= stats["base"]["rms"]+.005, "seam")
+        require(np.linalg.norm(step[:2]) < .12 and abs(step[2]) < .04, "trajectory_drift")
+        if absolute[i] is not None:
+            residual, _ = match(base, world, center, stats["verified"])
+            require(np.linalg.norm(residual[:2]) < .04 and abs(residual[2]) < .015
+                    and stats["verified"]["rms"] <= stats["base"]["rms"]+.005, "seam")
+        if i and (absolute[i] is None or absolute[i-1] is None):
+            edge = step-corrections[i-1]-relative[i-1]
+            require(np.linalg.norm(edge[:2]) <= .035 and abs(edge[2]) <= .01, "return_drift")
         updated = pose.copy()
         updated[:, 3] = apply(pose[:, 3][None, :], center, step)[0]
         c, s = np.cos(step[2]), np.sin(step[2])

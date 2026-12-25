@@ -31,8 +31,10 @@ def transform(value):
     return pose
 
 
-def check_frame(previous, stamp, meta):
-    require(stamp > 0 and int(meta["sample_sequence"]) > 0 and meta["base_only"] == meta["kf_updates_finite"] ==
+def check_frame(previous, stamp, meta, segment=""):
+    require(stamp > 0 and int(meta["sample_sequence"]) > 0 and (
+            meta["base_only"] == "true" or (segment and meta["base_only"] == "false"
+            and meta.get("tracking_segment") == segment)) and meta["kf_updates_finite"] ==
             meta["converged"] == "true" and int(meta["valid_correspondences"]) >= 30
             and 0 < float(meta["inlier_ratio"]) <= 1
             and 0 <= float(meta["fitness_m2"]) < float("inf"), "base_quality")
@@ -71,7 +73,7 @@ def checkpoint(root, session):
 
 def append(root, session, stamp, meta, points):
     frames = session["frames"]
-    check_frame(frames[-1] if frames else None, stamp, meta)
+    check_frame(frames[-1] if frames else None, stamp, meta, session.get("segment", ""))
     require(len(frames) < LIMIT and 30 <= len(points) <= 8192 and
             points.shape == (len(points), 3) and np.isfinite(points).all(), "invalid_cloud")
     require(shutil.disk_usage(root).free > 512 * 1024**2, "disk_low")
@@ -90,7 +92,7 @@ def main():
     from diagnostic_msgs.msg import DiagnosticArray
     from sensor_msgs.msg import PointCloud2
     from sensor_msgs.point_cloud2 import read_points
-    from std_msgs.msg import String
+    from std_msgs.msg import String, Header
 
     parser = argparse.ArgumentParser()
     parser.add_argument("bundle", type=Path)
@@ -98,6 +100,7 @@ def main():
     parser.add_argument("--map-id", required=True)
     parser.add_argument("--publication-id", default="")
     parser.add_argument("--controlled", action="store_true")
+    parser.add_argument("--local", action="store_true")
     parser.add_argument("--duration", type=float, default=60)
     owner = os.getppid()
     args = parser.parse_args(rospy.myargv()[1:])
@@ -107,10 +110,14 @@ def main():
     session = dict(schema=1, map_id=args.map_id, publication=args.publication_id,
                    map_revision=compute_map_asset_revision(args.bundle), frames=[],
                    state="recording", peak_queue=0, reason="")
+    if args.local:
+        require(args.controlled and len(root.name) == 32, "invalid_segment")
+        session["segment"] = root.name
     root.mkdir(parents=True, exist_ok=False)
     checkpoint(root, session)
     rospy.init_node("expansion_record")
     pub = rospy.Publisher(TOPIC + "status", String, queue_size=1)
+    lease = rospy.Publisher(TOPIC+"lease", Header, queue_size=1) if args.local else None
     pending = queue.Queue(maxsize=8)
     fault = threading.Event()
     heartbeat = ({}, 0.)
@@ -165,11 +172,15 @@ def main():
                 require(not args.controlled or (root/"seal").exists(), "missing_stop_confirmation")
                 require(len(session["frames"]) >= 7, "too_short")
                 started = False
+                require(all(f["meta"]["base_only"] == "true" for f in session["frames"][-3:]),
+                        "missing_return_anchor")
                 require(compute_map_asset_revision(args.bundle) == session["map_revision"],
                         "parent_changed")
                 completed = True
                 break
             try:
+                if lease is not None:
+                    lease.publish(Header(stamp=rospy.Time.now(), frame_id=root.name))
                 info, cloud, last = pending.get(timeout=.1)
             except queue.Empty:
                 continue
@@ -186,7 +197,7 @@ def main():
             meta["base_age_s"] = time.monotonic()-received
             append(root, session, info.header.stamp.to_nsec(), meta, points)
             if args.controlled:
-                _atomic_json(root/"progress.json", dict(frames=len(session["frames"])))
+                _atomic_json(root/"progress.json", dict(frames=len(session["frames"]), local=meta["base_only"] == "false"))
             report()
         if rospy.is_shutdown():
             fail("interrupted")
