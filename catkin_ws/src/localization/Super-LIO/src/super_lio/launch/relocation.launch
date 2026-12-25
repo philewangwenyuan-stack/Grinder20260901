@@ -9,6 +9,7 @@
   <arg name="wheel_joint_nis_gate" default="11.83" />
 
   <arg name="rviz" default="true" />
+  <arg name="expansion_validation" default="false" />
   <arg name="map_dir" default="$(find super_lio)/map" />
   <arg name="map_name" default="map.pcd" />
   <!-- Measured base_link -> base_laser_link mounting transform. -->
@@ -27,6 +28,8 @@
   <param name="/lio/extrinsic/base_to_laser_pitch" value="$(arg base_to_laser_pitch)" type="double" />
   <param name="/lio/extrinsic/base_to_laser_yaw" value="$(arg base_to_laser_yaw)" type="double" />
   <param name="/lio/map/save_map" value="false" />
+  <param name="/lio/relocation/expansion_validation" value="$(arg expansion_validation)" type="bool" />
+  <param if="$(arg expansion_validation)" name="/lio/relocation/update_map" value="false" type="bool" />
   <param name="/lio/map/save_map_dir" value="$(arg map_dir)" />
   <param name="/lio/map/map_name" value="$(arg map_name)" />
 

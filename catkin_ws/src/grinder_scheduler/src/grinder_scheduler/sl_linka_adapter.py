@@ -578,7 +578,13 @@ class SlLinkAServer:
                     supported = 3 if getattr(outer._handler, "_map_activation_enabled", True) else 1
                     if supported == 3 and getattr(outer._handler, "_task_snapshots_enabled", False):
                         supported |= 4
+                    expansion = getattr(outer._handler, "_expansion", None)
+                    if expansion and supported & 2:
+                        supported |= 8 | 16 | 64
+                        if expansion.publication and negotiation.map_capabilities & 64:
+                            supported |= 32
                     response.map_capabilities = negotiation.map_capabilities & supported
+                    self.expansion_caps = response.map_capabilities & 120
                 if asynchronous:
                     # A control heartbeat must never wait for TX on the receive
                     # thread: that would hide fresh speeds behind an ACK write.
@@ -1233,6 +1239,21 @@ class SlLinkAServer:
             responses = result if isinstance(result, list) else [result]
             for payload, msg_id, comp_id in responses:
                 request_handler._send_payload(payload, msg_id, comp_id=comp_id, ack_seq=frame.seq)
+            return
+        if frame.msg_id == getattr(pb, "MSG_ID_MAP_EXPANSION_REQUEST", -1):
+            caps = getattr(request_handler, "expansion_caps", 0)
+            req = pb.MapExpansionRequest.FromString(frame.payload)
+            if (caps & 24 != 24 or (req.action == "publish" and caps & 96 != 96)
+                    or (req.action == "recheck" and not caps & 64)
+                    or not request_handler._valid()
+                    or (req.action in ("start","resume","recheck","publish","freeze") and
+                        (not self.sessions.control_ready() or self._stop_pending.is_set()))):
+                payload = pb.MapExpansionResponse(request_id=req.request_id,
+                    result=pb.RESULT_FAILED, message="续建能力未协商").SerializeToString()
+                msg_id, comp_id = pb.MSG_ID_MAP_EXPANSION_RESPONSE, pb.COMP_SCHEDULER
+            else:
+                payload, msg_id, comp_id = self._handler.handle_map_expansion_request(frame.payload)
+            request_handler._send_payload(payload, msg_id, comp_id=comp_id, ack_seq=frame.seq)
             return
         if frame.msg_id == getattr(pb, "MSG_ID_MAP_DRAFT_REQUEST", -1):
             payload, msg_id, comp_id = self._handler.handle_map_draft_request(frame.payload)

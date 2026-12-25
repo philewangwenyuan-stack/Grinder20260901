@@ -95,6 +95,8 @@ enum MessageId {
   MSG_ID_MAP_DRAFT_RESPONSE = 0x053D;
   MSG_ID_LOG_ARCHIVE_REQUEST = 0x053E;
   MSG_ID_LOG_ARCHIVE_RESPONSE = 0x053F;
+  MSG_ID_MAP_EXPANSION_REQUEST = 0x0540;
+  MSG_ID_MAP_EXPANSION_RESPONSE = 0x0541;
 }
 
 enum DeviceId {
@@ -496,6 +498,12 @@ message DeviceStatusReport {
   uint32 stopped_lap = 42;
   string stopped_direction = 43;
   Pose2D stopped_pose = 44;
+  // S6 read-only experiment. Never used to establish localization readiness.
+  string expansion_state = 45;
+  uint32 expansion_keyframes = 46;
+  string expansion_reason = 47;
+  string expansion_tracking = 48;
+  string expansion_candidate = 49;
 }
 
 // Linux board telemetry. Optional fields distinguish unsupported/read failure from zero.
@@ -980,6 +988,8 @@ message MapAlignmentResponse {
 }
 
 message MapCatalogRequest {
+  string retry_publication_id = 2;
+  string retry_map_id = 3;
   uint32 map_contract_version = 1;
 }
 
@@ -1003,6 +1013,12 @@ message MapCatalogItem {
   string publication_id = 17;
   string planning_revision = 18;
   string template_revision = 19;
+  string sync_state = 20;
+  uint64 cloud_ack_seq = 21;
+  string cloud_publication_id = 22;
+  uint32 sync_attempts = 23;
+  string sync_stage = 24;
+  uint64 retry_after_unix = 25;
 }
 
 message MapCatalogResponse {
@@ -1179,6 +1195,7 @@ message TaskExecutionDeleteResponse {
 }
 
 message TaskTrajectoryRequest {
+  bool omit_archived_map = 9; // continuation pages only
   // Prefer execution_id. If empty, task_id selects its latest execution.
   string execution_id = 1;
   string task_id = 2;
@@ -1415,6 +1432,7 @@ message ManualDriveControl {
   float max_speed_mps = 5;
   // Optional steering/differential speed ratio in (0, 1]. Zero keeps legacy behavior.
   float max_turn_speed_ratio = 6;
+  string expansion_segment_id = 7;
 }
 
 message ControlCommand {
@@ -1565,6 +1583,36 @@ enum MapDraftOperation {
   MAP_DRAFT_RESUME = 2;
   MAP_DRAFT_RESTART = 3;
   MAP_DRAFT_DISCARD = 4;
+}
+// S7. A stale/unknown operation never falls back to a map save or fresh scan.
+message MapExpansionRequest {
+  string request_id = 1;
+  string action = 2;
+  string map_id = 3;
+  string base_revision = 4;
+  string publication_id = 5;
+  uint64 map_session = 6;
+  string draft_id = 7;
+  uint32 revision = 8;
+  string segment_id = 9;
+  string candidate_id = 10;
+  bool inherit_layers = 11;
+  bool keep_crop = 12;
+}
+message MapExpansionResponse {
+  string request_id = 1;
+  ResultCode result = 2;
+  string message = 3;
+  MapExpansionRequest binding = 4;
+  string state = 5;
+  uint32 frames = 6;
+  uint32 segments = 7;
+  uint32 added_points = 8;
+  uint32 conflicts = 9;
+  uint64 free_mb = 10;
+  bytes preview_png = 11;
+  bool publishable = 12;
+  uint32 added_cells = 13;
 }
 message MapDraftRequest {
   string request_id = 1;

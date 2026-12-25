@@ -171,7 +171,7 @@ PB_BIND(sl_link_MapAlignmentResponse, sl_link_MapAlignmentResponse, AUTO)
 PB_BIND(sl_link_MapCatalogRequest, sl_link_MapCatalogRequest, AUTO)
 
 
-PB_BIND(sl_link_MapCatalogItem, sl_link_MapCatalogItem, AUTO)
+PB_BIND(sl_link_MapCatalogItem, sl_link_MapCatalogItem, 2)
 
 
 PB_BIND(sl_link_MapCatalogResponse, sl_link_MapCatalogResponse, AUTO)
@@ -334,6 +334,12 @@ PB_BIND(sl_link_DrawingDraftResponse, sl_link_DrawingDraftResponse, 2)
 
 
 PB_BIND(sl_link_MapDraftBinding, sl_link_MapDraftBinding, AUTO)
+
+
+PB_BIND(sl_link_MapExpansionRequest, sl_link_MapExpansionRequest, AUTO)
+
+
+PB_BIND(sl_link_MapExpansionResponse, sl_link_MapExpansionResponse, AUTO)
 
 
 PB_BIND(sl_link_MapDraftRequest, sl_link_MapDraftRequest, AUTO)

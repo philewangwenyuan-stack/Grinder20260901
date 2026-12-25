@@ -46,6 +46,11 @@ super_lio_autosave: false                  # 自动保存地图，默认关闭�
 # Only /scan: reject Livox dust confidence 1/2; keep 0 and reserved 3.
 # LIO mapping/localization points are unchanged. Restart the mode after changes.
 super_lio_scan_filter_livox_dust: true
+# Read-only S6 sampling on managed relocation, no change to localization or motion gates.
+super_lio_expansion_validation: false
+# Controlled S7 rollout only after fixed-frame site qualification.
+super_lio_expansion_sessions: false
+super_lio_expansion_publication: false
 
 # Optional internal wheel observations. Enable only after replay/calibration.
 super_lio_wheel_fusion_mapping_enabled: false        # 建图模式下是否融合轮速

@@ -623,7 +623,7 @@ void SuperLIOReLoc::process(){
 
   Observe();
 
-  if(g_update_map){
+  if (g_update_map && !sample_enabled_) {
     static int __update_delay = 10;
     if(__update_delay > 0){
       __update_delay--;
@@ -945,6 +945,41 @@ void SuperLIOReLoc::Output(){
   }
   diagnostics.status.push_back(registration);
   pub_registration_diag_.publish(diagnostics);
+  // The deskewed scan is in the IMU frame at scan end. Never use /lio/odom
+  // (base_link) as its transform. This tap cannot feed the ESKF or the IVox.
+  if (sample_enabled_ && !g_update_map && sample_cloud_.getNumSubscribers() &&
+      sample_info_.getNumSubscribers() && !ds_undistort_->empty() &&
+      (state.timestamp < sample_time_ || state.timestamp - sample_time_ >= 0.18)) {
+    sample_time_ = state.timestamp;
+    const auto transform = [&](const auto& rotation, const auto& position) {
+      std::ostringstream out;
+      out << std::setprecision(std::numeric_limits<double>::max_digits10);
+      for (int row = 0; row < 3; ++row) {
+        for (int col = 0; col < 3; ++col) out << rotation(row, col) << ' ';
+        out << position[row] << ' ';
+      }
+      return out.str();
+    };
+    add_value("map_from_imu", transform(state.R.R_, state.p));
+    add_value("imu_from_lidar", transform(g_lidar_imu.R_, g_lidar_imu.t_));
+    add_value("imu_from_base", transform(g_imu_base.R_, g_imu_base.t_));
+    add_value("base_only", "true");
+    add_value("sample_sequence", std::to_string(++sample_sequence_));
+    diagnostics.status.front() = registration;
+    diagnostics.header.frame_id = "lio_imu";
+    pcl::PointCloud<pcl::PointXYZ> sampled;
+    const size_t stride = (ds_undistort_->size() + 8191) / 8192;
+    sampled.points.reserve(8192);
+    for (size_t i = 0; i < ds_undistort_->size(); i += stride) {
+      const auto& pt = ds_undistort_->points[i];
+      sampled.push_back(pcl::PointXYZ(pt.x, pt.y, pt.z));
+    }
+    sensor_msgs::PointCloud2 cloud;
+    pcl::toROSMsg(sampled, cloud);
+    cloud.header = diagnostics.header;
+    sample_info_.publish(diagnostics);
+    sample_cloud_.publish(cloud);
+  }
   flg_re_path_ = false;
 
   Eigen::Matrix4f transformation = Eigen::Matrix4f::Identity();

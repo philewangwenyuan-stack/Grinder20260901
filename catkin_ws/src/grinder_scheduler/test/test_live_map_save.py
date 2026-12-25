@@ -20,7 +20,11 @@ if PYTHON_SDK not in sys.path:
     sys.path.insert(0, PYTHON_SDK)
 
 
+_original_modules = {}
+
+
 def _stub_module(name, **symbols):
+    _original_modules.setdefault(name, sys.modules.get(name))
     module = types.ModuleType(name)
     for symbol_name, value in symbols.items():
         setattr(module, symbol_name, value)
@@ -82,7 +86,6 @@ _stub_module(
 )
 _stub_module("grinder_scheduler.ros_data_bridge", RosDataBridge=_Dummy)
 _stub_module("grinder_scheduler.local_rtsp_server", LocalRtspStreamServer=_Dummy)
-_stub_module("grinder_scheduler.map_service", MapService=_Dummy)
 _stub_module("grinder_scheduler.media_streamer", FFmpegMediaStreamer=_Dummy)
 _stub_module("grinder_scheduler.planner_adapter", PlannerAdapter=_Dummy)
 _stub_module(
@@ -97,6 +100,14 @@ from grinder_scheduler import scheduler_node as scheduler_module  # noqa: E402
 
 
 SchedulerNode = scheduler_module.SchedulerNode
+
+# Scope generated-message stand-ins to this import. In particular, subsequent
+# grid/transport tests must see the real map service and ROS messages.
+for _name, _original in _original_modules.items():
+    if _original is None:
+        sys.modules.pop(_name, None)
+    else:
+        sys.modules[_name] = _original
 
 
 def _node(map_root=""):
@@ -120,7 +131,7 @@ class MapActivationTest(unittest.TestCase):
         for filename in ASSET_FILES:
             with open(os.path.join(tmp.name, filename), "wb") as handle:
                 handle.write(b"POINTS 1\nDATA ascii\n0 0 0\n" if filename.endswith(".pcd")
-                             else b"image: map.pgm\n" if filename.endswith(".yaml") else b"grid")
+                             else b"image: map.pgm\nresolution: 0.05\norigin: [0, 0, 0]\n" if filename.endswith(".yaml") else b"grid")
         self.rev = compute_map_asset_revision(tmp.name)
         node._map_registry["m"] = {"map_id": "m", "map_revision": self.rev, "bundle_dir": tmp.name}
         node._map_session = 1
@@ -158,6 +169,25 @@ class MapActivationTest(unittest.TestCase):
         self.status.state = "READY"
         self.node._localization_status_at = time.monotonic()
         self.node._localization_status = dict(ready=True, state="READY", map_id="m", map_revision=self.rev)
+
+    def test_validation_telemetry_is_scoped_and_does_not_grant_ready(self):
+        node = self.node
+        snapshot = dict(map_id="m", map_revision=self.rev)
+        node._expansion_status_callback(SimpleNamespace(data=json.dumps(dict(
+            snapshot, state="recording", frames=8, reason=""))))
+        report = pb.DeviceStatusReport()
+        node._report_expansion(report, dict(snapshot, map_id="other"), True)
+        self.assertFalse(report.expansion_state)
+        node._report_expansion(report, snapshot, False)
+        self.assertEqual("failed", report.expansion_state)
+        self.assertFalse(report.localization_ready)
+        node._report_expansion(report, snapshot, True)
+        self.assertEqual(8, report.expansion_keyframes)
+        self.assertEqual("offline_only", report.expansion_candidate)
+        node._expansion_sample = (-10., node._expansion_sample[1])
+        expired = pb.DeviceStatusReport()
+        node._report_expansion(expired, snapshot, True)
+        self.assertFalse(expired.expansion_state)
 
     def test_reuse_converging_ready_and_legacy_import(self):
         node = self.node

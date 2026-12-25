@@ -34,6 +34,7 @@
   <build_export_depend>std_srvs</build_export_depend>
   <build_export_depend>super_lio</build_export_depend>
 
+  <exec_depend>message_filters</exec_depend>
   <exec_depend>cv_bridge</exec_depend>
   <exec_depend>cloud_to_occupancy_grid</exec_depend>
   <exec_depend>actionlib_msgs</exec_depend>
@@ -48,6 +49,8 @@
   <exec_depend>python3-paho-mqtt</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
   <exec_depend>python3-serial</exec_depend>
   <exec_depend>python3-opencv</exec_depend>
   <exec_depend>rospy</exec_depend>

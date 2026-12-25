@@ -610,3 +610,17 @@ mqtt_offline_will_enabled: true
 7. 如果使用 URL，需要确认平台 HTTP 文件上传接口、鉴权方式和返回 URL 格式。
 8. 平台是否支持 JSON 字符串形式的数组/对象字段，例如 `taskResultRegions`。
 9. QoS 和 retain 是否有平台侧限制。
+
+## S5 地图发布字段对照
+
+地图发布开关开启且有匹配清单时沿用周期状态通道。map/info 仍按需响应。
+
+| 字段 | 来源及约束 |
+| --- | --- |
+| publishSeq、publicationId | 设备、项目、地图身份下的本地发布序号和唯一编号 |
+| assetRevision、planningRevision | 本地四文件内容版本和已发布规划环境摘要。原 mapVersion 保持栅格编辑计数语义 |
+| localizationMapId、localizationMapRevision、localizationReady | 定位心跳中的实际地图、版本和就绪状态 |
+| executionId | 正在执行的记录编号，无活动执行时为空 |
+| mapSyncState、cloudAckSeq、cloudPublicationId | 本机传输进度与最后确认序号、编号。未确认时确认字段为空或零 |
+
+快照任务路径上报附带 executionId、planId、configRevision、publicationId、assetRevision、planningRevision。路径的 planningRevision 包含运行时规划参数和足迹。云端文件清单使用 exportManifestId 和 sha256 标明展示副本及实际传输的三个文件摘要。生产文件服务未提供已验证的提交回执，当前不会通过 MQTT 成功或单文件上传提升 cloudAckSeq。

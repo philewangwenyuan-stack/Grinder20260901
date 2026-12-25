@@ -1472,3 +1472,23 @@ MapRegionPointResponse.work_regions[].region.process（PolygonRegion字段10）�
 - `PathPointPlanRequest.snapshot`（13）携带 TaskPlanSnapshot v1。区域顺序即执行顺序，entry/exit 以字段存在性区分自动端点和坐标零值。request_id 是本次预览 ID。分片响应需同时匹配 map_id、task_id 和 request_id。
 - `TaskCommand` 的 START 携带 confirmed_plan_id（3）和唯一 start_operation_id（4）。相同三元组 task_id、plan_id、operation_id 重复提交只读取已受理记录。超时使用 TASK_CMD_QUERY_START（4）查询同一三元组。pending 或无法确认时不得自动重发启动。
 - `DeviceStatusReport` 39 至 44 提供停止执行、原任务、区域、遍次、方向及续作起点。显式续作以新 task_id 和原 parent_execution_id 重新请求预览。此字段不用于暂停恢复。断点无效时不得静默从头执行。
+
+### S5 版本和回放扩展
+
+目录契约 v1 保留原字段。MapCatalogItem 20～25 顺序为 sync_state、cloud_ack_seq、cloud_publication_id、sync_attempts、sync_stage、retry_after_unix（秒）。省略时按未知处理。local、unbound、queued、uploading、retry、uploaded、confirmed、conflict 分别表示仅本机、待绑定、待上传、上传中、待重试、已上传未确认、已确认、冲突。confirmed 必须同时匹配本地发布编号和序号。同步阶段可能对应同一张图尚未传完的早期版本。
+
+常规 MapCatalogRequest 不改变状态。仅用户要求重试时同时设置 retry_publication_id（2）和 retry_map_id（3），校验当前发布身份和失败状态后提前下次尝试时间，仍返回原目录响应。旧节点会忽略新增字段，APP 根据新响应刷新，不将查询成功视为上传成功。
+
+TaskTrajectoryRequest.omit_archived_map（9）默认 false。仅 execution_id 非空、start_index 大于零且显式指定此字段时省略底图。首包使用执行时归档的原图与坐标，不按同名地图回查。旧请求保留逐页带图行为。
+
+### S6 增量验证只读状态
+
+DeviceStatusReport 字段 45～49 依次为 expansion_state（recording、sealed、failed）、expansion_keyframes、expansion_reason、expansion_tracking（base_only）、expansion_candidate（offline_only）。空值表示无有效实验遥测。只在当前会话的定位地图 ID 和资产摘要一致时显示。采集心跳 1.5 秒、结束提示 15 秒过期。sealed 表示采集文件封存，不能据此判断候选有效、改变定位就绪、允许移动或发布地图。旧客户端忽略这些字段。
+
+### S7 续建会话
+
+数据通道 0x0540 / 0x0541 使用 MapExpansionRequest / MapExpansionResponse。握手 map_capabilities 新增掩码 8（采集）、16（持久草稿）、32（受控提交），均依赖原图会话。无脱离原图跟踪能力。未协商不得写入。独立草稿不调用旧地图重扫、覆盖或普通草稿命令。
+
+- query 首次按地图查询，后续使用响应 binding 原样回传，活跃时 6 秒内续约。start 绑定地图会话、原图资产摘要和父发布号。pause 封存，resume 重新锚定并开启独立段，stash 暂存，freeze 异步校验，discard 放弃。重连先查询。request_id 每次唯一，写入超时先查询，禁止盲重发。
+- publish 必须携带 review 返回的 candidate_id、草稿及修订、采集段标识、inherit_layers 和 keep_crop 确认。pending 只代表重启装载意图已落盘，随后从地图目录重新核对正式版本及云确认。preview_png 是独立完整对比图，不得送入普通地图流或定位。
+- 续建手控复用控制口 ManualDriveControl.expansion_segment_id 字段 7，仅接受活跃段。普通手控留空。松手、停止和急停保留原安全链路。

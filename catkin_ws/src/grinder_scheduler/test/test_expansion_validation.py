@@ -1,0 +1,146 @@
+import json
+import queue
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+import yaml
+from scipy.spatial import cKDTree
+
+from grinder_scheduler.expansion_assets import Cloud, extend_grid
+from grinder_scheduler.expansion_record import append, check_frame, checkpoint, enqueue, ready
+from grinder_scheduler.expansion_replay import check_alias, match, run
+from grinder_scheduler.map_asset_revision import compute_map_asset_revision
+
+
+def meta(x, seq=2):
+    identity = "1 0 0 0 0 1 0 0 0 0 1 0"
+    return dict(sample_sequence=str(seq), base_only="true", kf_updates_finite="true", converged="true",
+                inlier_ratio=".8", valid_correspondences="90", fitness_m2=".002",
+                imu_from_lidar=identity, imu_from_base=identity,
+                map_from_imu="1 0 0 %s 0 1 0 0 0 0 1 0" % x)
+
+
+class Validation(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base, self.capture, self.out = [Path(tmp.name)/n for n in ("base", "capture", "out")]
+        self.base.mkdir()
+        self.capture.mkdir()
+        rng = np.random.RandomState(20)
+        self.points = rng.uniform([0, 0, .1], [6, 6, .5], (150, 3)).astype("f4")
+        self.novel = rng.uniform([-4, -4, .1], [-1, -1, .5], (100, 3)).astype("f4")
+        for name in ("loc", "plan"):
+            pts = self.points if name == "loc" else self.points[::-1]
+            (self.base/(name+"_map.pcd")).write_bytes(
+                b"FIELDS x y z\nSIZE 4 4 4\nTYPE F F F\nCOUNT 1 1 1\nWIDTH 150\nHEIGHT 1\n"
+                b"POINTS 150\nDATA binary\n" + pts.tobytes())
+        (self.base/"map.yaml").write_text("image: map.pgm\nresolution: 0.1\norigin: [0,0,0]\n")
+        cv2.imwrite(str(self.base/"map.pgm"), np.arange(100, dtype="uint8").reshape(10, 10))
+        self.session = dict(map_id="m", map_revision=compute_map_asset_revision(self.base),
+                            frames=[], state="recording", schema=1, reason="", publication="v1")
+
+    def record(self, end=0):
+        for i, x in enumerate([0, .15, .3, .5, .7, .5, .3, .15, end]):
+            cloud = np.vstack((self.points, self.novel, [[-8-i, 0, .1]]))-[x, 0, 0]
+            append(self.capture, self.session, (i+1)*200000000, meta(x+.015, i+1), cloud.astype("f4"))
+        self.session["state"] = "sealed"
+        checkpoint(self.capture, self.session)
+
+    def test_fixed_parent_and_revisit(self):
+        self.record()
+        report = run(self.base, self.capture, self.out,
+                     [dict(frame=0, imu_xyz=[2, 1, .3], map_xyz=[2, 1, .3])])
+        before, after = report["controls"]["max_m"]
+        self.assertAlmostEqual(.015, before)
+        self.assertLess(after, .005)
+        self.assertEqual("review_only", report["state"])
+        self.assertFalse(report["publishable"])
+        self.assertEqual({}, report["frames"][0]["delta"])
+        self.assertGreater(report["frames"][1]["delta"]["matches"], 60)
+        self.assertLess(report["frames"][0]["verified"]["rms"], .005)
+        self.assertEqual(compute_map_asset_revision(self.base), self.session["map_revision"])
+        for name in ("loc", "plan"):
+            original = Cloud(self.base/(name+"_map.pcd"))
+            preview = Cloud(self.out/("preview_"+name+".pcd"))
+            self.assertEqual(original.rows.tobytes(), preview.rows[:150].tobytes())
+            self.assertGreater(preview.points[:, 0].min(), -5)
+        self.assertFalse((self.out/"map.yaml").exists())
+
+    def test_rotated_negative_and_unknown(self):
+        (self.base/"map.yaml").write_text("resolution: 0.1\norigin: [1,2,1.5707963267948966]\n")
+        self.out.mkdir()
+        grid = extend_grid(self.base, self.out, np.array([[1.25, 1.85, .1]]))
+        self.assertEqual(grid["offset"], [2, 3])
+        spec = yaml.safe_load((self.out/"preview.yaml").read_bytes())
+        np.testing.assert_allclose(spec["origin"], [1.3, 1.8, np.pi/2])
+        image = cv2.imread(str(self.out/"preview.pgm"), 0)
+        np.testing.assert_array_equal(image[:10, 2:], np.arange(100).reshape(10, 10))
+        self.assertEqual(205, image[-1, 1])
+        self.assertEqual(0, image[-1, 0])
+
+    def test_time_quality_and_overload(self):
+        pending = queue.Queue(1)
+        faults = []
+        enqueue(pending, None, None, faults.append)
+        enqueue(pending, None, None, faults.append)
+        self.assertEqual(["overload"], faults)
+        old = dict(stamp_ns=100, meta=meta(0, 1))
+        with self.assertRaisesRegex(ValueError, "sample_gap"):
+            check_frame(old, 101, meta(0, 3))
+        for stamp, data in [(99, meta(0)), (1000000000, meta(0)), (101, meta(3)),
+                            (101, dict(meta(0), base_only="false")),
+                            (101, dict(meta(0), imu_from_base=meta(1)["map_from_imu"]))]:
+            with self.assertRaises(ValueError):
+                check_frame(old, stamp, data)
+        status = dict(self.session, state="READY", ready="true", quality_valid="true")
+        self.assertTrue(ready(status, self.session, .1))
+        self.assertFalse(ready(status, self.session, .6))
+        self.assertFalse(ready(dict(status, map_revision="other"), self.session, .1))
+        with patch("grinder_scheduler.expansion_record.shutil.disk_usage") as disk:
+            disk.return_value.free = 0
+            with self.assertRaisesRegex(ValueError, "disk_low"):
+                append(self.capture, self.session, 100, meta(0), self.points)
+        self.assertEqual([], self.session["frames"])
+
+    def test_no_self_or_ambiguous_match(self):
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            check_alias(cKDTree(np.vstack((self.points, self.points+[7, 0, 0]))), self.points)
+        line = np.column_stack([np.arange(50), np.zeros((50, 2))])
+        with self.assertRaisesRegex(ValueError, "degenerate"):
+            match(cKDTree(line), line, np.zeros(2), {})
+
+    def test_parent_change_or_unsealed_session_never_creates_preview(self):
+        self.record()
+        (self.base/"map.yaml").write_text("resolution: 0.2")
+        with self.assertRaisesRegex(ValueError, "parent_changed"):
+            run(self.base, self.capture, self.out)
+        self.assertEqual(["report.json"], [item.name for item in self.out.iterdir()])
+
+    def test_conflicting_free_cell_is_preserved(self):
+        cv2.imwrite(str(self.base/"map.pgm"), np.full((10, 10), 254, dtype=np.uint8))
+        self.out.mkdir()
+        result = extend_grid(self.base, self.out, np.array([[.2, .2, .2]]))
+        self.assertEqual(1, result["conflicts"])
+        self.assertTrue(np.all(cv2.imread(str(self.out/"preview.pgm"), 0) == 254))
+
+    def test_incomplete_and_corrupt(self):
+        checkpoint(self.capture, self.session)
+        with self.assertRaisesRegex(ValueError, "unsealed"):
+            run(self.base, self.capture, self.out)
+        self.record()
+        (self.capture/"000000.npy").write_bytes(b"broken")
+        with self.assertRaisesRegex(ValueError, "frame_checksum"):
+            run(self.base, self.capture, self.out.parent/"out2")
+        self.assertEqual("failed", json.loads((self.out/"report.json").read_bytes())["state"])
+
+    def test_no_return(self):
+        self.record(.35)
+        self.session["frames"] = self.session["frames"][:7]
+        checkpoint(self.capture, self.session)
+        with self.assertRaisesRegex(ValueError, "missing_revisit"):
+            run(self.base, self.capture, self.out)

@@ -9,7 +9,8 @@ from grinder_scheduler.map_asset_revision import get_or_compute_map_asset_revisi
 
 def busy(node):
     state = getattr(node, "state", None)
-    return (getattr(node, "_exec_active", False) or
+    return (getattr(getattr(node, "_expansion", None), "occupied", False) or
+            getattr(node, "_exec_active", False) or
             getattr(state, "value", state) in ("RUNNING", "PAUSED", "PLANNING") or
             getattr(node, "_manual_command_active", False))
 
@@ -24,14 +25,17 @@ def exclusive(name, request_type=None):
                 return method(self, payload, *args, **kwargs)
             pb = self.sl_link_server.pb
             request = getattr(pb, request_type or name + "Request").FromString(payload)
-            if ((name == "SettingsWrite" and not request.HasField("process"))
+            if ((name == "SettingsWrite" and not request.HasField("process") and not request.HasField("chassis"))
                     or (name == "TaskCommand" and request.command not in (pb.TASK_CMD_START, pb.TASK_CMD_RESUME))
                     or (name == "MapDraft" and request.operation == pb.MAP_DRAFT_QUERY)
                     or (name == "DrawingDraft" and request.operation == pb.DRAWING_CAPABILITIES)):
                 return method(self, payload, *args, **kwargs)
             acquired = lock.acquire(False)
             try:
-                if acquired and (name == "TaskCommand" or not busy(self)):
+                trial = getattr(self, "_map_trial", None)
+                if acquired and (not trial or (name == "RadarRelocalization" and not trial.reason)) and not getattr(getattr(self, "_expansion", None), "occupied", False) and (
+                        name == "TaskCommand" or not busy(self) or
+                        (name == "SettingsWrite" and not request.HasField("process"))):
                     return method(self, payload, *args, **kwargs)
                 response = getattr(pb, name + "Response")(result=pb.RESULT_BUSY, message="设备忙，请稍后重试")
                 for field in ("request_id", "task_id", "map_id", "mode", "enabled", "map_kind", "operation"):
@@ -75,11 +79,23 @@ def activate(node, map_id, reason, expected="", operation="", session=0):
         validate_pcd(os.path.join(bundle, filename))
     validate_grid(os.path.join(bundle, "map.yaml"), os.path.join(bundle, "map.pgm"))
     revision = get_or_compute_map_asset_revision(bundle)
+    publications = getattr(node,"_map_publications",None)
+    if publications and publications.enabled:
+        from .map_publications import verify_working_copy
+        verify_working_copy(node, map_id, revision, record)
     if ((record.get("map_revision") and record["map_revision"] != revision) or
             (expected and expected != revision)):
         raise ValueError("地图版本已变化，请刷新地图目录")
-    node._ensure_super_lio_proxies()
-    status = node._super_lio_status_proxy()
+    from grinder_scheduler.map_trial import arm
+    try:
+        node._ensure_super_lio_proxies()
+        status = node._super_lio_status_proxy()
+    except Exception:
+        if not operation or session == node._map_session:
+            arm(node, map_id, revision)
+            if getattr(node, "_map_trial", None):
+                node._map_trial.reject("定位服务未响应")
+        raise
     if status.state in ("MAPPING", "SAVING", "STARTING", "STOPPING"):
         raise RuntimeError("建图或模式切换尚未结束")
     same = (status.active_map_id == map_id and status.active_map_revision == revision
@@ -93,6 +109,7 @@ def activate(node, map_id, reason, expected="", operation="", session=0):
     result = dict(map_id=map_id, map_name=record.get("name", ""), map_revision=revision,
                   bundle_dir=bundle, relocalization_accepted=True, import_skipped=selected)
     if selected and not getattr(node, "_navigation_refresh_pending", False):
+        arm(node, map_id, revision)
         if operation:
             node._last_activation_id = operation
         return result
@@ -103,6 +120,7 @@ def activate(node, map_id, reason, expected="", operation="", session=0):
             raise RuntimeError("手控未结束")
         node._map_switching = True
     try:
+        arm(node, map_id, revision)
         if not selected:
             new_session(node)
             node._last_activation_id = operation
@@ -126,5 +144,9 @@ def activate(node, map_id, reason, expected="", operation="", session=0):
         node._navigation_refresh_pending = False
         node._last_activation_id = operation
         return result
+    except Exception:
+        if getattr(node, "_map_trial", None):
+            node._map_trial.reject("新图定位启动或导航刷新失败")
+        raise
     finally:
         node._map_switching = False

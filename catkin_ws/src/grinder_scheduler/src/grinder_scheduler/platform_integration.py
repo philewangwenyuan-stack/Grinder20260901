@@ -86,6 +86,7 @@ class PlatformFileSync:
         self._thread = None
         self._lock = threading.Lock()
         self._operation_lock = threading.Lock()
+        self.publications = None
         self._map_job_generations = {}
         self._map_delete_retry_sec = max(1.0, float(map_delete_retry_sec))
         self._map_delete_retry_max_sec = max(
@@ -102,7 +103,11 @@ class PlatformFileSync:
             rospy.logwarn("Platform file sync disabled: platform username/password is empty")
             self.enabled = False
             return
-        self._load_pending_delete_jobs()
+        if not self.publications:
+            self._load_pending_delete_jobs()
+        else:
+            # Legacy jobs delete maps/<id> recursively. Never replay them in versioned mode.
+            self.publications.sync_enabled = True
         self._thread = threading.Thread(target=self._worker, name="grinder-file-sync", daemon=True)
         self._thread.start()
 
@@ -756,18 +761,49 @@ class PlatformFileSync:
             "map_info.json": json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
         }
         map_parts = [self.remote_root_name, "maps", job["map_id"]]
+        publication = job.get("publication")
+        if publication:
+            if self.get_project_id() != publication["projectId"]:
+                raise RuntimeError("publication project mismatch")
+            import hashlib
+            identity = json.dumps([publication[k] for k in ("projectId","deviceId","mapId")]).encode()
+            map_parts = [self.remote_root_name,"map_versions",hashlib.sha256(identity).hexdigest(),
+                         publication["publicationId"]]
         folder_id = self._ensure_folder_path(map_parts)
+        checkpoint = job.get("checkpoint")
+        if publication:
+            # Hash the actual export, including the rewritten YAML, not the local bundle.
+            manifest["sha256"] = {}
+            for source in ("loc_map.pcd","map.pgm","map.yaml"):
+                digest = hashlib.sha256()
+                if source in cloud_data:
+                    digest.update(cloud_data[source])
+                else:
+                    with open(os.path.join(local_dir,source),"rb") as stream:
+                        for block in iter(lambda: stream.read(65536), b""):
+                            digest.update(block)
+                manifest["sha256"][names[source]] = digest.hexdigest()
+            cloud_data["map_info.json"] = json.dumps(manifest,ensure_ascii=False,sort_keys=True).encode()
         for name, remote_name in names.items():
+            if publication and self.get_project_id() != publication["projectId"]:
+                raise RuntimeError("publication project changed during upload")
+            if checkpoint:
+                digest = (hashlib.sha256(cloud_data[name]).hexdigest() if name in cloud_data
+                          else manifest["sha256"][remote_name])
+                signature = [str(folder_id),remote_name,digest]
+                if checkpoint(name,signature):
+                    continue
             self._multipart_upload(
                 os.path.join(local_dir, name), folder_id,
                 filename=remote_name, file_data=cloud_data.get(name),
             )
+            if checkpoint:
+                checkpoint(name,signature,completed=True)
         uploaded = len(names)
         rospy.loginfo(
-            "Super-LIO map bundle uploaded: project_id=%s remote=%s/maps/%s files=%d",
+            "Super-LIO map bundle uploaded: project_id=%s remote=%s files=%d",
             self.project_id,
-            self.remote_root_name,
-            job["map_id"],
+            "/".join(map_parts),
             uploaded,
         )
 
@@ -776,6 +812,16 @@ class PlatformFileSync:
             self._authenticate()
         except Exception as exc:
             rospy.logwarn("Platform startup authentication failed; retry on map upload: %s", exc)
+        if self.publications:
+            while not self._stop_event.is_set():
+                try:
+                    if not self.get_project_id() or not self._file_token:
+                        self._authenticate()
+                    self.publications.pump(self)
+                except Exception as exc:
+                    rospy.logwarn("Publication sync unavailable: %s",exc)
+                self._stop_event.wait(5.0)
+            return
         while not self._stop_event.is_set():
             pending_delete = self._claim_pending_delete_job()
             if pending_delete is not None:

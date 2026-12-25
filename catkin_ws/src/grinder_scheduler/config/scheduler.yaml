@@ -414,3 +414,5 @@ planning_cache_max_bytes: 134217728
 map_activation_enabled: true
 # Opt in only after paired APP/board verification, never downgrade snapshots to map edits.
 task_snapshots_enabled: false
+# Requires stable mqtt_dev_code. Enable only with a dedicated versioned platform directory.
+map_publications_enabled: false

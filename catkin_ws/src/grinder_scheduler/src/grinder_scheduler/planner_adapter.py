@@ -159,6 +159,8 @@ class PlannerAdapter:
             map_info,
             getattr(task_config, "obstacle_regions", []),
         )
+        # Legacy tasks may apply erase polygons again after MapService composition.
+        grid_map[np.asarray(composed_grid) < 0] = 1
         # Crop is the final planning boundary and must not be reopened by an erase region.
         self._apply_crop_region_to_grid_map(grid_map, map_info, getattr(task_config, "crop_region", {}))
         rospy.loginfo(

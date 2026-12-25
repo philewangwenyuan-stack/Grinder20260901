@@ -74,6 +74,7 @@ from grinder_scheduler.media_streamer import FFmpegMediaStreamer
 from grinder_scheduler.map_catalog_response import fill_map_catalog_response
 from grinder_scheduler import task_snapshot
 from grinder_scheduler.map_activation import activate, exclusive, new_session
+from grinder_scheduler import map_expansion
 from grinder_scheduler.map_publications import MapPublicationStore
 from grinder_scheduler.map_asset_revision import get_or_compute_map_asset_revision
 from grinder_scheduler.models import (
@@ -322,6 +323,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self.last_chassis_status = None
         self._chassis_status_received_monotonic = None
         self.last_wheel_speed_state = None
+        self._expansion_wheels = map_expansion.WheelEvidence()
         self._wheel_speed_state_lock = threading.Lock()
         self._wheel_odom_lock = threading.Lock()
         self._wheel_odom_topic = str(
@@ -497,6 +499,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._map_mode_delete_lock = threading.RLock()
         new_session(self)
         self._map_switching = False
+        self._map_trial = None
         self._navigation_refresh_pending = False
         self._max_chassis_run_speed = max(
             0.01,
@@ -751,6 +754,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._map_publications = MapPublicationStore(
             self._persist_state_dir, rospy.get_param("~platform_project_id", ""),
             rospy.get_param("~mqtt_dev_code", ""))
+        self._map_publications.enabled = bool(rospy.get_param("~map_publications_enabled", False))
+        if self._map_publications.enabled and not (self._persist_state_enabled and self._map_publications.device):
+            raise ValueError("map_publications_enabled requires persist_state_enabled and mqtt_dev_code")
         self._map_activation_enabled = bool(rospy.get_param("~map_activation_enabled", True))
         self._task_snapshots_enabled = (self._persist_state_enabled and self._map_activation_enabled and
                                         bool(self._map_publications.device) and
@@ -890,6 +896,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         # State loading may rebuild an offline MapService and query the bridge.
         # The bridge must therefore exist before persisted state is restored.
+        if self._persist_state_enabled:
+            from grinder_scheduler.map_restore import recover
+            recover(self._map_publications,self._super_lio_map_root)
+            from grinder_scheduler.map_trial import resume_interrupted
+            resume_interrupted(self)
         self._load_local_state()
         self._work_time_statistics = WorkTimeStatistics(
             os.path.join(self._persist_state_dir, "work_time_statistics.json"),
@@ -1010,6 +1021,19 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "/super_lio/localization_status", DiagnosticArray,
             self._localization_status_callback, queue_size=1,
         )
+        self._expansion = None
+        if (self._map_activation_enabled and self._map_publications.enabled
+                and rospy.get_param("~super_lio_expansion_validation", False) is True
+                and rospy.get_param("~super_lio_expansion_sessions", False) is True):
+            self._expansion = map_expansion.Expansion(self,
+                rospy.get_param("~super_lio_expansion_publication", False) is True)
+            threading.Thread(target=self._expansion_watch, daemon=True).start()
+        if self._map_publications.enabled:
+            threading.Thread(target=self._trial_watch, daemon=True).start()
+        self._expansion_sample = None
+        if rospy.get_param("~super_lio_expansion_validation", False) is True:
+            rospy.Subscriber("/super_lio/validation/status", String,
+                             self._expansion_status_callback, queue_size=1)
         self._localization_watchdog_timer = rospy.Timer(
             rospy.Duration(0.1), self._localization_watchdog_tick
         )
@@ -1060,7 +1084,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 "pending_remote_map_deletes.json",
             ),
         )
+        if self._map_publications.enabled:
+            self.platform_file_sync.publications = self._map_publications
         self.platform_file_sync.start()
+        self._map_publications.sync_enabled = self.platform_file_sync.enabled
 
         mqtt_username = str(rospy.get_param("~mqtt_username", "") or "").strip()
         mqtt_password = str(rospy.get_param("~mqtt_password", "") or "").strip()
@@ -2720,15 +2747,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         return yaml_path, image_path
 
     def _load_raw_grid_yaml(self, yaml_path):
-        data = {}
-        with open(yaml_path, "r", encoding="utf-8") as handle:
-            for raw_line in handle:
-                line = raw_line.strip()
-                if not line or line.startswith("#") or ":" not in line:
-                    continue
-                key, value = line.split(":", 1)
-                data[key.strip()] = value.strip()
-        return data
+        from grinder_scheduler.map_grid_utils import read_grid_yaml
+        return read_grid_yaml(yaml_path)
 
     def _get_map_payload_builder(self):
         # __new__-based offline fixtures do not run node initialization.
@@ -3202,6 +3222,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     def _navigation_preflight(self):
         try:
+            if getattr(self, "_map_publications", None) is not None:
+                from grinder_scheduler.map_publications import verify_working_copy
+                mid = self._current_map_id()
+                if not self._is_live_map_id(mid):
+                    record = self._find_recorded_map_by_id(mid) or {}
+                    verify_working_copy(self, mid, record.get("map_revision"), record)
             info = self.map_service.get_map_info()
             grid = self.map_service.compose_map()
             planned = getattr(self.current_path, "navigation_identity", None)
@@ -3219,6 +3245,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 raise ValueError("导航地图加载失败或内容不一致")
             if self._action_goal_pub is not None and not self._action_goal_pub.get_num_connections():
                 raise ValueError("导航目标服务未连接")
+            if getattr(self, "_map_publications", None) is not None and not self._is_live_map_id(mid):
+                from grinder_scheduler.map_publications import confirm_installation
+                confirm_installation(self, mid, record.get("map_revision"))
             self._record_field_event("navigation_map_verified", **planned)
             return ""
         except Exception as exc:
@@ -3425,7 +3454,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return (0, 0, 0, 0)
 
     def _save_map_overlay_state_for_map(self, map_id, allow_empty_overwrite=False):
-        if not self._persist_state_enabled:
+        if not self._persist_state_enabled or getattr(getattr(self, "_map_trial", None), "reason", ""):
             return
         try:
             target_dir = self._map_state_dir(map_id)
@@ -3516,7 +3545,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         return False
 
     def _save_local_state(self, allow_empty_saved_map_overlay=False):
-        if not self._persist_state_enabled:
+        if not self._persist_state_enabled or getattr(getattr(self, "_map_trial", None), "reason", ""):
             return
         try:
             os.makedirs(self._persist_state_dir, exist_ok=True)
@@ -3774,7 +3803,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             rospy.logwarn("Failed to load scheduler local state: %s", exc)
 
     def _save_map_registry_state(self):
-        if not self._persist_state_enabled:
+        if not self._persist_state_enabled or getattr(getattr(self, "_map_trial", None), "reason", ""):
             return
         try:
             removed_live_ids = self._purge_live_map_registry_entries()
@@ -4066,6 +4095,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _wheel_speed_state_callback(self, msg):
         with self._wheel_speed_state_lock:
             self.last_wheel_speed_state = msg
+            if getattr(self, "_expansion", None) is not None or getattr(self, "_map_trial", None):
+                self._expansion_wheels.observe(msg, time.monotonic(), rospy.Time.now().to_sec())
         transition = getattr(self, "_manual_drive_transition", None)
         if transition is not None:
             try:
@@ -4171,6 +4202,85 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         with self._collision_imminent_lock:
             return bool(self._collision_imminent_active)
 
+    def _stop_expansion_drive(self):
+        self._motion.invalidate()
+        with self._motion.lock:
+            wheel = WheelSpeedCommand()
+            wheel.left_wheel_speed = wheel.right_wheel_speed = 0
+            self.wheel_cmd_pub.publish(wheel)
+            self.disc_enable_pub.publish(Bool(data=False))
+            self._manual_command_active = False
+            self._manual_last_left_cmd = self._manual_last_right_cmd = 0
+            transition = getattr(self, "_manual_drive_transition", None)
+            if transition is not None:
+                transition.reset()
+
+    def _trial_watch(self):
+        while not rospy.is_shutdown():
+            time.sleep(.2)
+            if self._map_trial is None:
+                continue
+            try:
+                with self._map_mode_delete_lock:
+                    if self._map_trial:
+                        self._map_trial.tick(self)
+            except Exception as error:
+                rospy.logerr_throttle(3., "Map verification locked: %s", error)
+                time.sleep(1.)
+
+    def _expansion_watch(self):
+        while not rospy.is_shutdown():
+            time.sleep(.2)
+            try:
+                self._expansion.tick()
+            except Exception as error:
+                map_expansion.cancel(self)
+                self._stop_expansion_drive()
+                rospy.logerr_throttle(5., "Expansion stopped: %s", error)
+
+    def handle_map_expansion_request(self, payload):
+        pb = self.sl_link_server.pb
+        req = pb.MapExpansionRequest.FromString(payload)
+        if not getattr(self, "_expansion", None):
+            response = pb.MapExpansionResponse(request_id=req.request_id,
+                result=pb.RESULT_FAILED, message="未开放续建验证")
+        else:
+            with self._map_mode_delete_lock:
+                if self._map_trial:
+                    response = pb.MapExpansionResponse(request_id=req.request_id,
+                        result=pb.RESULT_BUSY, message="新图核验或回退中")
+                else:
+                    response = self._expansion.handle(req, pb)
+        return response.SerializeToString(), pb.MSG_ID_MAP_EXPANSION_RESPONSE, pb.COMP_SCHEDULER
+
+    def _expansion_status_callback(self, message):
+        # Display telemetry only. Never mutate localization, activation or task gates.
+        try:
+            data = json.loads(message.data[:1024])
+            if (isinstance(data, dict) and data.get("state") in ("recording", "failed", "sealed")
+                    and type(data.get("frames")) is int and 0 <= data["frames"] <= 600
+                    and isinstance(data.get("reason"), str)):
+                self._expansion_sample = (time.monotonic(), data)
+        except (ValueError, RecursionError):
+            return
+
+    def _report_expansion(self, report, snapshot, ready):
+        sample = getattr(self, "_expansion_sample", None)
+        if not sample or not hasattr(report, "expansion_state"):
+            return
+        received, data = sample
+        running = data["state"] == "recording"
+        if (time.monotonic() - received > (1.5 if running else 15) or
+                not all(snapshot.get(k) and snapshot[k] == data.get(k)
+                        for k in ("map_id", "map_revision"))):
+            return
+        report.expansion_state = "failed" if running and not ready else data["state"]
+        report.expansion_keyframes = data["frames"]
+        report.expansion_tracking = "base_only"
+        report.expansion_reason = ("base_lost" if running and not ready else
+                                   data["reason"][:48].encode("ascii", "ignore").decode())
+        report.expansion_candidate = "offline_only"
+
     def _localization_status_callback(self, message):
         for status in message.status:
             if str(status.name).strip("/") != "super_lio_localization":
@@ -4178,6 +4288,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             values = {str(item.key): str(item.value) for item in status.values}
             snapshot = {
                 "ready": values.get("ready") == "true" and int(status.level) == 0,
+                "quality_valid": values.get("quality_valid") == "true",
                 "state": values.get("state", ""),
                 "map_id": values.get("map_id", ""),
                 "map_revision": values.get("map_revision", ""),
@@ -4844,7 +4955,15 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         return cropped
 
     def _handle_plan_now(self, _req):
-        success = self._plan_current_task()
+        from grinder_scheduler.map_activation import busy
+        if not self._map_mode_delete_lock.acquire(False):
+            return TriggerResponse(success=False, message="地图操作中，不能重新规划")
+        try:
+            if busy(self) or self._map_switching or getattr(self, "_map_trial", None):
+                return TriggerResponse(success=False, message="设备忙，不能重新规划")
+            success = self._plan_current_task()
+        finally:
+            self._map_mode_delete_lock.release()
         if success and self.current_path is not None:
             return TriggerResponse(
                 success=True,
@@ -5915,6 +6034,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return "", ""
 
     def _queue_saved_map_upload(self, map_id, map_name):
+        if getattr(getattr(self, "_map_publications", None), "enabled", False):
+            return False  # Only export after the outer save has committed CAD and drafts.
         target_map_id = str(map_id or "").strip()
         if not target_map_id or self._is_editing_draft(target_map_id) or not self.platform_file_sync.enabled:
             return False
@@ -6201,6 +6322,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     @localization_arming
     @motion_action(cancel_result=(False, "Task start cancelled by stop/emergency"), replace=True)
     def _start_execution(self):
+        from grinder_scheduler import map_expansion
+        if map_expansion.active(self):
+            return False, "请先结束补扫"
         if getattr(self, "_exec_active", False) or self.state in (SchedulerState.RUNNING, SchedulerState.PAUSED):
             return False, "Task active; stop or resume the current task"
         if self._is_editing_draft(self._current_map_id()):
@@ -6369,6 +6493,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         }
         execution = getattr(self, "_snapshot_execution", None)
         if execution:
+            header.update(assetRevision=execution["binding"]["asset_revision"],
+                          publicationId=execution["binding"].get("publication_id",""),
+                          planningRevision=execution["binding"]["planning_revision"])
             header.update(executionId=execution["execution"],planId=execution["plan"],
                           configRevision=execution["config_revision"])
         points = tuple((p.get("x"), p.get("y"), p.get("path_type"), p.get("point_type"))
@@ -6434,6 +6561,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     @localization_arming
     @motion_action(cancel_result=(False, "Task resume cancelled by stop/emergency"), replace=True)
     def _resume_execution(self):
+        from grinder_scheduler import map_expansion
+        if map_expansion.active(self):
+            return False, "请先结束补扫"
         if self.state != SchedulerState.PAUSED:
             return False, "Only the current paused task can resume"
         if getattr(self, "_snapshot_execution", None):
@@ -7290,7 +7420,24 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         angular_speed = float(wheel_odom["angular_radps"])
         collision_imminent = self._collision_imminent_snapshot()
         radar_status = self._radar_system_status_snapshot()
+        version = {}
+        store = getattr(self,"_map_publications",None)
+        if store and store.enabled and map_record and not self._is_editing_draft(current_map_id):
+            try:
+                head = store._index(current_map_id)["head"]
+                if head and not head.get("deleted") and head["assetRevision"] == map_record.get("map_revision"):
+                    status = store.status(current_map_id,head)
+                    ready, _, actual = self._localization_motion_status()
+                    version.update(publishSeq=head["publishSeq"], publicationId=head["publicationId"],
+                                   assetRevision=head["assetRevision"], planningRevision=head["planningRevision"],
+                                   cloudAckSeq=status.get("ackSeq",0), cloudPublicationId=status.get("ackId",""),
+                                   mapSyncState=status["state"], localizationMapId=actual.get("map_id",""),
+                                   localizationMapRevision=actual.get("map_revision",""), localizationReady=ready,
+                                   executionId=str(getattr(self,"_active_task_execution_id","") or ""))
+            except (OSError,KeyError,ValueError,TypeError):
+                version["mapSyncState"] = "unknown"
         return {
+            **version,
             "projectId": self.platform_file_sync.get_project_id(),
             "taskId": str(self.task_config.task_id or ""),
             "taskState": str(self.state.value),
@@ -7600,8 +7747,14 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if hasattr(report, "localization_ready"):
             session = getattr(self, "_map_session", 0)
             ready, reason, snapshot = self._localization_motion_status()
+            trial = getattr(self, "_map_trial", None)
+            if trial:
+                ready = False
+                if trial.reason or snapshot.get("state") == "READY":
+                    reason = "rollback_pending" if trial.reason else "trial_verifying"
             if hasattr(report, "map_session") and session == getattr(self, "_map_session", 0):
                 report.map_session = session
+                self._report_expansion(report, snapshot, ready)
                 saved = getattr(self,"_snapshot_breakpoint",None)
                 if (saved and hasattr(report,"stopped_execution_id") and
                         getattr(self,"_task_snapshots_enabled",False) and ready and
@@ -7621,6 +7774,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 report.localization_map_revision = snapshot.get("map_revision", "")
                 report.localization_lifecycle = ("READY" if ready else reason if reason in (
                     "map_switching", "navigation_refresh_required", "localization_heartbeat_timeout",
+                    "rollback_pending", "trial_verifying",
                     "localization_map_identity_mismatch") else snapshot.get("state", "UNKNOWN"))
             report.localization_ready = ready
             report.localization_pause_latched = (
@@ -8324,6 +8478,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             record.update(plan_id=snapshot["plan"],config_revision=snapshot["config_revision"],
                           task_name=snapshot["name"],task_binding=snapshot["binding"],
                           parent_execution_id=snapshot.get("parent_execution_id",""))
+        publications = getattr(self,"_map_publications",None)
+        if publications and publications.enabled:
+            head = publications._index(map_id)["head"]
+            if head and not head.get("deleted"):
+                record.update(publication_id=head["publicationId"],publish_seq=head["publishSeq"],
+                              asset_revision=head["assetRevision"],planning_revision=head["planningRevision"])
         record["raw_map_snapshot"] = self._save_task_execution_raw_map_snapshot(
             execution_id,
             map_id,
@@ -8766,9 +8926,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return self._manual_delivery.session is session
 
     def cancel_manual_session(self, session=None):
+        from grinder_scheduler import map_expansion
         delivery = getattr(self, "_manual_delivery", None)
         if delivery is None or not delivery.invalidate(session):
             return
+        map_expansion.cancel(self)
         with self._motion.lock:
             if self._manual_command_active:
                 wheel = WheelSpeedCommand()
@@ -8814,6 +8976,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @motion_action(cancel_result=(False, "Motion rejected: emergency latched or execution cancelled"))
     def _apply_control_outputs(self, request):
+        from grinder_scheduler import map_expansion
         pb = self.sl_link_server.pb
         control_fields = set(getattr(request, "DESCRIPTOR").fields_by_name.keys())
         has_disc_control = "disc_control" in control_fields
@@ -8830,6 +8993,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 handled = True
         elif has_disc_control and request.HasField("disc_control"):
             if bool(request.disc_control.enabled):
+                if map_expansion.active(self):
+                    return False, "补扫期间禁止启动磨盘"
                 # Disc outputs are ignored by chassis driver when disabled.
                 # Enable chassis first to make sure disc command reaches RS485 writes.
                 self._set_chassis_enabled(True)
@@ -8842,17 +9007,29 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self.light_pub.publish(Bool(data=request.lighting.enabled))
             handled = True
         elif request.HasField("manual_drive"):
+            segment = getattr(request.manual_drive, "expansion_segment_id", "")
+            if not map_expansion.permit(self, segment):
+                if map_expansion.active(self):
+                    self._stop_expansion_drive()
+                return False, "补扫遥控会话无效"
+            if segment:
+                previous = getattr(self._motion.local, "delivery_validator", None)
+                self._motion.local.delivery_validator = lambda: (
+                    (previous is None or previous()) and map_expansion.permit(self, segment))
             applied = self._handle_manual_drive(
                 request.manual_drive.motion,
                 request.manual_drive.speed_ratio,
                 request.manual_drive.remote_x,
                 request.manual_drive.remote_y,
-                request.manual_drive.max_speed_mps,
+                (map_expansion.speed_limit(request.manual_drive.max_speed_mps)
+                 if segment else request.manual_drive.max_speed_mps),
                 request.manual_drive.max_turn_speed_ratio,
             )
             self._motion.check()
             handled = applied is not False
         elif request.HasField("chassis_power"):
+            if request.chassis_power.enabled and getattr(self, "_map_trial", None):
+                return False, "新图核验中，禁止使能"
             self._set_chassis_enabled(request.chassis_power.enabled)
             handled = True
         else:
@@ -8991,9 +9168,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._emergency_reset_lock.release()
 
     def _apply_emergency_stop(self, enabled):
+        from grinder_scheduler import map_expansion
         if not bool(enabled):
             result = self._reset_emergency_stop(None)
             return result.success, result.message
+        map_expansion.cancel(self)
         self._motion.invalidate(emergency=True)
         transition = getattr(self, "_manual_drive_transition", None)
         if transition is not None:
@@ -9416,6 +9595,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
     @exclusive("TaskCommand", "TaskCommand")
     def handle_task_command(self, payload, connection_valid=None, control_generation=None):
+        from grinder_scheduler import map_expansion
         pb = self.sl_link_server.pb
         request = pb.TaskCommand()
         request.ParseFromString(payload)
@@ -9426,6 +9606,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.result = pb.RESULT_FAILED
             response.message = "Task command session expired or superseded"
             return response.SerializeToString(), pb.MSG_ID_TASK_COMMAND_RESPONSE, pb.COMP_SCHEDULER
+        if request.command == pb.TASK_CMD_STOP:
+            map_expansion.cancel(self)
         if request.command == pb.TASK_CMD_QUERY_START or (request.command == pb.TASK_CMD_START and
                 (request.confirmed_plan_id or request.start_operation_id)):
             local = self._motion.local
@@ -10035,6 +10217,12 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 )
                 if not map_id_ok:
                     raise RuntimeError("map_id mismatch with current map")
+                # An overlay save is not an asset import. Never silently adopt
+                # replaced files, including old bundles without a manifest.
+                bundle = str(existing_record.get("bundle_dir") or "")
+                revision = get_or_compute_map_asset_revision(bundle)
+                if existing_record.get("map_revision") and existing_record["map_revision"] != revision:
+                    raise RuntimeError("底图资产已变化，不能通过保存图层替换正式底图")
                 self._ensure_offline_map_service_for_current_map("map_save_existing")
                 self._sync_task_regions_from_overlay()
                 self._sync_task_map_binding(update_binding=True)
@@ -10057,9 +10245,9 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 existing_record["thumb_b64"] = str(thumb_b64 or "")
                 existing_record["thumb_width"] = int(max(0, int(thumb_width or 0)))
                 existing_record["thumb_height"] = int(max(0, int(thumb_height or 0)))
-                existing_record["map_revision"] = get_or_compute_map_asset_revision(
-                    str(existing_record.get("bundle_dir", "") or "")
-                )
+                if get_or_compute_map_asset_revision(bundle) != revision:
+                    raise RuntimeError("保存期间底图已改变，请重新核对")
+                existing_record["map_revision"] = revision
                 if saved_alignment_yaw is not None:
                     self._write_alignment_yaw_to_record(
                         current_map_id,
@@ -10915,7 +11103,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             "rotation_alignment_delta_deg": 0.0,
             "image_data": b"",
         }
-        if execution_record is not None:
+        if execution_record is not None and not (start_index and request.execution_id and
+                                                  getattr(request,"omit_archived_map",False)):
             map_details.update(self._load_task_execution_raw_map_snapshot(execution_record))
 
         point_groups = []
@@ -11147,6 +11336,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         response = pb.MapCatalogResponse()
         target_dir = os.path.abspath(self._super_lio_map_root)
         try:
+            if getattr(request,"retry_publication_id",""):
+                if request.map_contract_version != 1 or not self._map_publications.enabled:
+                    raise ValueError("版本同步未开启")
+                self._map_publications.retry(request.retry_map_id,request.retry_publication_id)
             # Query should return recorded map metadata, not raw folder filenames.
             entries = self._iter_recorded_maps(target_dir=target_dir)
             response.total_count = int(len(entries))
@@ -11162,7 +11355,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             response.message = "ok"
             self._drawing_catalog_status(response)
             if getattr(request, "map_contract_version", 0) == 1:
-                self._map_publications.describe(response, self._find_recorded_map_by_id)
+                self._map_publications.describe(response, self._find_recorded_map_by_id, self)
             max_payload_safe = 65000
             response_payload = response.SerializeToString()
             if len(response_payload) > max_payload_safe:
@@ -11300,6 +11493,17 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 stop_result = self._super_lio_stop_proxy()
                 if not stop_result.success:
                     raise RuntimeError(stop_result.message or "failed to stop active localization")
+            publications = getattr(self,"_map_publications",None)
+            versioned = publications and publications.enabled
+            if versioned:
+                from grinder_scheduler.map_publications import publish_saved
+                latest = publications._index(record_id)["head"]
+                if not latest:
+                    publish_saved(self,record_id)
+                    latest = publications._index(record_id)["head"]
+                if not latest["deleted"]:
+                    publications.restore(record_id,latest["publicationId"],"delete-"+latest["publicationId"],
+                                         latest["publishSeq"],delete=True)
             # Local deletion is the authoritative result for the APP. Do not
             # make it depend on a platform HTTP request that may time out.
             if target_exists:
@@ -11340,7 +11544,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             remote_deleted = False
             remote_pending = False
             remote_message = ""
-            if self._map_delete_require_remote_success:
+            if versioned:
+                self._save_local_state()
+                remote_message = "local deletion recorded, remote deletion unconfirmed"
+            elif self._map_delete_require_remote_success:
                 # Preserve the local deletion before entering the legacy
                 # synchronous remote path as well.
                 self._save_local_state()

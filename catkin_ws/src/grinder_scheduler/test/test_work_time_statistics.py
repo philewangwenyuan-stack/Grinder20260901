@@ -41,7 +41,7 @@ def scheduler_class():
     tree = ast.parse(path.read_text(encoding='utf-8'))
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'SchedulerNode')
     names = {'build_task_execution_history_chunks', 'handle_task_execution_delete_request',
-             '_save_task_registry_state', '_begin_task_execution_record', '_finalize_task_result',
+             '_save_task_registry_state', '_begin_task_execution_record', '_finalize_task_result', '_finish_task_result',
              '_coverage_snapshot', '_sample_disc_coverage', '_finalize_active_task_execution_record',
              '_load_task_registry_state'}
     cls.bases = []  # Compile the selected methods without ROS-dependent mixins.

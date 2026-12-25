@@ -97,6 +97,38 @@ class PlatformMapUploadTest(unittest.TestCase):
             enabled=True,
         )
 
+    def test_publication_resumes_only_missing_files_and_manifest_last(self):
+        sync = self.make_sync()
+        sync.project_id = "project"
+        completed = {}
+        sent = []
+        def checkpoint(name,signature,done=False,**kwargs):
+            if done or kwargs.get("completed"):
+                completed[name] = signature
+            return completed.get(name)==signature
+        def upload(path,folder,filename,file_data):
+            sent.append(os.path.basename(path))
+            if len(sent)==3:
+                raise OSError("lost")
+            if sent[-1]=="map_info.json":
+                exported=json.loads(file_data)
+                self.assertEqual(len(exported["sha256"]),3)
+                self.assertNotIn("plan_map.pcd",str(exported))
+        with tempfile.TemporaryDirectory() as bundle:
+            for name in ("loc_map.pcd","map.pgm","map.yaml"):
+                with open(os.path.join(bundle,name),"wb") as handle:
+                    handle.write(b"image: map.pgm\n" if name=="map.yaml" else b"binary")
+            export=dict(projectId="project",deviceId="dev",mapId="A",publicationId="first")
+            job=dict(local_map_dir=bundle,map_id="A",map_name="garage",publication=export,
+                     checkpoint=checkpoint,export_json=json.dumps(export))
+            sync._ensure_folder_path=lambda path: "/".join(path)
+            sync._multipart_upload=upload
+            with self.assertRaises(OSError):
+                sync._upload_map(job)
+            sync._upload_map(job)
+            self.assertEqual(sent,["loc_map.pcd","map.pgm","map.yaml","map.yaml","map_info.json"])
+            self.assertIn("/map_versions/",completed["map.yaml"][0])
+
     def test_cloud_export_names_references_and_local_bundle(self):
         with tempfile.TemporaryDirectory() as bundle:
             originals = {

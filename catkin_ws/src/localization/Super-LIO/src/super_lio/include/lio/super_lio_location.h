@@ -34,6 +34,11 @@ public:
   SuperLIOReLoc(){
     nh_.setCallbackQueue(&self_queue_);
     pub_map_ = nh_.advertise<sensor_msgs::PointCloud2>(g_map_topic, 10);
+    nh_.param("/lio/relocation/expansion_validation", sample_enabled_, false);
+    if (sample_enabled_) {
+      sample_cloud_ = nh_.advertise<sensor_msgs::PointCloud2>("/super_lio/validation/cloud", 2);
+      sample_info_ = nh_.advertise<diagnostic_msgs::DiagnosticArray>("/super_lio/validation/frame", 2);
+    }
     pub_registration_diag_ = nh_.advertise<diagnostic_msgs::DiagnosticArray>(
         "/super_lio/registration_diagnostics", 20);
     sub_init_pose_ = nh_.subscribe(g_init_pose_topic, 1, &SuperLIOReLoc::initialpose_callback, this);
@@ -108,6 +113,10 @@ private:
   ros::NodeHandle nh_;
   ros::Publisher pub_map_;
   ros::Publisher pub_registration_diag_;
+  ros::Publisher sample_cloud_, sample_info_;
+  bool sample_enabled_ = false;
+  double sample_time_ = -1.0;
+  unsigned long long sample_sequence_ = 0;
   ros::Subscriber sub_init_pose_;
   sensor_msgs::PointCloud2 msg_global_map_;
   void initialpose_callback(const geometry_msgs::PoseWithCovarianceStampedConstPtr& msg);

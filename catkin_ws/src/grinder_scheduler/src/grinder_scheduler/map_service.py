@@ -341,6 +341,8 @@ class MapService:
                 )
                 cv2.fillPoly(crop_mask, [polygon], 255)
                 raw[crop_mask == 0] = -1
+        # Erase edits can clear measured obstacles, never grant access to unseen cells.
+        raw[(self._raw_grid < 0) & (raw == 0)] = -1
         return raw
 
     def _fill_polygon_on_grid(self, grid, world_points, value):

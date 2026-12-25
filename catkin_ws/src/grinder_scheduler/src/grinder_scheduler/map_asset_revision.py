@@ -1,8 +1,9 @@
 """Stable identity for immutable Super-LIO map bundles."""
 
 import hashlib
+import json
+from functools import lru_cache
 import os
-import re
 
 
 ASSET_FILES = ("loc_map.pcd", "plan_map.pcd", "map.yaml", "map.pgm")
@@ -27,21 +28,40 @@ def compute_map_asset_revision(bundle_dir):
     return digest.hexdigest()
 
 
+def _signature(root):
+    files = []
+    for name in ASSET_FILES + ("map_info.json",):
+        try:
+            st = os.stat(os.path.join(root, name))
+        except FileNotFoundError:
+            if name != "map_info.json":
+                raise RuntimeError("map asset missing: " + name)
+            files.append(None)
+        else:
+            files.append((st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
+    return tuple(files)
+
+
+@lru_cache(maxsize=128)
+def _verified(root, signature):
+    revision = compute_map_asset_revision(root)
+    if signature[-1] is not None:
+        with open(os.path.join(root, "map_info.json"), encoding="utf-8") as stream:
+            manifest = json.load(stream)
+        if not isinstance(manifest, dict):
+            raise ValueError("地图清单格式无效")
+        expected = str(manifest.get("assetRevision") or "").strip().lower()
+        if expected and expected != revision:
+            raise ValueError("地图清单与实际底图不一致")
+    if _signature(root) != signature:
+        raise ValueError("地图核验期间文件已变化")
+    return revision
+
+
 def get_or_compute_map_asset_revision(bundle_dir):
-    """Read a persisted revision or compute one for a legacy immutable bundle."""
-    manifest_path = os.path.join(os.path.abspath(str(bundle_dir)), "map_info.json")
-    try:
-        import json
-
-        with open(manifest_path, "r", encoding="utf-8") as handle:
-            manifest = json.load(handle)
-        revision = str(manifest.get("assetRevision", "") or "").strip().lower()
-        if len(revision) == 64 and all(ch in "0123456789abcdef" for ch in revision):
-            return revision
-    except Exception:
-        pass
-    return compute_map_asset_revision(bundle_dir)
-
+    """Cache a measured digest, never a manifest assertion."""
+    root = os.path.realpath(str(bundle_dir))
+    return _verified(root, _signature(root))
 
 
 def validate_pcd(path):
@@ -69,7 +89,8 @@ def validate_grid(yaml_path, image_path):
         raise RuntimeError("map YAML is missing or empty: {}".format(yaml_path))
     if not os.path.isfile(image_path) or os.path.getsize(image_path) <= 0:
         raise RuntimeError("map image is missing or empty: {}".format(image_path))
-    with open(yaml_path, "r", encoding="utf-8") as handle:
-        yaml_text = handle.read()
-    if not re.search(r"(?m)^\s*image\s*:\s*map\.pgm\s*$", yaml_text):
-        raise RuntimeError("map YAML must reference map.pgm")
+    from .map_grid_utils import read_grid_yaml
+    try:
+        read_grid_yaml(yaml_path, required_image="map.pgm")
+    except ValueError as error:
+        raise RuntimeError("invalid grid geometry: {}".format(error)) from error

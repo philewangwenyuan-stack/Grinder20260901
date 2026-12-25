@@ -214,6 +214,18 @@ class PairedTcpTest(unittest.TestCase):
         response = self.handshake(self.connect(), version=1, capabilities=7)
         self.assertEqual((1, 3), (response.map_contract_version, response.map_capabilities))
 
+    def test_old_expansion_client_cannot_negotiate_publication(self):
+        from types import SimpleNamespace
+        self.server._handler._expansion = SimpleNamespace(publication=True)
+        reply = self.handshake(self.connect(), version=1, capabilities=63)
+        self.assertEqual(24, reply.map_capabilities & 120)
+
+    def test_recheck_and_publication_require_new_contract(self):
+        from types import SimpleNamespace
+        self.server._handler._expansion = SimpleNamespace(publication=True)
+        reply = self.handshake(self.connect(), version=1, capabilities=127)
+        self.assertEqual(120, reply.map_capabilities & 120)
+
     def test_unknown_contract_is_legacy(self):
         response = self.handshake(self.connect(), version=2, capabilities=1)
         self.assertEqual((0, 0), (response.map_contract_version, response.map_capabilities))

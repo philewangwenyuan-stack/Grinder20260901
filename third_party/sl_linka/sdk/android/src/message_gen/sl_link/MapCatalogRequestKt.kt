@@ -28,6 +28,40 @@ public object MapCatalogRequestKt {
     internal fun _build(): sl_link.SlLink.MapCatalogRequest = _builder.build()
 
     /**
+     * `string retry_publication_id = 2;`
+     */
+    public var retryPublicationId: kotlin.String
+      @JvmName("getRetryPublicationId")
+      get() = _builder.getRetryPublicationId()
+      @JvmName("setRetryPublicationId")
+      set(value) {
+        _builder.setRetryPublicationId(value)
+      }
+    /**
+     * `string retry_publication_id = 2;`
+     */
+    public fun clearRetryPublicationId() {
+      _builder.clearRetryPublicationId()
+    }
+
+    /**
+     * `string retry_map_id = 3;`
+     */
+    public var retryMapId: kotlin.String
+      @JvmName("getRetryMapId")
+      get() = _builder.getRetryMapId()
+      @JvmName("setRetryMapId")
+      set(value) {
+        _builder.setRetryMapId(value)
+      }
+    /**
+     * `string retry_map_id = 3;`
+     */
+    public fun clearRetryMapId() {
+      _builder.clearRetryMapId()
+    }
+
+    /**
      * <code>uint32 map_contract_version = 1;</code>
      */
     public var mapContractVersion: kotlin.Int

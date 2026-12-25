@@ -1012,6 +1012,99 @@ public object DeviceStatusReportKt {
     public fun hasStoppedPose(): kotlin.Boolean {
       return _builder.hasStoppedPose()
     }
+
+    /**
+     * ```
+     * S6 read-only experiment. Never used to establish localization readiness.
+     * ```
+     *
+     * `string expansion_state = 45;`
+     */
+    public var expansionState: kotlin.String
+      @JvmName("getExpansionState")
+      get() = _builder.getExpansionState()
+      @JvmName("setExpansionState")
+      set(value) {
+        _builder.setExpansionState(value)
+      }
+    /**
+     * ```
+     * S6 read-only experiment. Never used to establish localization readiness.
+     * ```
+     *
+     * `string expansion_state = 45;`
+     */
+    public fun clearExpansionState() {
+      _builder.clearExpansionState()
+    }
+
+    /**
+     * <code>uint32 expansion_keyframes = 46;</code>
+     */
+    public var expansionKeyframes: kotlin.Int
+      @JvmName("getExpansionKeyframes")
+      get() = _builder.getExpansionKeyframes()
+      @JvmName("setExpansionKeyframes")
+      set(value) {
+        _builder.setExpansionKeyframes(value)
+      }
+    /**
+     * `uint32 expansion_keyframes = 46;`
+     */
+    public fun clearExpansionKeyframes() {
+      _builder.clearExpansionKeyframes()
+    }
+
+    /**
+     * `string expansion_reason = 47;`
+     */
+    public var expansionReason: kotlin.String
+      @JvmName("getExpansionReason")
+      get() = _builder.getExpansionReason()
+      @JvmName("setExpansionReason")
+      set(value) {
+        _builder.setExpansionReason(value)
+      }
+    /**
+     * `string expansion_reason = 47;`
+     */
+    public fun clearExpansionReason() {
+      _builder.clearExpansionReason()
+    }
+
+    /**
+     * `string expansion_tracking = 48;`
+     */
+    public var expansionTracking: kotlin.String
+      @JvmName("getExpansionTracking")
+      get() = _builder.getExpansionTracking()
+      @JvmName("setExpansionTracking")
+      set(value) {
+        _builder.setExpansionTracking(value)
+      }
+    /**
+     * `string expansion_tracking = 48;`
+     */
+    public fun clearExpansionTracking() {
+      _builder.clearExpansionTracking()
+    }
+
+    /**
+     * `string expansion_candidate = 49;`
+     */
+    public var expansionCandidate: kotlin.String
+      @JvmName("getExpansionCandidate")
+      get() = _builder.getExpansionCandidate()
+      @JvmName("setExpansionCandidate")
+      set(value) {
+        _builder.setExpansionCandidate(value)
+      }
+    /**
+     * `string expansion_candidate = 49;`
+     */
+    public fun clearExpansionCandidate() {
+      _builder.clearExpansionCandidate()
+    }
   }
 }
 public inline fun sl_link.SlLink.DeviceStatusReport.copy(block: `sl_link`.DeviceStatusReportKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.DeviceStatusReport =

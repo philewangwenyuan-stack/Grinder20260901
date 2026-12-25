@@ -1,7 +1,7 @@
 """Immutable raw-map snapshots and bounded caches; no ROS dependencies."""
 import math
 import os
-import re
+import yaml
 import threading
 from collections import OrderedDict
 from concurrent.futures import Future
@@ -120,6 +120,38 @@ def saved_image_to_gray_preview(image):
     return cv2.LUT(image, SAVED_IMAGE_PREVIEW_LUT)
 
 
+def saved_geometry(meta):
+    """Accept legacy inline and block YAML, never synthesize a missing origin."""
+    if not isinstance(meta, dict):
+        raise ValueError("地图元数据无效")
+    origin = meta.get("origin")
+    if isinstance(origin, str):
+        origin = yaml.safe_load(origin)
+    if not isinstance(origin, (list, tuple)) or len(origin) != 3:
+        raise ValueError("缺少完整地图原点")
+    values = [meta.get("resolution"), *origin]
+    if any(isinstance(value, bool) or not isinstance(value, (int, float, str)) for value in values):
+        raise ValueError("地图坐标格式无效")
+    resolution, x, y, yaw = map(float, values)
+    if not all(math.isfinite(v) for v in (resolution, x, y, yaw)) or resolution <= 0:
+        raise ValueError("地图分辨率或坐标无效")
+    if abs(yaw) > 1e-9:
+        raise ValueError("当前导航不支持旋转栅格，请核对地图朝向")
+    return resolution, x, y
+
+
+def read_grid_yaml(path, required_image=None):
+    try:
+        with open(path, "rb") as stream:
+            meta = yaml.safe_load(stream)
+        if required_image and (not isinstance(meta, dict) or meta.get("image") != required_image):
+            raise RuntimeError("map YAML must reference " + required_image)
+        saved_geometry(meta)
+        return meta
+    except yaml.YAMLError as exc:
+        raise ValueError("地图 YAML 解析失败") from exc
+
+
 def saved_image_to_grid(image):
     grid = np.ascontiguousarray(SAVED_IMAGE_GRID_LUT[np.flipud(image)])
     grid.flags.writeable = False
@@ -174,12 +206,7 @@ class SavedMapCache:
                     image = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
                 if image is None:
                     raise IOError("failed to read saved raw grid image: " + image_path)
-                resolution = float(meta.get("resolution", 0.05) or 0.05)
-                origin = re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", str(meta.get("origin", "0 0 0")))
-                x = float(origin[0]) if origin else 0.0
-                y = float(origin[1]) if len(origin) > 1 else 0.0
-                if not all(math.isfinite(v) for v in (resolution, x, y)) or resolution <= 0:
-                    raise ValueError("invalid saved map geometry")
+                resolution, x, y = saved_geometry(meta)
                 image.flags.writeable = False
                 return SavedRaster(image, resolution, x, y, signature), image.nbytes
 

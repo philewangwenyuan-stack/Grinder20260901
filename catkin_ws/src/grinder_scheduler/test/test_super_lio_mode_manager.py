@@ -320,7 +320,8 @@ class SuperLioRawLidarStampTest(unittest.TestCase):
 
                 manager._start_launch = capture
                 values = {"~base_to_laser_x": 0.10, "~base_to_laser_yaw": 0.35,
-                          "~super_lio_scan_filter_livox_dust": False}
+                          "~super_lio_scan_filter_livox_dust": False,
+                          "~super_lio_expansion_validation": True}
                 with patch.object(rospy, "get_param", lambda name, default: values.get(name, default), create=True), \
                         patch.object(rospy, "loginfo", lambda *_args: None, create=True), \
                         patch.object(module, "get_or_compute_map_asset_revision", lambda _bundle: "revision"):
@@ -330,6 +331,7 @@ class SuperLioRawLidarStampTest(unittest.TestCase):
                         else:
                             manager._start_localization_locked("map-id")
                 self.assertEqual(captured[0][1], mode)
+                self.assertEqual("expansion_validation:=true" in captured[0][0], mode == "localization")
                 self.assertIn("base_to_laser_x:=0.1", captured[0][0])
                 self.assertIn("base_to_laser_yaw:=0.35", captured[0][0])
                 self.assertIn("base_to_laser_z:=0.0", captured[0][0])
@@ -402,7 +404,7 @@ class SuperLioAssetValidationTest(unittest.TestCase):
             with open(os.path.join(directory, "map.pgm"), "wb") as handle:
                 handle.write(b"P5\n1 1\n255\n\xfe")
             with open(os.path.join(directory, "map.yaml"), "w", encoding="utf-8") as handle:
-                handle.write("image: map.pgm\nresolution: 0.05\n")
+                handle.write("image: map.pgm\nresolution: 0.05\norigin: [0, 0, 0]\n")
             manager = SuperLioModeManager.__new__(SuperLioModeManager)
             paths = manager._validate_bundle(directory)
             self.assertTrue(paths["loc"].endswith("loc_map.pcd"))

@@ -364,6 +364,108 @@ public object MapCatalogItemKt {
     public fun clearTemplateRevision() {
       _builder.clearTemplateRevision()
     }
+
+    /**
+     * `string sync_state = 20;`
+     */
+    public var syncState: kotlin.String
+      @JvmName("getSyncState")
+      get() = _builder.getSyncState()
+      @JvmName("setSyncState")
+      set(value) {
+        _builder.setSyncState(value)
+      }
+    /**
+     * `string sync_state = 20;`
+     */
+    public fun clearSyncState() {
+      _builder.clearSyncState()
+    }
+
+    /**
+     * <code>uint64 cloud_ack_seq = 21;</code>
+     */
+    public var cloudAckSeq: kotlin.Long
+      @JvmName("getCloudAckSeq")
+      get() = _builder.getCloudAckSeq()
+      @JvmName("setCloudAckSeq")
+      set(value) {
+        _builder.setCloudAckSeq(value)
+      }
+    /**
+     * `uint64 cloud_ack_seq = 21;`
+     */
+    public fun clearCloudAckSeq() {
+      _builder.clearCloudAckSeq()
+    }
+
+    /**
+     * `string cloud_publication_id = 22;`
+     */
+    public var cloudPublicationId: kotlin.String
+      @JvmName("getCloudPublicationId")
+      get() = _builder.getCloudPublicationId()
+      @JvmName("setCloudPublicationId")
+      set(value) {
+        _builder.setCloudPublicationId(value)
+      }
+    /**
+     * `string cloud_publication_id = 22;`
+     */
+    public fun clearCloudPublicationId() {
+      _builder.clearCloudPublicationId()
+    }
+
+    /**
+     * <code>uint32 sync_attempts = 23;</code>
+     */
+    public var syncAttempts: kotlin.Int
+      @JvmName("getSyncAttempts")
+      get() = _builder.getSyncAttempts()
+      @JvmName("setSyncAttempts")
+      set(value) {
+        _builder.setSyncAttempts(value)
+      }
+    /**
+     * `uint32 sync_attempts = 23;`
+     */
+    public fun clearSyncAttempts() {
+      _builder.clearSyncAttempts()
+    }
+
+    /**
+     * `string sync_stage = 24;`
+     */
+    public var syncStage: kotlin.String
+      @JvmName("getSyncStage")
+      get() = _builder.getSyncStage()
+      @JvmName("setSyncStage")
+      set(value) {
+        _builder.setSyncStage(value)
+      }
+    /**
+     * `string sync_stage = 24;`
+     */
+    public fun clearSyncStage() {
+      _builder.clearSyncStage()
+    }
+
+    /**
+     * <code>uint64 retry_after_unix = 25;</code>
+     */
+    public var retryAfterUnix: kotlin.Long
+      @JvmName("getRetryAfterUnix")
+      get() = _builder.getRetryAfterUnix()
+      @JvmName("setRetryAfterUnix")
+      set(value) {
+        _builder.setRetryAfterUnix(value)
+      }
+    /**
+     * `uint64 retry_after_unix = 25;`
+     */
+    public fun clearRetryAfterUnix() {
+      _builder.clearRetryAfterUnix()
+    }
   }
 }
 public inline fun sl_link.SlLink.MapCatalogItem.copy(block: `sl_link`.MapCatalogItemKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapCatalogItem =

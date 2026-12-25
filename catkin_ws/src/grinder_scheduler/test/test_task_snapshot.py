@@ -149,9 +149,9 @@ def test_erase_cannot_reopen_unknown_or_modify_source(tmp_path):
     raw[40,30]=-1
     service._raw_grid=raw
     service._overlay[40,30]=0
-    assert service.compose_map()[40,30]==0
+    assert service.compose_map()[40,30]==-1
     with pytest.raises(ValueError,match="足迹"):tasks.preview(node,make_request())
-    assert service.compose_map()[40,30]==0 and raw[40,30]==-1
+    assert service.compose_map()[40,30]==-1 and raw[40,30]==-1
 
 
 def test_real_planner_preserves_laps_and_recipes(tmp_path):

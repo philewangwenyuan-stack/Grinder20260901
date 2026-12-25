@@ -1264,6 +1264,8 @@ class SuperLioModeManager:
         self._map_event.clear()
         self._clear_health_samples()
         args = ["bundle_dir:={}".format(bundle)]
+        if rospy.get_param("~super_lio_expansion_validation", False) is True:
+            args.append("expansion_validation:=true")
         args.extend(self._base_laser_launch_args())
         args.extend(self._wheel_fusion_launch_args("localization"))
         args.extend(self._scan_filter_launch_args())

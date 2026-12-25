@@ -28,6 +28,31 @@ public object TaskTrajectoryRequestKt {
     internal fun _build(): sl_link.SlLink.TaskTrajectoryRequest = _builder.build()
 
     /**
+     * <pre>
+     * continuation pages only
+     * </pre>
+     *
+     * <code>bool omit_archived_map = 9;</code>
+     */
+    public var omitArchivedMap: kotlin.Boolean
+      @JvmName("getOmitArchivedMap")
+      get() = _builder.getOmitArchivedMap()
+      @JvmName("setOmitArchivedMap")
+      set(value) {
+        _builder.setOmitArchivedMap(value)
+      }
+    /**
+     * ```
+     * continuation pages only
+     * ```
+     *
+     * `bool omit_archived_map = 9;`
+     */
+    public fun clearOmitArchivedMap() {
+      _builder.clearOmitArchivedMap()
+    }
+
+    /**
      * ```
      * Prefer execution_id. If empty, task_id selects its latest execution.
      * ```

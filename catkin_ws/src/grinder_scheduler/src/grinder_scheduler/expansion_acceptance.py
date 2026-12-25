@@ -1,0 +1,98 @@
+"""Independent fixed-frame acceptance. No observation here updates the candidate."""
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from .expansion_assets import Cloud
+from .expansion_record import check_frame, require, LIMIT
+from .expansion_replay import scan, match, check_alias, measure_controls
+from .map_publications import _digest
+
+POLICY = "fixed-base-r3.1"
+
+
+def seam_checks(parts):
+    scores = []
+    for i, points in enumerate(parts):
+        for prior in parts[:i]:
+            # Require mutual support. Sparse or disjoint segments stay in review.
+            errors = []
+            for left, right in ((points, prior), (prior, points)):
+                distances = cKDTree(right).query(left)[0]
+                near = distances[distances <= .35]
+                require(len(near) >= max(30, .3*len(left)), "段间共同观测不足")
+                errors.append(float(np.percentile(near, 95)))
+            require(max(errors) <= .08, "段间接缝偏差过大")
+            scores.append(errors)
+    return scores
+
+
+def recheck(root, proof, spec, calibration, original, candidate, used):
+    session = json.loads((root/"session.json").read_bytes())
+    digest = session.pop("checksum")
+    frames = session["frames"]
+    require(digest == _digest(session) == proof["recheck"] and session["schema"] == 1
+            and session["state"] == "sealed" and not session["reason"]
+            and session["map_id"] == spec["map"] and session["publication"] == spec["parent"]
+            and session["map_revision"] == spec["revision"] and 7 <= len(frames) <= LIMIT,
+            "复测记录与原图不一致")
+    require(digest not in used, "多段复测记录重复")
+    used.add(digest)
+    previous = None
+    poses, errors = [], []
+    for i, frame in enumerate(frames):
+        meta = frame["meta"]
+        require(frame["sha256"] not in used and
+                [meta["imu_from_lidar"], meta["imu_from_base"]] == calibration, "复测重复使用建图帧或标定变化")
+        pose = check_frame(previous, frame["stamp_ns"], meta)
+        previous = frame
+        poses.append(pose[:2, 3])
+        world = scan(root, i, frame) @ pose[:, :3].T + pose[:, 3]
+        a, b = {}, {}
+        old, _ = match(original, world, poses[-1], a)
+        new, _ = match(candidate, world, poses[-1], b)
+        if i in (0, len(frames)-1):
+            check_alias(candidate, world)
+        delta = new-old
+        require(np.linalg.norm(delta[:2]) <= .02 and abs(delta[2]) <= .01
+                and b["rms"] <= min(.06, a["rms"]+.01), "候选定位偏离原图")
+        errors.append(b["rms"])
+    require(np.linalg.norm(np.ptp(poses, axis=0)) >= .5, "复测轨迹范围不足")
+    return dict(session=digest, worst_rms=max(errors))
+
+
+def qualify(job, spec, result, reports, parts, calibration):
+    try:
+        seams = seam_checks(parts)
+        roots = [Path(x) for x in spec["segments"]]
+        sessions = [json.loads((p/"session.json").read_bytes()) for p in roots]
+        used = {f["sha256"] for session in sessions for f in session["frames"]}
+        require(len(set(result["segments"])) == len(roots), "重复采集段")
+        tests = [root.parent/spec.get("tests", {}).get(root.name, root.name+"/recheck") for root in roots]
+        require(all((root/"survey.json").is_file() and (test/"session.json").is_file()
+                    for root, test in zip(roots, tests)), "缺少独立控制点或原图复测记录")
+        original = cKDTree(Cloud(Path(spec["assets"])/"loc_map.pcd").points)
+        candidate = cKDTree(Cloud(job/"bundle/loc_map.pcd").points)
+        checks = []
+        for root, session, report, test_root in zip(roots, sessions, reports, tests):
+            proof = json.loads((root/"survey.json").read_bytes())
+            require(proof["policy"] == POLICY and proof["session"] == report["session"]
+                    and proof["site_approved"] is True and proof["calibration"] == _digest(calibration),
+                    "现场验收、算法或标定版本不匹配")
+            controls = proof["controls"]
+            require(3 <= len(controls) <= 100 and len({p["frame"] for p in controls}) >= 3,
+                    "至少需要三个不同帧的控制点")
+            metrics = measure_controls(session["frames"], report["frames"], controls)
+            xy = np.array([p["map_xyz"][:2] for p in controls], dtype=float)
+            require(np.linalg.eigvalsh(np.cov(xy.T))[0] >= .01 and metrics["max_m"][1] <= .05
+                    and metrics["p95_m"][1] <= metrics["p95_m"][0]+.01, "控制点分布或偏差不合格")
+            test = recheck(test_root, proof, spec, calibration, original, candidate, used)
+            checks.append(dict(source=report["session"], survey=_digest(proof),
+                               max_error=metrics["max_m"][1], **test))
+        result.update(state="qualified", publishable=True, controls_verified=True,
+                      localization_verified=True, cross_segment_verified=True,
+                      evidence=dict(policy=POLICY, calibration=_digest(calibration), checks=checks, seams=seams))
+    except (OSError, KeyError, ValueError, TypeError, IndexError, RuntimeError, np.linalg.LinAlgError) as exc:
+        result["review_reason"] = str(exc)[:120]

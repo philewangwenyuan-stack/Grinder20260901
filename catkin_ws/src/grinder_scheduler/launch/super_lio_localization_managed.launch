@@ -8,6 +8,7 @@
   <arg name="wheel_single_nis_gate" default="9.0" />
   <arg name="wheel_joint_nis_gate" default="11.83" />
   <arg name="bundle_dir" />
+  <arg name="expansion_validation" default="false" />
   <arg name="base_to_laser_x" default="0.0" />
   <arg name="base_to_laser_y" default="0.0" />
   <arg name="base_to_laser_z" default="0.0" />
@@ -27,6 +28,7 @@
     <arg name="wheel_single_nis_gate" value="$(arg wheel_single_nis_gate)" />
     <arg name="wheel_joint_nis_gate" value="$(arg wheel_joint_nis_gate)" />
     <arg name="rviz" value="false" />
+    <arg name="expansion_validation" value="$(arg expansion_validation)" />
     <arg name="map_dir" value="$(arg bundle_dir)" />
     <arg name="map_name" value="loc_map.pcd" />
     <arg name="base_to_laser_x" value="$(arg base_to_laser_x)" />

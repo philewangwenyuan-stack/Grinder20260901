@@ -174,6 +174,12 @@ def context(node, map_id, revision, session):
     require(pose.get("odom_available") and 0 <= age <= .5,"实时位姿已过期")
     require(all(math.isfinite(pose.get(k,float("nan"))) for k in ("x","y","heading_deg")),"实时位姿不可用")
     binding = dict(map_id=map_id,asset_revision=revision,session=session,planning_revision=_digest(environment))
+    store = getattr(node,"_map_publications",None)
+    if store and store.enabled:
+        from .map_publications import verify_working_copy
+        head = verify_working_copy(node, map_id, revision)
+        if head:
+            binding["publication_id"] = head["publicationId"]
     return binding,pose,info,grid,overlay,drawing,angle
 
 
@@ -185,17 +191,23 @@ def data_peer(node):
         return peer
 
 
+def same_environment(left, right):
+    # A rename or a template-only edit does not change the copied task geometry.
+    return {k:v for k,v in left.items() if k!="publication_id"} == {
+        k:v for k,v in right.items() if k!="publication_id"}
+
+
 def check_resume(node, record):
     b = record["binding"]
     current = context(node,b["map_id"],b["asset_revision"],b["session"])[0]
-    require(not record.get("invalid") and current == b, "计划已失效，请停止并重新预览")
+    require(not record.get("invalid") and same_environment(current,b), "计划已失效，请停止并重新预览")
 
 
 def continuation(node, plan_parent, config, revision, binding, pose):
     saved = getattr(node,"_snapshot_breakpoint",None)
     require(saved and plan_parent == saved[0]["execution"], "停止记录已失效，请从头规划")
     record, checkpoint = saved
-    require(binding == record["binding"] and revision == record["config_revision"] and
+    require(same_environment(binding,record["binding"]) and revision == record["config_revision"] and
             config.task_id != record["task"], "作业内容或地图已变化，请从头规划")
     view = copy(node)
     view.task_config = config
@@ -208,7 +220,7 @@ def continuation(node, plan_parent, config, revision, binding, pose):
 def recheck(node, plan, generation):
     b = plan.binding
     binding,pose,*_ = context(node,b["map_id"],b["asset_revision"],b["session"])
-    require(plan.peer is data_peer(node) and binding==b and generation == node._motion.generation,"计划环境已变化，请重新预览")
+    require(plan.peer is data_peer(node) and same_environment(binding,b) and generation == node._motion.generation,"计划环境已变化，请重新预览")
     if plan.parent:
         remaining, _ = continuation(node,plan.parent,plan.config,plan.revision,binding,pose)
         require(remaining == plan.config.continuation,"续作位置已变化")
@@ -347,6 +359,11 @@ def start(node, request, query, generation):
     node._candidate_task = None
     with node._motion.action(replace=True,generation=plan.generation):
         original = node.task_config
+        store = getattr(node,"_map_publications",None)
+        if store and store.enabled:
+            head = store._index(plan.binding["map_id"])["head"]
+            if head:
+                plan.binding["publication_id"] = head["publicationId"]
         record = journal.begin(op,plan)
         try:
             node._motion.check()

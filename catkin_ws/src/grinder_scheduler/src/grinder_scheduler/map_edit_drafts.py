@@ -11,6 +11,7 @@ import re
 import uuid
 
 from grinder_scheduler.map_activation import exclusive
+from grinder_scheduler.map_publications import publish_saved
 from grinder_scheduler.drawing_scheduler import DrawingObstacleMixin
 
 _INIT_LOCK = threading.Lock()
@@ -282,6 +283,8 @@ class MapEditDraftMixin(DrawingObstacleMixin):
                     response.edit_binding.edit_version = response.map_version
                 if draft and response.result == pb.RESULT_SUCCESS:
                     self._commit_draft_edits(map_id, response_key, response.SerializeToString())
+                if not draft and response.result == pb.RESULT_SUCCESS:
+                    publish_saved(self,map_id)
                 frames[response_index] = response.SerializeToString(), message_id, component
                 return frames[0] if single else frames
             except Exception as exc:
@@ -301,6 +304,8 @@ class MapEditDraftMixin(DrawingObstacleMixin):
                     self.map_service._draft_commit = None
                 data, message_id, component = self._handle_settings_write_without_draft(payload)
                 response = pb.SettingsWriteResponse.FromString(data)
+                if request.HasField("process") and not draft and response.result == pb.RESULT_SUCCESS:
+                    publish_saved(self,map_id)
                 if draft and response.result == pb.RESULT_SUCCESS:
                     version = self.map_service.bump_edit_version()
                     self._commit_draft_edits(map_id)
@@ -336,6 +341,42 @@ class MapEditDraftMixin(DrawingObstacleMixin):
 
     @exclusive("MapSave")
     def handle_map_save_request(self, payload):
+        publications = getattr(self,"_map_publications",None)
+        if not publications or not publications.enabled:
+            return self._save_with_draft(payload)
+        pb = self.sl_link_server.pb
+        request = pb.MapSaveRequest.FromString(payload)
+        digest = hashlib.sha256(payload).hexdigest()
+        if request.map_id and request.request_id:
+            prior = publications.lookup(request.map_id,str(request.request_id))
+            if prior:
+                cached = prior.get("save",{})
+                latest = publications._index(request.map_id)["head"]
+                if prior["publicationId"] != latest["publicationId"] or cached.get("digest") != digest:
+                    failure = pb.MapSaveResponse(result=pb.RESULT_FAILED,request_id=request.request_id,
+                        message="保存编号已使用或地图已更新，请刷新后重试")
+                    return failure.SerializeToString(),pb.MSG_ID_MAP_SAVE_RESPONSE,pb.COMP_SCHEDULER
+                try:
+                    if (publications._directory(request.map_id)/"unpublished.json").exists():
+                        publish_saved(self, request.map_id, request.request_id, cached)
+                except Exception as exc:
+                    failure = pb.MapSaveResponse(result=pb.RESULT_FAILED, request_id=request.request_id,
+                                                 message=str(exc))
+                    return failure.SerializeToString(),pb.MSG_ID_MAP_SAVE_RESPONSE,pb.COMP_SCHEDULER
+                return base64.b64decode(cached["response"]),pb.MSG_ID_MAP_SAVE_RESPONSE,pb.COMP_SCHEDULER
+        result = self._save_with_draft(payload)
+        response = pb.MapSaveResponse.FromString(result[0])
+        if response.result == pb.RESULT_SUCCESS:
+            try:
+                receipt = dict(digest=digest,response=base64.b64encode(result[0]).decode("ascii"))
+                publish_saved(self,response.map_id or request.map_id,request.request_id,receipt)
+            except Exception as exc:
+                response.result = pb.RESULT_FAILED
+                response.message = "本地编辑已保存，版本发布失败，请重试 {}".format(exc)
+                return response.SerializeToString(),result[1],result[2]
+        return result
+
+    def _save_with_draft(self, payload):
         pb = self.sl_link_server.pb
         request = pb.MapSaveRequest.FromString(payload)
         # An editor must publish the frozen map, even after the mapper has stopped.

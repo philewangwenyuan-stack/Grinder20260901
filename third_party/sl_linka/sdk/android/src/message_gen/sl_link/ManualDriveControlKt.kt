@@ -151,6 +151,23 @@ public object ManualDriveControlKt {
     public fun clearMaxTurnSpeedRatio() {
       _builder.clearMaxTurnSpeedRatio()
     }
+
+    /**
+     * `string expansion_segment_id = 7;`
+     */
+    public var expansionSegmentId: kotlin.String
+      @JvmName("getExpansionSegmentId")
+      get() = _builder.getExpansionSegmentId()
+      @JvmName("setExpansionSegmentId")
+      set(value) {
+        _builder.setExpansionSegmentId(value)
+      }
+    /**
+     * `string expansion_segment_id = 7;`
+     */
+    public fun clearExpansionSegmentId() {
+      _builder.clearExpansionSegmentId()
+    }
   }
 }
 public inline fun sl_link.SlLink.ManualDriveControl.copy(block: `sl_link`.ManualDriveControlKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.ManualDriveControl =
