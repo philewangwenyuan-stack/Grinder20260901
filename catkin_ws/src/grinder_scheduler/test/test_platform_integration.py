@@ -306,3 +306,19 @@ class PlatformMapUploadTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_publication_authority_contract():
+    import urllib.error
+    from grinder_scheduler.platform_integration import PublicationAuthority
+    client=mock.Mock(platform_base_url="https://platform.test",_platform_token="t")
+    authority=PublicationAuthority(client,"/query","/commit")
+    export=dict(publicationId="abc")
+    client._request_json.return_value={"found":False}
+    assert authority.query(export) is None
+    client._request_json.assert_called_once_with("https://platform.test","/query",method="POST",
+                                                 body=export,headers={"token":"t"})
+    client._request_json.return_value=dict(export,committed=True)
+    assert authority.commit(export)["committed"]
+    client._request_json.side_effect=urllib.error.HTTPError("",409,"",None,None)
+    assert authority.query(export)=={"conflict":True}

@@ -1,5 +1,6 @@
 """Read-only legacy catalog and opt-in local publication boundary (Linux)."""
 import hashlib
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -165,8 +166,11 @@ class MapPublicationStore:
                         verify_working_copy(node, item.map_id, item.map_revision, record, head)
                     except (ValueError, OSError, RuntimeError, KeyError, TypeError):
                         item.asset_state = 3
-                        item.sync_state = ("install_pending" if (self._directory(item.map_id)/"restore.json").exists()
-                                           else "unpublished")
+                        intent = self._directory(item.map_id)/"restore.json"
+                        item.sync_state = "unpublished"
+                        if intent.exists():
+                            item.sync_state = ("install_pending" if "expansion" in json.loads(intent.read_bytes())
+                                               else "restore_pending")
                         continue
                 if not head:
                     continue
@@ -301,18 +305,25 @@ class MapPublicationStore:
             if progress.get("state") == "conflict" or progress.get("next",0)>time.time():
                 return
             head = self._index(mid)["head"]
-            done = progress.get("done",0)
+            # A later authority must reconcile previous file-only deliveries in order.
+            cursor = "authorityDone" if authority else "done"
+            done = progress.get(cursor, progress.get("ackSeq",0))
             if not head or done >= head["publishSeq"]:
                 return
-            pending = [h for h in self.history(mid) if h.get("syncIntent") and h["publishSeq"]>done]
-            if not pending:
+            h = None
+            for item in self.history(mid):
+                if item["publishSeq"] <= done:
+                    break
+                if item.get("syncIntent"):
+                    h = item
+            if h is None:
                 return
-            h = pending[-1]
             pid = h["publicationId"]
             folder = self._directory(mid)
             if (folder/(pid+".rejected.json")).exists():
                 # Keep the rejected version in local history only.
-                _atomic_json(receipt, dict(progress, done=h["publishSeq"], state="queued"))
+                progress[cursor] = h["publishSeq"]
+                _atomic_json(receipt, dict(progress, state="queued"))
                 return
             marker = folder/"installed.json"
             if marker.exists():
@@ -355,19 +366,50 @@ class MapPublicationStore:
             if authority:
                 if not ack:
                     raise RuntimeError("missing receipt")
-                if any(ack.get(k)!=export[k] for k in export) or ack.get("committed") is not True:
+                if (ack.get("committed") is not True or
+                        any(type(ack.get(k)) is not type(v) or ack[k] != v for k,v in export.items())):
                     progress.update(state="conflict")
                     _atomic_json(receipt,progress)
                     return
-                progress.update(ackId=pid,ackSeq=h["publishSeq"],state="confirmed")
+                progress.update(ackId=pid,ackSeq=h["publishSeq"],authorityDone=h["publishSeq"],state="confirmed")
             else:
                 progress["state"] = "local_delete" if h["deleted"] else "uploaded"
-            progress.update(done=h["publishSeq"],stage="",next=0)
+            progress.update(done=max(progress.get("done",0),h["publishSeq"]),stage="",next=0)
         except Exception:
             progress.update(state="retry",next=int(time.time())+min(3600,5*2**min(progress["attempts"],10)))
         _atomic_json(receipt,progress)
 
-def snapshot_layers(node, map_id, record):
+def _overlay_key(path):
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+@lru_cache(maxsize=16)
+def _layer_digest(path, signature, metadata):
+    # Keep metadata and digest only, never the potentially large NPY or base64.
+    import base64
+    layers = json.loads(metadata)
+    if signature is not None:
+        layers["overlay"] = base64.b64encode(path.read_bytes()).decode("ascii")
+    return _digest(layers)
+
+
+def working_layer_hash(node, mid, record):
+    path = Path(node._map_state_dir(mid))/"overlay.npy"
+    signature = _overlay_key(path)
+    metadata = snapshot_layers(node, mid, record, include_overlay=False)
+    encoded = _canonical(metadata)
+    calculate = _layer_digest if len(encoded) <= 65536 else _layer_digest.__wrapped__
+    digest = calculate(path, signature, encoded)
+    if _overlay_key(path) != signature:
+        raise ValueError("核验期间地图图层已变化")
+    return digest
+
+
+def snapshot_layers(node, map_id, record, include_overlay=True):
     directory = Path(node._map_state_dir(map_id))
     meta = directory/"map_overlay_state.json"
     regions = json.loads(meta.read_bytes())["regions"] if meta.exists() else {}
@@ -380,7 +422,7 @@ def snapshot_layers(node, map_id, record):
     layers = dict(regions=regions,drawing=drawing,
         alignment={k:v for k,v in record.items() if k.endswith("_deg") or
                    k in ("alignment_yaw","raw_grid_alignment_yaw","alignment_source_frame_id","alignment_frame_id")},
-        overlay=base64.b64encode(overlay.read_bytes()).decode("ascii") if overlay.exists() else "")
+        overlay=base64.b64encode(overlay.read_bytes()).decode("ascii") if include_overlay and overlay.exists() else "")
     return layers
 
 
@@ -419,7 +461,7 @@ def verify_working_copy(node, map_id, revision, record=None, head=None):
             raise ValueError("新图核验记录异常")
     if (head.get("deleted") or head["assetRevision"] != revision
             or head["name"] != record.get("name")
-            or (head.get("layerHash") and _digest(snapshot_layers(node,map_id,record)) != head["layerHash"])):
+            or (head.get("layerHash") and working_layer_hash(node,map_id,record) != head["layerHash"])):
         raise ValueError("工作地图与正式版本不一致，请核对并重新保存")
     return head
 

@@ -14,7 +14,7 @@ from grinder_scheduler.map_asset_revision import ASSET_FILES, compute_map_asset_
 from grinder_scheduler.map_publications import MapPublicationStore, _atomic_json, _sync, _digest
 
 
-def schedule(store, mid, pid, expected_seq, operation):
+def schedule(store, mid, pid, expected_seq, operation, *, before_write=None):
     head, _, _ = store.resolve(mid,pid)
     current = store._index(mid)["head"]
     if not store.enabled or head.get("deleted") or not operation.strip():
@@ -28,6 +28,8 @@ def schedule(store, mid, pid, expected_seq, operation):
         return
     if current["publishSeq"] != expected_seq or store.lookup(mid,operation):
         raise ValueError("stale restore or duplicate operation")
+    if before_write is not None:
+        before_write()
     _atomic_json(path,intent)
 
 

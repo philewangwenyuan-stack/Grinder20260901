@@ -210,6 +210,30 @@ class PairedTcpTest(unittest.TestCase):
         ack = self.send(peer, pb.MSG_ID_CHANNEL_SESSION_REQUEST, request)
         return pb.ChannelSessionResponse.FromString(self.receive(peer, ack).payload)
 
+    def test_directory_pages_keep_identity_and_request_sequence(self):
+        import uuid
+        pb = self.pb
+        peer = self.connect()
+        hello = self.handshake(peer, version=1, capabilities=1023)
+        self.assertTrue(hello.map_capabilities & 512)
+        request = pb.MapCatalogRequest(request_id=str(uuid.uuid4()), map_contract_version=1, paged=True)
+        def listing(payload, paged=False):
+            self.assertTrue(paged)
+            self.assertEqual(request, pb.MapCatalogRequest.FromString(payload))
+            catalog = pb.MapCatalogResponse(map_contract_version=1, result=pb.RESULT_SUCCESS,
+                total_count=3, device_id="D", project_id="P")
+            for index in range(3):
+                catalog.items.add(map_id=str(index), publish_seq=index+1, thumbnail_image_b64="A"*34000)
+            return catalog.SerializeToString(),pb.MSG_ID_MAP_CATALOG_RESPONSE,pb.COMP_SCHEDULER
+
+        self.server._handler.handle_map_catalog_request = listing
+        ack = self.send(peer, pb.MSG_ID_MAP_CATALOG_REQUEST, request)
+        for index in range(3):
+            page = pb.MapCatalogResponse.FromString(self.receive(peer, ack).payload)
+            self.assertEqual((index,3,request.request_id,"D","P"),
+                             (page.page_index,page.page_count,page.request_id,page.device_id,page.project_id))
+            self.assertEqual(index+1,page.items[0].publish_seq)
+
     def test_catalog_contract(self):
         response = self.handshake(self.connect(), version=1, capabilities=7)
         self.assertEqual((1, 3), (response.map_contract_version, response.map_capabilities))

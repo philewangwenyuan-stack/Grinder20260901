@@ -60064,6 +60064,98 @@ public final class SlLink {
       com.google.protobuf.MessageLiteOrBuilder {
 
     /**
+     * <pre>
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * </pre>
+     *
+     * <code>string request_id = 4;</code>
+     * @return The requestId.
+     */
+    java.lang.String getRequestId();
+    /**
+     * <pre>
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * </pre>
+     *
+     * <code>string request_id = 4;</code>
+     * @return The bytes for requestId.
+     */
+    com.google.protobuf.ByteString
+        getRequestIdBytes();
+
+    /**
+     * <code>bool paged = 5;</code>
+     * @return The paged.
+     */
+    boolean getPaged();
+
+    /**
+     * <code>string history_map_id = 6;</code>
+     * @return The historyMapId.
+     */
+    java.lang.String getHistoryMapId();
+    /**
+     * <code>string history_map_id = 6;</code>
+     * @return The bytes for historyMapId.
+     */
+    com.google.protobuf.ByteString
+        getHistoryMapIdBytes();
+
+    /**
+     * <code>uint64 history_before = 7;</code>
+     * @return The historyBefore.
+     */
+    long getHistoryBefore();
+
+    /**
+     * <code>string restore_publication_id = 8;</code>
+     * @return The restorePublicationId.
+     */
+    java.lang.String getRestorePublicationId();
+    /**
+     * <code>string restore_publication_id = 8;</code>
+     * @return The bytes for restorePublicationId.
+     */
+    com.google.protobuf.ByteString
+        getRestorePublicationIdBytes();
+
+    /**
+     * <code>string expected_head = 9;</code>
+     * @return The expectedHead.
+     */
+    java.lang.String getExpectedHead();
+    /**
+     * <code>string expected_head = 9;</code>
+     * @return The bytes for expectedHead.
+     */
+    com.google.protobuf.ByteString
+        getExpectedHeadBytes();
+
+    /**
+     * <code>string expected_device = 10;</code>
+     * @return The expectedDevice.
+     */
+    java.lang.String getExpectedDevice();
+    /**
+     * <code>string expected_device = 10;</code>
+     * @return The bytes for expectedDevice.
+     */
+    com.google.protobuf.ByteString
+        getExpectedDeviceBytes();
+
+    /**
+     * <code>string expected_project = 11;</code>
+     * @return The expectedProject.
+     */
+    java.lang.String getExpectedProject();
+    /**
+     * <code>string expected_project = 11;</code>
+     * @return The bytes for expectedProject.
+     */
+    com.google.protobuf.ByteString
+        getExpectedProjectBytes();
+
+    /**
      * <code>string retry_publication_id = 2;</code>
      * @return The retryPublicationId.
      */
@@ -60102,9 +60194,369 @@ public final class SlLink {
       // @@protoc_insertion_point(message_implements:sl_link.MapCatalogRequest)
       MapCatalogRequestOrBuilder {
     private MapCatalogRequest() {
+      requestId_ = "";
+      historyMapId_ = "";
+      restorePublicationId_ = "";
+      expectedHead_ = "";
+      expectedDevice_ = "";
+      expectedProject_ = "";
       retryPublicationId_ = "";
       retryMapId_ = "";
     }
+    public static final int REQUEST_ID_FIELD_NUMBER = 4;
+    private java.lang.String requestId_;
+    /**
+     * <pre>
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * </pre>
+     *
+     * <code>string request_id = 4;</code>
+     * @return The requestId.
+     */
+    @java.lang.Override
+    public java.lang.String getRequestId() {
+      return requestId_;
+    }
+    /**
+     * <pre>
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * </pre>
+     *
+     * <code>string request_id = 4;</code>
+     * @return The bytes for requestId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRequestIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(requestId_);
+    }
+    /**
+     * <pre>
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * </pre>
+     *
+     * <code>string request_id = 4;</code>
+     * @param value The requestId to set.
+     */
+    private void setRequestId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      requestId_ = value;
+    }
+    /**
+     * <pre>
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * </pre>
+     *
+     * <code>string request_id = 4;</code>
+     */
+    private void clearRequestId() {
+
+      requestId_ = getDefaultInstance().getRequestId();
+    }
+    /**
+     * <pre>
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * </pre>
+     *
+     * <code>string request_id = 4;</code>
+     * @param value The bytes for requestId to set.
+     */
+    private void setRequestIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      requestId_ = value.toStringUtf8();
+
+    }
+
+    public static final int PAGED_FIELD_NUMBER = 5;
+    private boolean paged_;
+    /**
+     * <code>bool paged = 5;</code>
+     * @return The paged.
+     */
+    @java.lang.Override
+    public boolean getPaged() {
+      return paged_;
+    }
+    /**
+     * <code>bool paged = 5;</code>
+     * @param value The paged to set.
+     */
+    private void setPaged(boolean value) {
+
+      paged_ = value;
+    }
+    /**
+     * <code>bool paged = 5;</code>
+     */
+    private void clearPaged() {
+
+      paged_ = false;
+    }
+
+    public static final int HISTORY_MAP_ID_FIELD_NUMBER = 6;
+    private java.lang.String historyMapId_;
+    /**
+     * <code>string history_map_id = 6;</code>
+     * @return The historyMapId.
+     */
+    @java.lang.Override
+    public java.lang.String getHistoryMapId() {
+      return historyMapId_;
+    }
+    /**
+     * <code>string history_map_id = 6;</code>
+     * @return The bytes for historyMapId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getHistoryMapIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(historyMapId_);
+    }
+    /**
+     * <code>string history_map_id = 6;</code>
+     * @param value The historyMapId to set.
+     */
+    private void setHistoryMapId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      historyMapId_ = value;
+    }
+    /**
+     * <code>string history_map_id = 6;</code>
+     */
+    private void clearHistoryMapId() {
+
+      historyMapId_ = getDefaultInstance().getHistoryMapId();
+    }
+    /**
+     * <code>string history_map_id = 6;</code>
+     * @param value The bytes for historyMapId to set.
+     */
+    private void setHistoryMapIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      historyMapId_ = value.toStringUtf8();
+
+    }
+
+    public static final int HISTORY_BEFORE_FIELD_NUMBER = 7;
+    private long historyBefore_;
+    /**
+     * <code>uint64 history_before = 7;</code>
+     * @return The historyBefore.
+     */
+    @java.lang.Override
+    public long getHistoryBefore() {
+      return historyBefore_;
+    }
+    /**
+     * <code>uint64 history_before = 7;</code>
+     * @param value The historyBefore to set.
+     */
+    private void setHistoryBefore(long value) {
+
+      historyBefore_ = value;
+    }
+    /**
+     * <code>uint64 history_before = 7;</code>
+     */
+    private void clearHistoryBefore() {
+
+      historyBefore_ = 0L;
+    }
+
+    public static final int RESTORE_PUBLICATION_ID_FIELD_NUMBER = 8;
+    private java.lang.String restorePublicationId_;
+    /**
+     * <code>string restore_publication_id = 8;</code>
+     * @return The restorePublicationId.
+     */
+    @java.lang.Override
+    public java.lang.String getRestorePublicationId() {
+      return restorePublicationId_;
+    }
+    /**
+     * <code>string restore_publication_id = 8;</code>
+     * @return The bytes for restorePublicationId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRestorePublicationIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(restorePublicationId_);
+    }
+    /**
+     * <code>string restore_publication_id = 8;</code>
+     * @param value The restorePublicationId to set.
+     */
+    private void setRestorePublicationId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      restorePublicationId_ = value;
+    }
+    /**
+     * <code>string restore_publication_id = 8;</code>
+     */
+    private void clearRestorePublicationId() {
+
+      restorePublicationId_ = getDefaultInstance().getRestorePublicationId();
+    }
+    /**
+     * <code>string restore_publication_id = 8;</code>
+     * @param value The bytes for restorePublicationId to set.
+     */
+    private void setRestorePublicationIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      restorePublicationId_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXPECTED_HEAD_FIELD_NUMBER = 9;
+    private java.lang.String expectedHead_;
+    /**
+     * <code>string expected_head = 9;</code>
+     * @return The expectedHead.
+     */
+    @java.lang.Override
+    public java.lang.String getExpectedHead() {
+      return expectedHead_;
+    }
+    /**
+     * <code>string expected_head = 9;</code>
+     * @return The bytes for expectedHead.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExpectedHeadBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(expectedHead_);
+    }
+    /**
+     * <code>string expected_head = 9;</code>
+     * @param value The expectedHead to set.
+     */
+    private void setExpectedHead(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      expectedHead_ = value;
+    }
+    /**
+     * <code>string expected_head = 9;</code>
+     */
+    private void clearExpectedHead() {
+
+      expectedHead_ = getDefaultInstance().getExpectedHead();
+    }
+    /**
+     * <code>string expected_head = 9;</code>
+     * @param value The bytes for expectedHead to set.
+     */
+    private void setExpectedHeadBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      expectedHead_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXPECTED_DEVICE_FIELD_NUMBER = 10;
+    private java.lang.String expectedDevice_;
+    /**
+     * <code>string expected_device = 10;</code>
+     * @return The expectedDevice.
+     */
+    @java.lang.Override
+    public java.lang.String getExpectedDevice() {
+      return expectedDevice_;
+    }
+    /**
+     * <code>string expected_device = 10;</code>
+     * @return The bytes for expectedDevice.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExpectedDeviceBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(expectedDevice_);
+    }
+    /**
+     * <code>string expected_device = 10;</code>
+     * @param value The expectedDevice to set.
+     */
+    private void setExpectedDevice(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      expectedDevice_ = value;
+    }
+    /**
+     * <code>string expected_device = 10;</code>
+     */
+    private void clearExpectedDevice() {
+
+      expectedDevice_ = getDefaultInstance().getExpectedDevice();
+    }
+    /**
+     * <code>string expected_device = 10;</code>
+     * @param value The bytes for expectedDevice to set.
+     */
+    private void setExpectedDeviceBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      expectedDevice_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXPECTED_PROJECT_FIELD_NUMBER = 11;
+    private java.lang.String expectedProject_;
+    /**
+     * <code>string expected_project = 11;</code>
+     * @return The expectedProject.
+     */
+    @java.lang.Override
+    public java.lang.String getExpectedProject() {
+      return expectedProject_;
+    }
+    /**
+     * <code>string expected_project = 11;</code>
+     * @return The bytes for expectedProject.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExpectedProjectBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(expectedProject_);
+    }
+    /**
+     * <code>string expected_project = 11;</code>
+     * @param value The expectedProject to set.
+     */
+    private void setExpectedProject(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      expectedProject_ = value;
+    }
+    /**
+     * <code>string expected_project = 11;</code>
+     */
+    private void clearExpectedProject() {
+
+      expectedProject_ = getDefaultInstance().getExpectedProject();
+    }
+    /**
+     * <code>string expected_project = 11;</code>
+     * @param value The bytes for expectedProject to set.
+     */
+    private void setExpectedProjectBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      expectedProject_ = value.toStringUtf8();
+
+    }
+
     public static final int RETRY_PUBLICATION_ID_FIELD_NUMBER = 2;
     private java.lang.String retryPublicationId_;
     /**
@@ -60323,6 +60775,376 @@ public final class SlLink {
 
 
       /**
+       * <pre>
+       * Capability 512. Page sequence is 0-based and bound to request_id.
+       * </pre>
+       *
+       * <code>string request_id = 4;</code>
+       * @return The requestId.
+       */
+      @java.lang.Override
+      public java.lang.String getRequestId() {
+        return instance.getRequestId();
+      }
+      /**
+       * <pre>
+       * Capability 512. Page sequence is 0-based and bound to request_id.
+       * </pre>
+       *
+       * <code>string request_id = 4;</code>
+       * @return The bytes for requestId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getRequestIdBytes() {
+        return instance.getRequestIdBytes();
+      }
+      /**
+       * <pre>
+       * Capability 512. Page sequence is 0-based and bound to request_id.
+       * </pre>
+       *
+       * <code>string request_id = 4;</code>
+       * @param value The requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setRequestId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Capability 512. Page sequence is 0-based and bound to request_id.
+       * </pre>
+       *
+       * <code>string request_id = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRequestId() {
+        copyOnWrite();
+        instance.clearRequestId();
+        return this;
+      }
+      /**
+       * <pre>
+       * Capability 512. Page sequence is 0-based and bound to request_id.
+       * </pre>
+       *
+       * <code>string request_id = 4;</code>
+       * @param value The bytes for requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setRequestIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>bool paged = 5;</code>
+       * @return The paged.
+       */
+      @java.lang.Override
+      public boolean getPaged() {
+        return instance.getPaged();
+      }
+      /**
+       * <code>bool paged = 5;</code>
+       * @param value The paged to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPaged(boolean value) {
+        copyOnWrite();
+        instance.setPaged(value);
+        return this;
+      }
+      /**
+       * <code>bool paged = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPaged() {
+        copyOnWrite();
+        instance.clearPaged();
+        return this;
+      }
+
+      /**
+       * <code>string history_map_id = 6;</code>
+       * @return The historyMapId.
+       */
+      @java.lang.Override
+      public java.lang.String getHistoryMapId() {
+        return instance.getHistoryMapId();
+      }
+      /**
+       * <code>string history_map_id = 6;</code>
+       * @return The bytes for historyMapId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getHistoryMapIdBytes() {
+        return instance.getHistoryMapIdBytes();
+      }
+      /**
+       * <code>string history_map_id = 6;</code>
+       * @param value The historyMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setHistoryMapId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setHistoryMapId(value);
+        return this;
+      }
+      /**
+       * <code>string history_map_id = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearHistoryMapId() {
+        copyOnWrite();
+        instance.clearHistoryMapId();
+        return this;
+      }
+      /**
+       * <code>string history_map_id = 6;</code>
+       * @param value The bytes for historyMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setHistoryMapIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setHistoryMapIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 history_before = 7;</code>
+       * @return The historyBefore.
+       */
+      @java.lang.Override
+      public long getHistoryBefore() {
+        return instance.getHistoryBefore();
+      }
+      /**
+       * <code>uint64 history_before = 7;</code>
+       * @param value The historyBefore to set.
+       * @return This builder for chaining.
+       */
+      public Builder setHistoryBefore(long value) {
+        copyOnWrite();
+        instance.setHistoryBefore(value);
+        return this;
+      }
+      /**
+       * <code>uint64 history_before = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearHistoryBefore() {
+        copyOnWrite();
+        instance.clearHistoryBefore();
+        return this;
+      }
+
+      /**
+       * <code>string restore_publication_id = 8;</code>
+       * @return The restorePublicationId.
+       */
+      @java.lang.Override
+      public java.lang.String getRestorePublicationId() {
+        return instance.getRestorePublicationId();
+      }
+      /**
+       * <code>string restore_publication_id = 8;</code>
+       * @return The bytes for restorePublicationId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getRestorePublicationIdBytes() {
+        return instance.getRestorePublicationIdBytes();
+      }
+      /**
+       * <code>string restore_publication_id = 8;</code>
+       * @param value The restorePublicationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRestorePublicationId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setRestorePublicationId(value);
+        return this;
+      }
+      /**
+       * <code>string restore_publication_id = 8;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRestorePublicationId() {
+        copyOnWrite();
+        instance.clearRestorePublicationId();
+        return this;
+      }
+      /**
+       * <code>string restore_publication_id = 8;</code>
+       * @param value The bytes for restorePublicationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRestorePublicationIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setRestorePublicationIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string expected_head = 9;</code>
+       * @return The expectedHead.
+       */
+      @java.lang.Override
+      public java.lang.String getExpectedHead() {
+        return instance.getExpectedHead();
+      }
+      /**
+       * <code>string expected_head = 9;</code>
+       * @return The bytes for expectedHead.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExpectedHeadBytes() {
+        return instance.getExpectedHeadBytes();
+      }
+      /**
+       * <code>string expected_head = 9;</code>
+       * @param value The expectedHead to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedHead(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExpectedHead(value);
+        return this;
+      }
+      /**
+       * <code>string expected_head = 9;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExpectedHead() {
+        copyOnWrite();
+        instance.clearExpectedHead();
+        return this;
+      }
+      /**
+       * <code>string expected_head = 9;</code>
+       * @param value The bytes for expectedHead to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedHeadBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExpectedHeadBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string expected_device = 10;</code>
+       * @return The expectedDevice.
+       */
+      @java.lang.Override
+      public java.lang.String getExpectedDevice() {
+        return instance.getExpectedDevice();
+      }
+      /**
+       * <code>string expected_device = 10;</code>
+       * @return The bytes for expectedDevice.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExpectedDeviceBytes() {
+        return instance.getExpectedDeviceBytes();
+      }
+      /**
+       * <code>string expected_device = 10;</code>
+       * @param value The expectedDevice to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedDevice(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExpectedDevice(value);
+        return this;
+      }
+      /**
+       * <code>string expected_device = 10;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExpectedDevice() {
+        copyOnWrite();
+        instance.clearExpectedDevice();
+        return this;
+      }
+      /**
+       * <code>string expected_device = 10;</code>
+       * @param value The bytes for expectedDevice to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedDeviceBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExpectedDeviceBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string expected_project = 11;</code>
+       * @return The expectedProject.
+       */
+      @java.lang.Override
+      public java.lang.String getExpectedProject() {
+        return instance.getExpectedProject();
+      }
+      /**
+       * <code>string expected_project = 11;</code>
+       * @return The bytes for expectedProject.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExpectedProjectBytes() {
+        return instance.getExpectedProjectBytes();
+      }
+      /**
+       * <code>string expected_project = 11;</code>
+       * @param value The expectedProject to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedProject(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExpectedProject(value);
+        return this;
+      }
+      /**
+       * <code>string expected_project = 11;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExpectedProject() {
+        copyOnWrite();
+        instance.clearExpectedProject();
+        return this;
+      }
+      /**
+       * <code>string expected_project = 11;</code>
+       * @param value The bytes for expectedProject to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExpectedProjectBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExpectedProjectBytes(value);
+        return this;
+      }
+
+      /**
        * <code>string retry_publication_id = 2;</code>
        * @return The retryPublicationId.
        */
@@ -60467,10 +61289,19 @@ public final class SlLink {
               "mapContractVersion_",
               "retryPublicationId_",
               "retryMapId_",
+              "requestId_",
+              "paged_",
+              "historyMapId_",
+              "historyBefore_",
+              "restorePublicationId_",
+              "expectedHead_",
+              "expectedDevice_",
+              "expectedProject_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u000b\u0002\u0208" +
-                "\u0003\u0208";
+                "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u000b\u0002\u0208" +
+                "\u0003\u0208\u0004\u0208\u0005\u0007\u0006\u0208\u0007\u0003\b\u0208\t\u0208\n\u0208" +
+                "\u000b\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -62898,6 +63729,48 @@ public final class SlLink {
       com.google.protobuf.MessageLiteOrBuilder {
 
     /**
+     * <code>string request_id = 8;</code>
+     * @return The requestId.
+     */
+    java.lang.String getRequestId();
+    /**
+     * <code>string request_id = 8;</code>
+     * @return The bytes for requestId.
+     */
+    com.google.protobuf.ByteString
+        getRequestIdBytes();
+
+    /**
+     * <code>uint32 page_index = 9;</code>
+     * @return The pageIndex.
+     */
+    int getPageIndex();
+
+    /**
+     * <code>uint32 page_count = 10;</code>
+     * @return The pageCount.
+     */
+    int getPageCount();
+
+    /**
+     * <code>string history_map_id = 11;</code>
+     * @return The historyMapId.
+     */
+    java.lang.String getHistoryMapId();
+    /**
+     * <code>string history_map_id = 11;</code>
+     * @return The bytes for historyMapId.
+     */
+    com.google.protobuf.ByteString
+        getHistoryMapIdBytes();
+
+    /**
+     * <code>uint64 history_before = 12;</code>
+     * @return The historyBefore.
+     */
+    long getHistoryBefore();
+
+    /**
      * <code>.sl_link.ResultCode result = 1;</code>
      * @return The enum numeric value on the wire for result.
      */
@@ -62979,11 +63852,185 @@ public final class SlLink {
       // @@protoc_insertion_point(message_implements:sl_link.MapCatalogResponse)
       MapCatalogResponseOrBuilder {
     private MapCatalogResponse() {
+      requestId_ = "";
+      historyMapId_ = "";
       message_ = "";
       items_ = emptyProtobufList();
       deviceId_ = "";
       projectId_ = "";
     }
+    public static final int REQUEST_ID_FIELD_NUMBER = 8;
+    private java.lang.String requestId_;
+    /**
+     * <code>string request_id = 8;</code>
+     * @return The requestId.
+     */
+    @java.lang.Override
+    public java.lang.String getRequestId() {
+      return requestId_;
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     * @return The bytes for requestId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRequestIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(requestId_);
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     * @param value The requestId to set.
+     */
+    private void setRequestId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      requestId_ = value;
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     */
+    private void clearRequestId() {
+
+      requestId_ = getDefaultInstance().getRequestId();
+    }
+    /**
+     * <code>string request_id = 8;</code>
+     * @param value The bytes for requestId to set.
+     */
+    private void setRequestIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      requestId_ = value.toStringUtf8();
+
+    }
+
+    public static final int PAGE_INDEX_FIELD_NUMBER = 9;
+    private int pageIndex_;
+    /**
+     * <code>uint32 page_index = 9;</code>
+     * @return The pageIndex.
+     */
+    @java.lang.Override
+    public int getPageIndex() {
+      return pageIndex_;
+    }
+    /**
+     * <code>uint32 page_index = 9;</code>
+     * @param value The pageIndex to set.
+     */
+    private void setPageIndex(int value) {
+
+      pageIndex_ = value;
+    }
+    /**
+     * <code>uint32 page_index = 9;</code>
+     */
+    private void clearPageIndex() {
+
+      pageIndex_ = 0;
+    }
+
+    public static final int PAGE_COUNT_FIELD_NUMBER = 10;
+    private int pageCount_;
+    /**
+     * <code>uint32 page_count = 10;</code>
+     * @return The pageCount.
+     */
+    @java.lang.Override
+    public int getPageCount() {
+      return pageCount_;
+    }
+    /**
+     * <code>uint32 page_count = 10;</code>
+     * @param value The pageCount to set.
+     */
+    private void setPageCount(int value) {
+
+      pageCount_ = value;
+    }
+    /**
+     * <code>uint32 page_count = 10;</code>
+     */
+    private void clearPageCount() {
+
+      pageCount_ = 0;
+    }
+
+    public static final int HISTORY_MAP_ID_FIELD_NUMBER = 11;
+    private java.lang.String historyMapId_;
+    /**
+     * <code>string history_map_id = 11;</code>
+     * @return The historyMapId.
+     */
+    @java.lang.Override
+    public java.lang.String getHistoryMapId() {
+      return historyMapId_;
+    }
+    /**
+     * <code>string history_map_id = 11;</code>
+     * @return The bytes for historyMapId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getHistoryMapIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(historyMapId_);
+    }
+    /**
+     * <code>string history_map_id = 11;</code>
+     * @param value The historyMapId to set.
+     */
+    private void setHistoryMapId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      historyMapId_ = value;
+    }
+    /**
+     * <code>string history_map_id = 11;</code>
+     */
+    private void clearHistoryMapId() {
+
+      historyMapId_ = getDefaultInstance().getHistoryMapId();
+    }
+    /**
+     * <code>string history_map_id = 11;</code>
+     * @param value The bytes for historyMapId to set.
+     */
+    private void setHistoryMapIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      historyMapId_ = value.toStringUtf8();
+
+    }
+
+    public static final int HISTORY_BEFORE_FIELD_NUMBER = 12;
+    private long historyBefore_;
+    /**
+     * <code>uint64 history_before = 12;</code>
+     * @return The historyBefore.
+     */
+    @java.lang.Override
+    public long getHistoryBefore() {
+      return historyBefore_;
+    }
+    /**
+     * <code>uint64 history_before = 12;</code>
+     * @param value The historyBefore to set.
+     */
+    private void setHistoryBefore(long value) {
+
+      historyBefore_ = value;
+    }
+    /**
+     * <code>uint64 history_before = 12;</code>
+     */
+    private void clearHistoryBefore() {
+
+      historyBefore_ = 0L;
+    }
+
     public static final int RESULT_FIELD_NUMBER = 1;
     private int result_;
     /**
@@ -63411,6 +64458,188 @@ public final class SlLink {
 
 
       /**
+       * <code>string request_id = 8;</code>
+       * @return The requestId.
+       */
+      @java.lang.Override
+      public java.lang.String getRequestId() {
+        return instance.getRequestId();
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @return The bytes for requestId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getRequestIdBytes() {
+        return instance.getRequestIdBytes();
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @param value The requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setRequestId(value);
+        return this;
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRequestId() {
+        copyOnWrite();
+        instance.clearRequestId();
+        return this;
+      }
+      /**
+       * <code>string request_id = 8;</code>
+       * @param value The bytes for requestId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRequestIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setRequestIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint32 page_index = 9;</code>
+       * @return The pageIndex.
+       */
+      @java.lang.Override
+      public int getPageIndex() {
+        return instance.getPageIndex();
+      }
+      /**
+       * <code>uint32 page_index = 9;</code>
+       * @param value The pageIndex to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPageIndex(int value) {
+        copyOnWrite();
+        instance.setPageIndex(value);
+        return this;
+      }
+      /**
+       * <code>uint32 page_index = 9;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPageIndex() {
+        copyOnWrite();
+        instance.clearPageIndex();
+        return this;
+      }
+
+      /**
+       * <code>uint32 page_count = 10;</code>
+       * @return The pageCount.
+       */
+      @java.lang.Override
+      public int getPageCount() {
+        return instance.getPageCount();
+      }
+      /**
+       * <code>uint32 page_count = 10;</code>
+       * @param value The pageCount to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPageCount(int value) {
+        copyOnWrite();
+        instance.setPageCount(value);
+        return this;
+      }
+      /**
+       * <code>uint32 page_count = 10;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPageCount() {
+        copyOnWrite();
+        instance.clearPageCount();
+        return this;
+      }
+
+      /**
+       * <code>string history_map_id = 11;</code>
+       * @return The historyMapId.
+       */
+      @java.lang.Override
+      public java.lang.String getHistoryMapId() {
+        return instance.getHistoryMapId();
+      }
+      /**
+       * <code>string history_map_id = 11;</code>
+       * @return The bytes for historyMapId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getHistoryMapIdBytes() {
+        return instance.getHistoryMapIdBytes();
+      }
+      /**
+       * <code>string history_map_id = 11;</code>
+       * @param value The historyMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setHistoryMapId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setHistoryMapId(value);
+        return this;
+      }
+      /**
+       * <code>string history_map_id = 11;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearHistoryMapId() {
+        copyOnWrite();
+        instance.clearHistoryMapId();
+        return this;
+      }
+      /**
+       * <code>string history_map_id = 11;</code>
+       * @param value The bytes for historyMapId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setHistoryMapIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setHistoryMapIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 history_before = 12;</code>
+       * @return The historyBefore.
+       */
+      @java.lang.Override
+      public long getHistoryBefore() {
+        return instance.getHistoryBefore();
+      }
+      /**
+       * <code>uint64 history_before = 12;</code>
+       * @param value The historyBefore to set.
+       * @return This builder for chaining.
+       */
+      public Builder setHistoryBefore(long value) {
+        copyOnWrite();
+        instance.setHistoryBefore(value);
+        return this;
+      }
+      /**
+       * <code>uint64 history_before = 12;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearHistoryBefore() {
+        copyOnWrite();
+        instance.clearHistoryBefore();
+        return this;
+      }
+
+      /**
        * <code>.sl_link.ResultCode result = 1;</code>
        * @return The enum numeric value on the wire for result.
        */
@@ -63785,10 +65014,16 @@ public final class SlLink {
               "mapContractVersion_",
               "deviceId_",
               "projectId_",
+              "requestId_",
+              "pageIndex_",
+              "pageCount_",
+              "historyMapId_",
+              "historyBefore_",
             };
             java.lang.String info =
-                "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0001\u0000\u0001\f\u0002\u0208" +
-                "\u0003\u000b\u0004\u001b\u0005\u000b\u0006\u0208\u0007\u0208";
+                "\u0000\f\u0000\u0000\u0001\f\f\u0000\u0001\u0000\u0001\f\u0002\u0208\u0003\u000b" +
+                "\u0004\u001b\u0005\u000b\u0006\u0208\u0007\u0208\b\u0208\t\u000b\n\u000b\u000b\u0208" +
+                "\f\u0003";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through

@@ -9,6 +9,7 @@ import time
 
 import numpy as np
 from scipy.spatial import cKDTree
+from scipy.linalg import solve_banded
 
 from .expansion_assets import Cloud, extend_grid
 from .expansion_record import LIMIT, check_frame, require, transform
@@ -77,14 +78,20 @@ def solve(absolute, relative):
     size = len(absolute)
     anchored = [i for i, step in enumerate(absolute) if step is not None]
     require(anchored and anchored[0] == 0 and anchored[-1] == size-1, "unanchored_track")
-    rows = list(3*np.eye(size)[anchored])
-    rhs = [3*np.asarray(absolute[i]) for i in anchored]
-    for i, step in enumerate(relative, 1):
-        row = np.zeros(size)
-        row[i-1:i+1] = [-1, 1]
-        rows.append(row)
-        rhs.append(step)
-    return np.linalg.lstsq(rows, rhs, rcond=None)[0]
+    require(len(relative) == size-1, "broken_relative_edge")
+    # Normal matrix of 3*I anchors and [-1,+1] differences is tridiagonal.
+    bands = np.zeros((3, size))
+    bands[1, anchored] = 9.
+    rhs = np.zeros((size, 3))
+    rhs[anchored] = 9.*np.asarray([absolute[i] for i in anchored])
+    if size == 1:
+        return rhs/9.
+    bands[1, :-1] += 1.
+    bands[1, 1:] += 1.
+    bands[0, 1:] = bands[2, :-1] = -1.
+    rhs[:-1] -= relative
+    rhs[1:] += relative
+    return solve_banded((1,1), bands, rhs)
 
 
 def measure_controls(frames, estimates, controls):
@@ -107,7 +114,7 @@ def measure_controls(frames, estimates, controls):
                 max_m=np.max(errors, axis=0).tolist())
 
 
-def replay(bundle, root, output, report, controls):
+def replay(bundle, root, output, report, controls, additions=None):
     session = json.loads((root/"session.json").read_bytes())
     checksum = session.pop("checksum")
     require(checksum == _digest(session) and session["schema"] == 1
@@ -166,7 +173,9 @@ def replay(bundle, root, output, report, controls):
         local = cKDTree(stable) if len(stable) >= 30 else None
         previous = frame
 
+    solve_start = time.monotonic()
     corrections = solve(absolute, relative)
+    report["solve_ms"] = 1000*(time.monotonic()-solve_start)
     support = {}
     trajectory = []
     for i, (frame, pose, step) in enumerate(zip(frames, poses, corrections)):
@@ -218,13 +227,18 @@ def replay(bundle, root, output, report, controls):
     require(len(obstacles) > 0, "no_obstacles")
     report.update(loc_added=len(delta), plan_added=len(obstacles),
                   grid=extend_grid(bundle, output, obstacles))
-    loc.extend(output/"preview_loc.pcd", delta)
-    plan.extend(output/"preview_plan.pcd", obstacles)
+    if additions is None:
+        loc.extend(output/"preview_loc.pcd", delta)
+        plan.extend(output/"preview_plan.pcd", obstacles)
+    else:
+        # Match binary PCD xyz precision before voxel selection. No Base copy per segment.
+        additions["loc"].append(delta.astype("<f4"))
+        additions["plan"].append(obstacles.astype("<f4"))
     require(compute_map_asset_revision(bundle) == revision, "parent_changed")
     report["state"] = "review_only"
 
 
-def run(bundle, root, output, controls=()):
+def run(bundle, root, output, controls=(), *, additions=None):
     require(all(path.resolve() not in output.resolve().parents for path in (bundle, root)),
             "nested_output")
     output.mkdir(parents=True, exist_ok=False)
@@ -232,7 +246,7 @@ def run(bundle, root, output, controls=()):
     report = dict(publishable=False, state="incomplete")
     _atomic_json(output/"report.json", report)
     try:
-        replay(bundle, root, output, report, controls)
+        replay(bundle, root, output, report, controls, additions)
     except Exception as exc:
         report.update(state="failed", reason=str(exc))
         raise

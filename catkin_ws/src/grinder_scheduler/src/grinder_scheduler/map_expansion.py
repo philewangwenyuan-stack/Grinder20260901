@@ -15,7 +15,7 @@ import uuid
 from .map_activation import new_session
 from .map_restore import qualified
 from .map_publications import _atomic_json, _digest, verify_working_copy
-from .map_asset_revision import compute_map_asset_revision
+from .map_asset_revision import get_or_compute_map_asset_revision
 
 
 def check(value, message):
@@ -208,6 +208,13 @@ class Expansion:
         self.persist("interrupted", "补扫中断，仅保留已封存段，恢复需重新核验原图")
 
     def tick(self):
+        # Hash a completed candidate outside the command lock. Publish checks the
+        # file signatures again and recovery always verifies the installed bytes.
+        with self.lock:
+            job = (self.path.parent/self.data["job"] if self.occupied and self.data["state"]=="verifying"
+                   and self.worker and self.worker.poll()==0 else None)
+        if job is not None and (job/"result.json").exists():
+            get_or_compute_map_asset_revision(job/"bundle")
         with self.lock:
             if not self.occupied or self.data["state"] == "pending":
                 return
@@ -360,10 +367,10 @@ class Expansion:
             result = json.loads((job/"result.json").read_bytes())
             check(_digest(result) == d["candidate"] and
                   _digest(json.loads((job/"layers.json").read_bytes())) == result["layers"]
-                  and compute_map_asset_revision(job/"bundle") == result["asset"],
+                  and get_or_compute_map_asset_revision(job/"bundle") == result["asset"],
                   "候选已变化，请重新校验")
             record = self.node._find_recorded_map_by_id(mid)
-            check(compute_map_asset_revision(record["bundle_dir"]) == d["base"], "原图文件已变化")
+            check(get_or_compute_map_asset_revision(record["bundle_dir"]) == d["base"], "原图文件已变化")
             check(not self.interrupted and time.monotonic() < self.deadline and drive_safe(self.node)
                   and self.node._expansion_wheels.stopped(time.monotonic()), "续建已中断或车轮未停稳")
             d["operation"] = "expand-"+d["id"]+"-"+d["candidate"]

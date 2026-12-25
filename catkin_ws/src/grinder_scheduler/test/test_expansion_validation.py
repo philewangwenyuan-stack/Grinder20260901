@@ -51,6 +51,30 @@ class Validation(unittest.TestCase):
         self.session["state"] = "sealed"
         checkpoint(self.capture, self.session)
 
+    def test_banded_matches_dense_with_unanchored_middle(self):
+        from grinder_scheduler.expansion_replay import solve
+        rng = np.random.RandomState(42)
+        for n in (1, 2, 19, 96):
+            steps = rng.randn(n-1,3)*.01
+            anchors = [rng.randn(3)*.03 if i in (0,n-1) or i%13==0 else None for i in range(n)]
+            mask = [i for i,v in enumerate(anchors) if v is not None]
+            rows = np.vstack([3*np.eye(n)[mask],np.diff(np.eye(n),axis=0)])
+            rhs = np.vstack([3*np.array([anchors[i] for i in mask]),steps])
+            np.testing.assert_allclose(solve(anchors,steps),np.linalg.lstsq(rows,rhs,rcond=None)[0],
+                                       rtol=1e-10,atol=1e-12)
+
+    def test_in_memory_additions_equal_pcd_roundtrip(self):
+        self.record()
+        run(self.base,self.capture,self.out)
+        extras = {"loc":[], "plan":[]}
+        staging = self.out.parent/"compact"
+        run(self.base,self.capture,staging,additions=extras)
+        for name in extras:
+            preview = "preview_"+name+".pcd"
+            assert not (staging/preview).exists()
+            count = len(Cloud(self.base/(name+"_map.pcd")).rows)
+            np.testing.assert_array_equal(extras[name][0], Cloud(self.out/preview).points[count:])
+
     def test_fixed_parent_and_revisit(self):
         self.record()
         report = run(self.base, self.capture, self.out,

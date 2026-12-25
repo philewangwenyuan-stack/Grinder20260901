@@ -988,6 +988,15 @@ message MapAlignmentResponse {
 }
 
 message MapCatalogRequest {
+  // Capability 512. Page sequence is 0-based and bound to request_id.
+  string request_id = 4;
+  bool paged = 5;
+  string history_map_id = 6;
+  uint64 history_before = 7;
+  string restore_publication_id = 8;
+  string expected_head = 9;
+  string expected_device = 10;
+  string expected_project = 11;
   string retry_publication_id = 2;
   string retry_map_id = 3;
   uint32 map_contract_version = 1;
@@ -1022,6 +1031,11 @@ message MapCatalogItem {
 }
 
 message MapCatalogResponse {
+  string request_id = 8;
+  uint32 page_index = 9;
+  uint32 page_count = 10;
+  string history_map_id = 11;
+  uint64 history_before = 12;
   ResultCode result = 1;
   string message = 2;
   uint32 total_count = 3;

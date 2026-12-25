@@ -972,6 +972,15 @@ typedef struct _sl_link_MapCatalogRequest {
     uint32_t map_contract_version;
     pb_callback_t retry_publication_id;
     pb_callback_t retry_map_id;
+    /* Capability 512. Page sequence is 0-based and bound to request_id. */
+    pb_callback_t request_id;
+    bool paged;
+    pb_callback_t history_map_id;
+    uint64_t history_before;
+    pb_callback_t restore_publication_id;
+    pb_callback_t expected_head;
+    pb_callback_t expected_device;
+    pb_callback_t expected_project;
 } sl_link_MapCatalogRequest;
 
 typedef struct _sl_link_MapCatalogItem {
@@ -1010,6 +1019,11 @@ typedef struct _sl_link_MapCatalogResponse {
     uint32_t map_contract_version;
     pb_callback_t device_id;
     pb_callback_t project_id;
+    pb_callback_t request_id;
+    uint32_t page_index;
+    uint32_t page_count;
+    pb_callback_t history_map_id;
+    uint64_t history_before;
 } sl_link_MapCatalogResponse;
 
 typedef struct _sl_link_MapDeleteRequest {
@@ -2150,9 +2164,9 @@ extern "C" {
 #define sl_link_MapModeResponse_init_default     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, _sl_link_MapModeType_MIN, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {"", "", "", "", "", "", "", ""}}
 #define sl_link_MapAlignmentRequest_init_default {{{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_default}
 #define sl_link_MapAlignmentResponse_init_default {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
-#define sl_link_MapCatalogRequest_init_default   {0, {{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_MapCatalogRequest_init_default   {0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_MapCatalogItem_init_default      {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingLayerStatus_MIN, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0}
-#define sl_link_MapCatalogResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_MapCatalogResponse_init_default  {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0}
 #define sl_link_MapDeleteRequest_init_default    {{{NULL}, NULL}}
 #define sl_link_MapDeleteResponse_init_default   {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
 #define sl_link_MapSaveRequest_init_default      {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_default}
@@ -2267,9 +2281,9 @@ extern "C" {
 #define sl_link_MapModeResponse_init_zero        {_sl_link_ResultCode_MIN, {{NULL}, NULL}, _sl_link_MapModeType_MIN, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {"", "", "", "", "", "", "", ""}}
 #define sl_link_MapAlignmentRequest_init_zero    {{{NULL}, NULL}, 0, false, sl_link_MapDraftBinding_init_zero}
 #define sl_link_MapAlignmentResponse_init_zero   {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
-#define sl_link_MapCatalogRequest_init_zero      {0, {{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_MapCatalogRequest_init_zero      {0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}}
 #define sl_link_MapCatalogItem_init_zero         {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, _sl_link_DrawingLayerStatus_MIN, 0, 0, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0}
-#define sl_link_MapCatalogResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}}
+#define sl_link_MapCatalogResponse_init_zero     {_sl_link_ResultCode_MIN, {{NULL}, NULL}, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0}
 #define sl_link_MapDeleteRequest_init_zero       {{{NULL}, NULL}}
 #define sl_link_MapDeleteResponse_init_zero      {_sl_link_ResultCode_MIN, {{NULL}, NULL}, {{NULL}, NULL}, {{NULL}, NULL}, 0, 0, 0, 0}
 #define sl_link_MapSaveRequest_init_zero         {{{NULL}, NULL}, {{NULL}, NULL}, 0, 0, {{NULL}, NULL}, 0, {{NULL}, NULL}, false, sl_link_MapDraftBinding_init_zero}
@@ -2772,6 +2786,14 @@ extern "C" {
 #define sl_link_MapCatalogRequest_map_contract_version_tag 1
 #define sl_link_MapCatalogRequest_retry_publication_id_tag 2
 #define sl_link_MapCatalogRequest_retry_map_id_tag 3
+#define sl_link_MapCatalogRequest_request_id_tag 4
+#define sl_link_MapCatalogRequest_paged_tag      5
+#define sl_link_MapCatalogRequest_history_map_id_tag 6
+#define sl_link_MapCatalogRequest_history_before_tag 7
+#define sl_link_MapCatalogRequest_restore_publication_id_tag 8
+#define sl_link_MapCatalogRequest_expected_head_tag 9
+#define sl_link_MapCatalogRequest_expected_device_tag 10
+#define sl_link_MapCatalogRequest_expected_project_tag 11
 #define sl_link_MapCatalogItem_map_id_tag        1
 #define sl_link_MapCatalogItem_name_tag          2
 #define sl_link_MapCatalogItem_size_bytes_tag    3
@@ -2804,6 +2826,11 @@ extern "C" {
 #define sl_link_MapCatalogResponse_map_contract_version_tag 5
 #define sl_link_MapCatalogResponse_device_id_tag 6
 #define sl_link_MapCatalogResponse_project_id_tag 7
+#define sl_link_MapCatalogResponse_request_id_tag 8
+#define sl_link_MapCatalogResponse_page_index_tag 9
+#define sl_link_MapCatalogResponse_page_count_tag 10
+#define sl_link_MapCatalogResponse_history_map_id_tag 11
+#define sl_link_MapCatalogResponse_history_before_tag 12
 #define sl_link_MapDeleteRequest_map_id_tag      1
 #define sl_link_MapDeleteResponse_result_tag     1
 #define sl_link_MapDeleteResponse_message_tag    2
@@ -4090,7 +4117,15 @@ X(a, STATIC,   SINGULAR, FLOAT,    rotation_alignment_delta_deg,   7)
 #define sl_link_MapCatalogRequest_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   map_contract_version,   1) \
 X(a, CALLBACK, SINGULAR, STRING,   retry_publication_id,   2) \
-X(a, CALLBACK, SINGULAR, STRING,   retry_map_id,      3)
+X(a, CALLBACK, SINGULAR, STRING,   retry_map_id,      3) \
+X(a, CALLBACK, SINGULAR, STRING,   request_id,        4) \
+X(a, STATIC,   SINGULAR, BOOL,     paged,             5) \
+X(a, CALLBACK, SINGULAR, STRING,   history_map_id,    6) \
+X(a, STATIC,   SINGULAR, UINT64,   history_before,    7) \
+X(a, CALLBACK, SINGULAR, STRING,   restore_publication_id,   8) \
+X(a, CALLBACK, SINGULAR, STRING,   expected_head,     9) \
+X(a, CALLBACK, SINGULAR, STRING,   expected_device,  10) \
+X(a, CALLBACK, SINGULAR, STRING,   expected_project,  11)
 #define sl_link_MapCatalogRequest_CALLBACK pb_default_field_callback
 #define sl_link_MapCatalogRequest_DEFAULT NULL
 
@@ -4130,7 +4165,12 @@ X(a, STATIC,   SINGULAR, UINT32,   total_count,       3) \
 X(a, CALLBACK, REPEATED, MESSAGE,  items,             4) \
 X(a, STATIC,   SINGULAR, UINT32,   map_contract_version,   5) \
 X(a, CALLBACK, SINGULAR, STRING,   device_id,         6) \
-X(a, CALLBACK, SINGULAR, STRING,   project_id,        7)
+X(a, CALLBACK, SINGULAR, STRING,   project_id,        7) \
+X(a, CALLBACK, SINGULAR, STRING,   request_id,        8) \
+X(a, STATIC,   SINGULAR, UINT32,   page_index,        9) \
+X(a, STATIC,   SINGULAR, UINT32,   page_count,       10) \
+X(a, CALLBACK, SINGULAR, STRING,   history_map_id,   11) \
+X(a, STATIC,   SINGULAR, UINT64,   history_before,   12)
 #define sl_link_MapCatalogResponse_CALLBACK pb_default_field_callback
 #define sl_link_MapCatalogResponse_DEFAULT NULL
 #define sl_link_MapCatalogResponse_items_MSGTYPE sl_link_MapCatalogItem

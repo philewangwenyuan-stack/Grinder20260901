@@ -592,8 +592,8 @@ class SlLinkAServer:
                                 supported |= 256
                             if expansion.publication and negotiation.map_capabilities & 64:
                                 supported |= 32
-                    response.map_capabilities = negotiation.map_capabilities & supported
-                    self.expansion_caps = response.map_capabilities & 504
+                    response.map_capabilities = negotiation.map_capabilities & (supported | 512)
+                    self.expansion_caps = response.map_capabilities & 1016
                 if asynchronous:
                     # A control heartbeat must never wait for TX on the receive
                     # thread: that would hide fresh speeds behind an ACK write.
@@ -1309,6 +1309,18 @@ class SlLinkAServer:
             request_handler._send_payload(payload, msg_id, comp_id=comp_id, ack_seq=frame.seq)
             return
         if hasattr(pb, "MSG_ID_MAP_CATALOG_REQUEST") and frame.msg_id == pb.MSG_ID_MAP_CATALOG_REQUEST:
+            if getattr(request_handler, "expansion_caps", 0) & 512:
+                req = pb.MapCatalogRequest.FromString(frame.payload)
+                if req.paged:
+                    from grinder_scheduler.map_catalog_pages import dispatch
+                    def connected():
+                        return (request_handler._valid() and self.sessions.control_ready()
+                                and not self._stop_pending.is_set())
+
+                    for page in dispatch(self._handler, req, pb, connected):
+                        request_handler._send_payload(page.SerializeToString(), pb.MSG_ID_MAP_CATALOG_RESPONSE,
+                                                      comp_id=pb.COMP_SCHEDULER, ack_seq=frame.seq)
+                    return
             payload, msg_id, comp_id = self._handler.handle_map_catalog_request(frame.payload)
             request_handler._send_payload(payload, msg_id, comp_id=comp_id, ack_seq=frame.seq)
             return

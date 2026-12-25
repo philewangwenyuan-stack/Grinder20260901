@@ -47,7 +47,7 @@ def build(job):
     base = Path(spec["assets"])
     require(compute_map_asset_revision(base) == spec["revision"], "parent_changed")
     require(0 < len(spec["segments"]) <= 8, "segment_limit")
-    # Each segment retains a full preview. Reserve room for staging,
+    # Keep a conservative disk budget for replay. Reserve room for staging,
     # installation and a second copy in the publication archive.
     roots = [Path(path) for path in spec["segments"]]
     source = sum(p.stat().st_size for p in base.iterdir() if p.is_file())
@@ -67,12 +67,9 @@ def build(job):
         require(calibration is None or pair == calibration, "calibration_changed")
         calibration = pair
         out = job/str(i)
-        result = run(base, root, out)
+        result = run(base, root, out, additions=extras)
         reports.append(result)
         sources.append(result["session"])
-        for key, cloud in clouds.items():
-            added = Cloud(out/("preview_"+key+".pcd")).points[len(cloud.rows):]
-            extras[key].append(added)
     segment_points = extras["loc"]
     # Do not adjust any previously published row, even at the seam.
     bundle = job/"bundle"

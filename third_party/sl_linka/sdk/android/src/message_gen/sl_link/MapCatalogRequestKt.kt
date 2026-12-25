@@ -28,6 +28,150 @@ public object MapCatalogRequestKt {
     internal fun _build(): sl_link.SlLink.MapCatalogRequest = _builder.build()
 
     /**
+     * ```
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * ```
+     *
+     * `string request_id = 4;`
+     */
+    public var requestId: kotlin.String
+      @JvmName("getRequestId")
+      get() = _builder.getRequestId()
+      @JvmName("setRequestId")
+      set(value) {
+        _builder.setRequestId(value)
+      }
+    /**
+     * ```
+     * Capability 512. Page sequence is 0-based and bound to request_id.
+     * ```
+     *
+     * `string request_id = 4;`
+     */
+    public fun clearRequestId() {
+      _builder.clearRequestId()
+    }
+
+    /**
+     * <code>bool paged = 5;</code>
+     */
+    public var paged: kotlin.Boolean
+      @JvmName("getPaged")
+      get() = _builder.getPaged()
+      @JvmName("setPaged")
+      set(value) {
+        _builder.setPaged(value)
+      }
+    /**
+     * `bool paged = 5;`
+     */
+    public fun clearPaged() {
+      _builder.clearPaged()
+    }
+
+    /**
+     * `string history_map_id = 6;`
+     */
+    public var historyMapId: kotlin.String
+      @JvmName("getHistoryMapId")
+      get() = _builder.getHistoryMapId()
+      @JvmName("setHistoryMapId")
+      set(value) {
+        _builder.setHistoryMapId(value)
+      }
+    /**
+     * `string history_map_id = 6;`
+     */
+    public fun clearHistoryMapId() {
+      _builder.clearHistoryMapId()
+    }
+
+    /**
+     * <code>uint64 history_before = 7;</code>
+     */
+    public var historyBefore: kotlin.Long
+      @JvmName("getHistoryBefore")
+      get() = _builder.getHistoryBefore()
+      @JvmName("setHistoryBefore")
+      set(value) {
+        _builder.setHistoryBefore(value)
+      }
+    /**
+     * `uint64 history_before = 7;`
+     */
+    public fun clearHistoryBefore() {
+      _builder.clearHistoryBefore()
+    }
+
+    /**
+     * `string restore_publication_id = 8;`
+     */
+    public var restorePublicationId: kotlin.String
+      @JvmName("getRestorePublicationId")
+      get() = _builder.getRestorePublicationId()
+      @JvmName("setRestorePublicationId")
+      set(value) {
+        _builder.setRestorePublicationId(value)
+      }
+    /**
+     * `string restore_publication_id = 8;`
+     */
+    public fun clearRestorePublicationId() {
+      _builder.clearRestorePublicationId()
+    }
+
+    /**
+     * `string expected_head = 9;`
+     */
+    public var expectedHead: kotlin.String
+      @JvmName("getExpectedHead")
+      get() = _builder.getExpectedHead()
+      @JvmName("setExpectedHead")
+      set(value) {
+        _builder.setExpectedHead(value)
+      }
+    /**
+     * `string expected_head = 9;`
+     */
+    public fun clearExpectedHead() {
+      _builder.clearExpectedHead()
+    }
+
+    /**
+     * `string expected_device = 10;`
+     */
+    public var expectedDevice: kotlin.String
+      @JvmName("getExpectedDevice")
+      get() = _builder.getExpectedDevice()
+      @JvmName("setExpectedDevice")
+      set(value) {
+        _builder.setExpectedDevice(value)
+      }
+    /**
+     * `string expected_device = 10;`
+     */
+    public fun clearExpectedDevice() {
+      _builder.clearExpectedDevice()
+    }
+
+    /**
+     * `string expected_project = 11;`
+     */
+    public var expectedProject: kotlin.String
+      @JvmName("getExpectedProject")
+      get() = _builder.getExpectedProject()
+      @JvmName("setExpectedProject")
+      set(value) {
+        _builder.setExpectedProject(value)
+      }
+    /**
+     * `string expected_project = 11;`
+     */
+    public fun clearExpectedProject() {
+      _builder.clearExpectedProject()
+    }
+
+    /**
      * `string retry_publication_id = 2;`
      */
     public var retryPublicationId: kotlin.String
@@ -81,4 +225,3 @@ public object MapCatalogRequestKt {
 }
 public inline fun sl_link.SlLink.MapCatalogRequest.copy(block: `sl_link`.MapCatalogRequestKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapCatalogRequest =
   `sl_link`.MapCatalogRequestKt.Dsl._create(this.toBuilder()).apply { block() }._build()
-

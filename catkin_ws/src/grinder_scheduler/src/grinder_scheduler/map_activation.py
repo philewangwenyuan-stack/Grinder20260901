@@ -9,7 +9,7 @@ from grinder_scheduler.map_asset_revision import get_or_compute_map_asset_revisi
 
 def busy(node):
     state = getattr(node, "state", None)
-    return (getattr(getattr(node, "_expansion", None), "occupied", False) or
+    return (getattr(node, "_restore_pending", False) or getattr(getattr(node, "_expansion", None), "occupied", False) or
             getattr(node, "_exec_active", False) or
             getattr(state, "value", state) in ("RUNNING", "PAUSED", "PLANNING") or
             getattr(node, "_manual_command_active", False))
@@ -33,7 +33,7 @@ def exclusive(name, request_type=None):
             acquired = lock.acquire(False)
             try:
                 trial = getattr(self, "_map_trial", None)
-                if acquired and (not trial or (name == "RadarRelocalization" and not trial.reason)) and not getattr(getattr(self, "_expansion", None), "occupied", False) and (
+                if acquired and not getattr(self, "_restore_pending", False) and (not trial or (name == "RadarRelocalization" and not trial.reason)) and not getattr(getattr(self, "_expansion", None), "occupied", False) and (
                         name == "TaskCommand" or not busy(self) or
                         (name == "SettingsWrite" and not request.HasField("process"))):
                     return method(self, payload, *args, **kwargs)

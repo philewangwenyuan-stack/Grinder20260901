@@ -86,6 +86,9 @@ save_state_on_plan_success: false
 # 建造平台认证与 Super-LIO 地图资产包上传。
 # 平台密码优先从 GRINDER_PLATFORM_PASSWORD 读取。
 platform_base_url: ""
+# Optional relative POST paths on the platform. Empty pair = display files only.
+map_publication_query_path: ""
+map_publication_commit_path: ""
 platform_username: ""
 platform_password: ""
 # 账号只有一个项目时自动选择；账号有多个项目时必须填写目标 projectId。

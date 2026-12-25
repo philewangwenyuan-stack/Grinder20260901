@@ -54,6 +54,43 @@ def _response_message(payload):
     return str(payload.get("msg", payload.get("message", "")) or "")
 
 
+class PublicationAuthority:
+    """Optional same-platform manifest receipts. File-service success is not an ACK."""
+    def __init__(self, client, query_path, commit_path):
+        self.client = client
+        self.paths = (query_path, commit_path)
+
+    def _send(self, export, path):
+        client = self.client
+        if (not all(isinstance(p, str) and re.fullmatch(r"/[A-Za-z0-9_./-]+", p)
+                    and not p.startswith("//") and ".." not in p for p in self.paths)
+                or self.paths[0] == self.paths[1] or not client._platform_token):
+            raise ValueError("invalid publication authority configuration")
+        try:
+            result = client._request_json(client.platform_base_url, path, method="POST",
+                                          body=export, headers={"token":client._platform_token})
+        except urllib.error.HTTPError as exc:
+            if exc.code == 409:
+                return {"conflict": True}
+            if exc.code in (401, 403):
+                client._file_token = ""
+            raise
+        if not isinstance(result, dict) or not result:
+            raise ValueError("missing publication receipt")
+        if result.get("conflict") is True:
+            return {"conflict": True}
+        if result.get("committed") is not True and result != {"found":False}:
+            raise ValueError("invalid publication receipt")
+        return result
+
+    def query(self, export):
+        result = self._send(export, self.paths[0])
+        return None if result.get("found") is False and len(result)==1 else result
+
+    def commit(self, export):
+        return self._send(export, self.paths[1])
+
+
 class PlatformFileSync:
     def __init__(
         self,
@@ -68,9 +105,13 @@ class PlatformFileSync:
         map_delete_retry_sec=30.0,
         map_delete_retry_max_sec=1800.0,
         pending_delete_path="",
+        publication_query_path="",
+        publication_commit_path="",
     ):
         self.enabled = bool(enabled)
         self.platform_base_url = str(platform_base_url or "").rstrip("/")
+        self.authority = (PublicationAuthority(self, publication_query_path, publication_commit_path)
+                          if publication_query_path or publication_commit_path else None)
         self.file_base_url = str(file_base_url or "").rstrip("/")
         self.username = str(username or "")
         self.password = str(password or "")
@@ -817,7 +858,7 @@ class PlatformFileSync:
                 try:
                     if not self.get_project_id() or not self._file_token:
                         self._authenticate()
-                    self.publications.pump(self)
+                    self.publications.pump(self, self.authority)
                 except Exception as exc:
                     rospy.logwarn("Publication sync unavailable: %s",exc)
                 self._stop_event.wait(5.0)

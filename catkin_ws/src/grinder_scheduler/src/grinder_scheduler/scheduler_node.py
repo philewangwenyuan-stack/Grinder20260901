@@ -1075,6 +1075,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             platform_password = os.environ.get("GRINDER_PLATFORM_PASSWORD", "").strip()
         self.platform_file_sync = PlatformFileSync(
             platform_base_url=rospy.get_param("~platform_base_url", ""),
+            publication_query_path=rospy.get_param("~map_publication_query_path", ""),
+            publication_commit_path=rospy.get_param("~map_publication_commit_path", ""),
             username=rospy.get_param("~platform_username", ""),
             password=platform_password,
             configured_project_id=rospy.get_param("~platform_project_id", ""),
@@ -4100,7 +4102,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
     def _wheel_speed_state_callback(self, msg):
         with self._wheel_speed_state_lock:
             self.last_wheel_speed_state = msg
-            if getattr(self, "_expansion", None) is not None or getattr(self, "_map_trial", None):
+            if hasattr(self, "_expansion_wheels"):
                 self._expansion_wheels.observe(msg, time.monotonic(), rospy.Time.now().to_sec())
         transition = getattr(self, "_manual_drive_transition", None)
         if transition is not None:
@@ -4272,7 +4274,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 result=pb.RESULT_FAILED, message="未开放续建验证")
         else:
             with self._map_mode_delete_lock:
-                if self._map_trial:
+                if self._map_trial or getattr(self, "_restore_pending", False):
                     response = pb.MapExpansionResponse(request_id=req.request_id,
                         result=pb.RESULT_BUSY, message="新图核验或回退中")
                 else:
@@ -9150,6 +9152,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         if not self._emergency_reset_lock.acquire(False):
             return TriggerResponse(success=False, message="emergency reset already in progress")
         try:
+            if getattr(self, "_restore_pending", False):
+                return TriggerResponse(success=False, message="等待恢复地图，请重启板端服务")
             # Keep the scheduler inhibited throughout all blocking verification.
             if not self._motion.latched:
                 self._motion.invalidate(emergency=True)
@@ -11368,7 +11372,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
 
         return response.SerializeToString(), pb.MSG_ID_MAP_ALIGNMENT_RESPONSE, pb.COMP_SCHEDULER
 
-    def handle_map_catalog_request(self, payload):
+    def handle_map_catalog_request(self, payload, paged=False):
         pb = self.sl_link_server.pb
         request = pb.MapCatalogRequest()
         request.ParseFromString(payload)
@@ -11387,7 +11391,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 entries=entries,
                 find_record_by_id=self._find_recorded_map_by_id,
                 include_thumbnails=self._map_catalog_include_thumbnails,
-                max_items=self._map_catalog_max_items,
+                max_items=len(entries) if paged else self._map_catalog_max_items,
                 max_thumb_b64_total=self._map_catalog_max_thumbnail_b64_total,
             )
             response.result = pb.RESULT_SUCCESS
@@ -11395,6 +11399,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._drawing_catalog_status(response)
             if getattr(request, "map_contract_version", 0) == 1:
                 self._map_publications.describe(response, self._find_recorded_map_by_id, self)
+            if paged:
+                return response.SerializeToString(), pb.MSG_ID_MAP_CATALOG_RESPONSE, pb.COMP_SCHEDULER
             max_payload_safe = 65000
             response_payload = response.SerializeToString()
             if len(response_payload) > max_payload_safe:

@@ -28,6 +28,91 @@ public object MapCatalogResponseKt {
     internal fun _build(): sl_link.SlLink.MapCatalogResponse = _builder.build()
 
     /**
+     * `string request_id = 8;`
+     */
+    public var requestId: kotlin.String
+      @JvmName("getRequestId")
+      get() = _builder.getRequestId()
+      @JvmName("setRequestId")
+      set(value) {
+        _builder.setRequestId(value)
+      }
+    /**
+     * `string request_id = 8;`
+     */
+    public fun clearRequestId() {
+      _builder.clearRequestId()
+    }
+
+    /**
+     * <code>uint32 page_index = 9;</code>
+     */
+    public var pageIndex: kotlin.Int
+      @JvmName("getPageIndex")
+      get() = _builder.getPageIndex()
+      @JvmName("setPageIndex")
+      set(value) {
+        _builder.setPageIndex(value)
+      }
+    /**
+     * `uint32 page_index = 9;`
+     */
+    public fun clearPageIndex() {
+      _builder.clearPageIndex()
+    }
+
+    /**
+     * <code>uint32 page_count = 10;</code>
+     */
+    public var pageCount: kotlin.Int
+      @JvmName("getPageCount")
+      get() = _builder.getPageCount()
+      @JvmName("setPageCount")
+      set(value) {
+        _builder.setPageCount(value)
+      }
+    /**
+     * `uint32 page_count = 10;`
+     */
+    public fun clearPageCount() {
+      _builder.clearPageCount()
+    }
+
+    /**
+     * `string history_map_id = 11;`
+     */
+    public var historyMapId: kotlin.String
+      @JvmName("getHistoryMapId")
+      get() = _builder.getHistoryMapId()
+      @JvmName("setHistoryMapId")
+      set(value) {
+        _builder.setHistoryMapId(value)
+      }
+    /**
+     * `string history_map_id = 11;`
+     */
+    public fun clearHistoryMapId() {
+      _builder.clearHistoryMapId()
+    }
+
+    /**
+     * <code>uint64 history_before = 12;</code>
+     */
+    public var historyBefore: kotlin.Long
+      @JvmName("getHistoryBefore")
+      get() = _builder.getHistoryBefore()
+      @JvmName("setHistoryBefore")
+      set(value) {
+        _builder.setHistoryBefore(value)
+      }
+    /**
+     * `uint64 history_before = 12;`
+     */
+    public fun clearHistoryBefore() {
+      _builder.clearHistoryBefore()
+    }
+
+    /**
      * `.sl_link.ResultCode result = 1;`
      */
     public var result: sl_link.SlLink.ResultCode
@@ -210,4 +295,3 @@ public object MapCatalogResponseKt {
 }
 public inline fun sl_link.SlLink.MapCatalogResponse.copy(block: `sl_link`.MapCatalogResponseKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapCatalogResponse =
   `sl_link`.MapCatalogResponseKt.Dsl._create(this.toBuilder()).apply { block() }._build()
-

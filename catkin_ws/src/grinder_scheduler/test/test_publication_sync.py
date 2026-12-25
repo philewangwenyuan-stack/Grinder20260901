@@ -286,3 +286,98 @@ def test_trial_acceptance_releases_transfer(node, tmp_path):
     client = transport()
     store.pump(client)
     client._upload_map.assert_called_once()
+
+
+def test_authority_reconciles_previous_upload_and_rejects_wrong_identity(node):
+    store = node._map_publications
+    publish_saved(node, "B", "save")
+    cloud = transport()
+    store.pump(cloud)
+    assert store._receipt("B")["state"] == "uploaded"
+    authority = SimpleNamespace(query=lambda export:dict(export, committed=True), commit=Mock())
+    store.pump(cloud, authority)
+    assert store._receipt("B")["ackSeq"] == 1
+    assert cloud._upload_map.call_count == 1
+    authority.commit.assert_not_called()
+
+
+def test_directory_split_and_oversized_thumbnail():
+    from grinder_scheduler.map_catalog_pages import split
+    from sl_link.message_gen import sl_link_pb2 as pb
+    response = pb.MapCatalogResponse(map_contract_version=1, device_id="D", project_id="P", total_count=410)
+    for i in range(410):
+        response.items.add(map_id=str(i), publication_id=str(i), publish_seq=i+1, map_revision="a"*64,
+                           thumbnail_image_b64="b"*(70000 if i==0 else 500))
+    pages = split(pb,response,"id")
+    assert len(pages)>1
+    for i,p in enumerate(pages):
+        assert p.ByteSize()<=65000 and p.device_id=="D" and p.project_id=="P"
+        assert p.request_id=="id" and p.page_index==i and p.page_count==len(pages)
+    assert [v.publish_seq for p in pages for v in p.items]==list(range(1,411))
+
+
+def test_history_restore_requires_current_head_and_stopped_latch(node):
+    import threading
+    import uuid
+    from grinder_scheduler.map_catalog_pages import dispatch
+    from sl_link.message_gen import sl_link_pb2 as pb
+    store = node._map_publications
+    versions = []
+    for i in range(17):
+        node._find_recorded_map_by_id("B")["name"] = "name"+str(i)
+        versions.append(publish_saved(node,"B","save"+str(i)))
+    req = pb.MapCatalogRequest(paged=True,map_contract_version=1, request_id=str(uuid.uuid4()), history_map_id="B",
+        expected_device="device", expected_project="project", expected_head=versions[-1]["publicationId"])
+    def call():
+        return dispatch(node,req,pb,lambda:True)[0]
+    first = call()
+    assert first.history_before==3 and len(first.items)==15
+    req.history_before=first.history_before
+    assert [i.publish_seq for i in call().items]==[2,1]
+    req.history_before=0
+    req.restore_publication_id=versions[0]["publicationId"]
+    intent=store._directory("B")/"restore.json"
+    node._map_mode_delete_lock=threading.RLock()
+    node._emergency_reset_lock=threading.Lock()
+    node._hot_pending=node._map_switching=node._map_trial=False
+    node.task_config=SimpleNamespace(task_id="old")
+    node._motion=SimpleNamespace(latched=False)
+    node.last_chassis_status=SimpleNamespace(disc_enabled=False,disc_speed_feedback=0)
+    node._chassis_connection_for_report=lambda:True
+    node._expansion_wheels=SimpleNamespace(stopped=lambda _:True)
+    assert call().result==pb.RESULT_FAILED and not intent.exists()
+    node._motion.latched=True
+    req.expected_head="stale"
+    assert call().result==pb.RESULT_FAILED and not intent.exists()
+    req.expected_head=versions[-1]["publicationId"]
+    node.last_chassis_status.disc_speed_feedback=10
+    assert call().result==pb.RESULT_FAILED and not intent.exists()
+    node.last_chassis_status.disc_speed_feedback=0
+    connection=iter([True,True,False])
+    assert dispatch(node,req,pb,lambda:next(connection))[0].result==pb.RESULT_FAILED
+    assert not intent.exists()
+    response=call()
+    assert response.result==pb.RESULT_SUCCESS, response.message
+    from grinder_scheduler.map_activation import busy
+    assert busy(node)
+    catalog=pb.MapCatalogResponse()
+    catalog.items.add(map_id="B",name="name16",map_revision=node._find_recorded_map_by_id("B")["map_revision"])
+    store.describe(catalog,node._find_recorded_map_by_id,node)
+    assert catalog.items[0].sync_state=="restore_pending" and catalog.items[0].asset_state==3
+    assert not node.task_config.task_id
+    assert node._restore_pending and json.loads(intent.read_bytes())["expected"]==17
+    assert store._index("B")["head"]["publishSeq"]==17
+
+
+def test_layer_cache_invalidates_same_size_replacement(node,tmp_path):
+    from grinder_scheduler.map_publications import working_layer_hash, snapshot_layers, _digest
+    path = tmp_path/"overlay.npy"
+    path.write_bytes(b"before")
+    record = node._find_recorded_map_by_id("B")
+    first = working_layer_hash(node,"B",record)
+    assert first == _digest(snapshot_layers(node,"B",record))
+    other = tmp_path/"replacement"
+    other.write_bytes(b"after!")
+    other.replace(path)
+    assert first != working_layer_hash(node,"B",record)
+    assert working_layer_hash(node,"B",record) == _digest(snapshot_layers(node,"B",record))

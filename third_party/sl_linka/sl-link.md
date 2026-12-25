@@ -1492,3 +1492,16 @@ DeviceStatusReport 字段 45～49 依次为 expansion_state（recording、sealed
 - query 首次按地图查询，后续使用响应 binding 原样回传，活跃时 6 秒内续约。start 绑定地图会话、原图资产摘要和父发布号。pause 封存，resume 重新锚定并开启独立段，stash 暂存，freeze 异步校验，discard 放弃。重连先查询。request_id 每次唯一，写入超时先查询，禁止盲重发。
 - publish 必须携带 review 返回的 candidate_id、草稿及修订、采集段标识、inherit_layers 和 keep_crop 确认。pending 只代表重启装载意图已落盘，随后从地图目录重新核对正式版本及云确认。preview_png 是独立完整对比图，不得送入普通地图流或定位。
 - 续建手控复用控制口 ManualDriveControl.expansion_segment_id 字段 7，仅接受活跃段。普通手控留空。松手、停止和急停保留原安全链路。
+
+
+### 目录分页与历史版本
+
+数据通道契约 v1 协商能力位 512。旧请求保持单响应。新请求指定 paged 和 UUID request_id。响应按同一请求返回 1 至 512 页，每页不超过 65000 字节，page_index 从零起，每页重复总条数、设备、项目及契约版本。可去掉超大缩略图。客户端只在页序、数量、地图 ID 唯一性与身份核验完成后发布目录。
+
+history_map_id 选择历史查询，必须绑定 expected_device、expected_project、expected_head。每次最多 15 条，按序号倒序，history_before 为下一批的排他上界，零表示没有更多。历史响应独立处理，不替换当前地图列表。restore_publication_id 指定恢复目标，history_before 必须为零。成功仅表示恢复意图已落盘。重启服务装载后核对新序号并重新定位。只读历史不会触发装载。
+
+### 平台版本回执约定
+
+查询与提交 POST 相同的展示清单，含 projectId、deviceId、mapId、publicationId、publishSeq、parentId、assetRevision、mapName、scope、deleted 和 exportManifestId。scope 固定为 display。平台按项目、设备、地图、发布 ID 幂等核对，按父版本和序号验证更新，禁止以同 ID 覆盖不同内容。parentId 是本机发布链中的直接父版本，被拒绝的试用版不传输，遇到平台无法证明的断链应报冲突。
+
+查询未找到仅返回 `{"found":false}`。命中或提交成功必须原样返回全部清单字段并附加 `"committed":true`。HTTP 409 或 `{"conflict":true}` 表示冲突。超时或无有效回执先重查。展示文件与业务地图分离，上传成功不能充当确认。
