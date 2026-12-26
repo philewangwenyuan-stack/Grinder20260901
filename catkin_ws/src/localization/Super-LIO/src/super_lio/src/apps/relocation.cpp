@@ -1,6 +1,7 @@
 
 #include "lio/super_lio_location.h"
 #include "lio/base_kinematics.h"
+#include "../expansion/trial.hpp"
 
 #include <sys/resource.h>
 #include <tbb/parallel_for.h>
@@ -350,6 +351,14 @@ bool SuperLIOReLoc::kf_init(){
 
 
 bool SuperLIOReLoc::map_init(){
+  trial_reference_.reset();
+  if (!g_update_map && g_map_name == "loc_map.pcd") {
+    try {
+      trial_reference_ = std::make_shared<::expansion::TrialReference>(g_save_map_dir);
+    } catch (const std::exception& error) {
+      LOG(ERROR) << "Parent evidence unavailable: " << error.what();
+    }
+  }
   std::string map_name = g_save_map_dir + "/" + g_map_name;
 
   if(pcl::io::loadPCDFile<PointType>(map_name, *loc_map_) == -1){
@@ -1012,6 +1021,29 @@ void SuperLIOReLoc::Output(){
     }
   }
   add_value("base_only", local_frame_ ? "false" : "true");
+  if (trial_reference_ && !local_frame_) {
+    try {
+      if (trial_reference_->active()) {
+        const size_t count = ds_undistort_->size();
+        const size_t stride = std::max<size_t>(1, (count + 1023) / 1024);
+        ::expansion::Scan scan((count + stride - 1) / stride, 3);
+        for (size_t i = 0; i < count; i += stride) {
+          const auto& p = ds_undistort_->points[i];
+          scan.row(i / stride) << p.x, p.y, p.z;
+        }
+        ::expansion::Pose pose;
+        pose.leftCols<3>() = state.R.R_.cast<double>();
+        pose.col(3) = state.p.cast<double>();
+        add_value("parent_revision", trial_reference_->base);
+        add_value("parent_operation", trial_reference_->operation);
+        add_value("parent_verified", trial_reference_->verify(scan, pose) ? "true" : "false");
+      } else {
+        trial_reference_.reset();
+      }
+    } catch (const std::exception& error) {
+      ROS_WARN_STREAM_THROTTLE(2.0, "Parent evidence unavailable: " << error.what());
+    }
+  }
   add_value("tracking_segment", tracking_id_);
   diagnostics.status.push_back(registration);
   pub_registration_diag_.publish(diagnostics);

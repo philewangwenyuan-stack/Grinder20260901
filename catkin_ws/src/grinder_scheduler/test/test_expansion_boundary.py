@@ -11,9 +11,9 @@ import numpy as np
 import yaml
 
 import test_expansion_validation as fixtures
-from grinder_scheduler.expansion_candidate import finalize
+from grinder_scheduler.expansion_candidate import finalize, verify_frame
 from grinder_scheduler.map_publications import _atomic_json, _digest
-from super_lio_expansion import candidate, contract
+from expansion_reference import candidate, contract
 
 
 class Boundary(unittest.TestCase):
@@ -27,9 +27,9 @@ class Boundary(unittest.TestCase):
                        revision=self.session["map_revision"], segments=[str(self.capture)])
         _atomic_json(self.out/"geometry-request.json", request)
         src = Path(candidate.__file__).resolve().parents[1]
-        env = dict(os.environ, PYTHONPATH=str(src), GRINDER_EXPANSION_BACKEND="python",
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(src), str(src.parent/"src")]),
                    OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
-        subprocess.run([sys.executable, "-B", "-m", "super_lio_expansion.candidate", str(self.out)],
+        subprocess.run([sys.executable, "-B", "-m", "expansion_reference.candidate", str(self.out)],
                        cwd=self.out, env=env, check=True, timeout=60)
         path = self.out/"geometry.json"
         receipt = json.loads(path.read_bytes())
@@ -62,7 +62,7 @@ class Boundary(unittest.TestCase):
         image = np.pad(original, ((0, 2), (3, 0)), constant_values=205)
         new = dict(old, origin=[-.3, -.2, 0])
         def check(metadata):
-            candidate.verify_frame(original, old, image, metadata, (3, 2))
+            verify_frame(original, old, image, metadata, (3, 2))
         check(new)
         for bad in (dict(new, resolution=.11), dict(new, origin=[-.29, -.2, 0]),
                     dict(new, origin=[-.3, -.2, .01])):
@@ -73,8 +73,8 @@ class Boundary(unittest.TestCase):
             check(new)
 
     def test_reconstruction_rechecks_sealed_content(self):
-        from super_lio_expansion.expansion_space import observations
-        from super_lio_expansion.expansion_record import checkpoint
+        from expansion_reference.expansion_space import observations
+        from expansion_reference.expansion_record import checkpoint
         self.record()
         path = self.capture/"session.json"
         session = json.loads(path.read_bytes())
@@ -86,3 +86,14 @@ class Boundary(unittest.TestCase):
         checkpoint(self.capture, session)
         with self.assertRaisesRegex(ValueError, "stale_segment"):
             next(observations([self.capture], [report]))
+
+def test_only_unknown_cells_can_be_filled_in_parent():
+    original = np.array([[0,205,254],[205,1,255]],np.uint8)
+    child = np.array([[0,254,254],[0,1,255]],np.uint8)
+    spec = dict(origin=[1.,-2.,0],resolution=.1)
+    verify_frame(original,spec,child,spec,(0,0))
+    for xy, value in [((0,0),254),((0,2),0),((1,1),254),((0,1),7)]:
+        changed = child.copy()
+        changed[xy] = value
+        with np.testing.assert_raises(ValueError):
+            verify_frame(original,spec,changed,spec,(0,0))

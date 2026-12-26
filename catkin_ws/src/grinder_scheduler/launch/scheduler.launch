@@ -1,15 +1,12 @@
 <launch>
   <arg name="scheduler_config" default="$(find grinder_scheduler)/config/scheduler.yaml" />
   <arg name="scheduler_local_config" default="$(optenv GRINDER_SCHEDULER_LOCAL_CONFIG)" />
-  <arg name="aurora_ip_address" default="192.168.0.114" />
-  <arg name="aurora_raw_image_on" default="true" />
-  <arg name="aurora_no_preview_image" default="false" />
   <arg name="navigation_map_yaml_path" default="$(find teb_local_planner_tutorials)/maps/map.yaml" />
   <arg name="local_rtsp_mediamtx_path" default="tools/mediamtx/mediamtx" />
   <arg name="map_topic" default="/map" />
   <arg name="odom_topic" default="/lio/odom" />
-  <arg name="left_image_topic" default="/slamware_ros_sdk_server_node/left_image_raw" />
-  <arg name="right_image_topic" default="/slamware_ros_sdk_server_node/right_image_raw" />
+  <arg name="left_image_topic" default="/camera/left/image_raw" />
+  <arg name="right_image_topic" default="/camera/right/image_raw" />
   <arg name="super_lio_map_root" default="/home/neardi/work/Grinder/maps" />
   <arg name="enable_metrics_node" default="false" />
   <arg name="metrics_export_enabled" default="true" />
@@ -64,9 +61,6 @@
     <rosparam command="load" file="$(arg scheduler_config)" />
     <rosparam command="load" file="$(find grinder_scheduler)/config/super_lio.yaml" />
     <rosparam if="$(eval bool(arg('scheduler_local_config')))" command="load" file="$(arg scheduler_local_config)" />
-    <param name="aurora_ip_address" value="$(arg aurora_ip_address)" />
-    <param name="aurora_raw_image_on" value="$(arg aurora_raw_image_on)" />
-    <param name="aurora_no_preview_image" value="$(arg aurora_no_preview_image)" />
     <param name="navigation_map_yaml_path" value="$(arg navigation_map_yaml_path)" />
     <param name="local_rtsp_mediamtx_path" value="$(arg local_rtsp_mediamtx_path)" />
     <param name="map_topic" value="$(arg map_topic)" />

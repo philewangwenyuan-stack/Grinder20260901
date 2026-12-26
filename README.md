@@ -269,7 +269,6 @@ Catkin 编译。补齐固定版本 Livox 依赖后，本地 WSL 的 `PROFILE=map
 常用调度参数（`scheduler.yaml`）：
 
 - `path_goal_reach_dist`：到点判定距离
-- `path_segment_timeout`：当前段超时重发时间
 - `draw_region_label_on_preview`：区域名称是否绘制
 - `draw_region_id_on_preview`：是否拼接显示区域ID
 - `live_map_cache_clear_mode`：`all` / `memory_only`
@@ -435,6 +434,7 @@ rosdep install \
 sudo apt install -y \
   libboost-all-dev libeigen3-dev libmetis-dev libpcl-dev \
   libgoogle-glog-dev libgflags-dev libyaml-cpp-dev libceres-dev libusb-1.0-0-dev \
+  libopencv-dev libssl-dev nlohmann-json3-dev ros-noetic-message-filters ros-noetic-libg2o \
   python3-pip python3-yaml python3-serial python3-protobuf python3-paho-mqtt ffmpeg \
   ros-noetic-navigation ros-noetic-pcl-ros ros-noetic-cv-bridge \
   ros-noetic-tf2-geometry-msgs ros-noetic-laser-geometry ros-noetic-robot-state-publisher \
@@ -642,9 +642,8 @@ source "$LIVOX_WS/devel/setup.bash"
 已有目录时检查版本后复用，不要覆盖设备的 `MID360s_config.json`。
 `ROS_EDITION=ROS1` 和 ROS 1 package.xml 必须同时正确；不要加载 ROS 2 环境。
 
-**纯 MID-360S、未安装 Aurora Linux SDK 链接库的板端，使用下面的选择性构建。**
-调度器仍依赖 `slamware_ros_sdk` 的 ROS 消息，须生成消息，但不用构建 Aurora 服务节点。
-第一步只完成 CMake 配置并列出目标，第二步构建实际运行目标，避免默认 `all` 拉入缺库的 Aurora。
+**MID-360S 板端选择性构建**
+先生成目标列表，再构建底盘、调度、Super-LIO、增量建图和导航所需目标。
 
 ~~~bash
 cd "$GRINDER_WS"
@@ -659,7 +658,8 @@ catkin_make --only-pkg-with-deps \
   --make-args help
 cmake --build build --parallel 2 --target \
   grinder_chassis_driver_generate_messages grinder_scheduler_generate_messages \
-  slamware_ros_sdk_generate_messages super_lio_node relocation_node \
+  super_lio_node relocation_node \
+  super_lio_expansion_record super_lio_expansion_candidate super_lio_expansion_replay \
   super_lio_loop_node super_lio_graph_backend_node cloud_to_occupancy_grid_node \
   regulated_pure_pursuit_controller carrot_planner move_base_node map_server \
   map_server-map_saver clear_costmap_recovery rotate_recovery navfn
@@ -674,25 +674,24 @@ Ubuntu 20.04 的 `binutils` 提供 `ld.gold`，先用 `command -v ld.gold` 确�
 `super_lio_loop_node`、`super_lio_graph_backend_node`。**编译工业后端不等于开启运行时回环**，
 后者由 `super_lio_loop_closure` 等配置决定。MST27 的原生扩展仍按 2.1 节单独构建。
 
-安装了所需 Aurora 链接库的完整系统也可使用平台脚本：
+也可使用平台脚本按模块构建。
 
 ~~~bash
 cd "$GRINDER_WS"
 CATKIN_JOBS=2 CATKIN_LOAD=2 PROFILE=mapping ./build_grinder_platform.sh
-PROFILE=runtime ./build_grinder_platform.sh   # 底盘、Aurora、调度器，包含 Aurora 服务编译
+PROFILE=runtime ./build_grinder_platform.sh   # 底盘、Livox、Super-LIO、调度器
 PROFILE=nav     ./build_grinder_platform.sh   # move_base、RPP/TEB
-PROFILE=full    ./build_grinder_platform.sh   # 完整平台，包含 Aurora
+PROFILE=full    ./build_grinder_platform.sh   # 运行、建图、工业回环与导航
 ~~~
 
-`PROFILE=mapping` 自动传入工业后端强制选项。切换构建方式前检查
-`build/CMakeCache.txt` 的 `CATKIN_WHITELIST_PACKAGES`；纯 MID-360S 板不要用
-“清空白名单后全量构建”解决缺包问题，否则会重新触发 Aurora 链接失败。
+`PROFILE=mapping` 和 `PROFILE=full` 均要求工业回环后端。切换构建方式时，
+检查 `build/CMakeCache.txt` 中的 `CATKIN_WHITELIST_PACKAGES` 是否符合所需模块。
 跨架构/跨路径拷贝只同步源码，在目标机重新生成 `build/devel`，不要复用 Windows 或 x86_64 产物。
 
 ### 4.1 编译 Super-LIO
 
 本小节用于已有依赖和工作区的增量编译；首次部署纯 MID-360S 板端先完成上一节的
-独立 Livox 工作区与选择性目标构建，避免遗漏底盘/调度消息或触发 Aurora 链接。
+独立 Livox 工作区与选择性目标构建，确保底盘和调度消息已生成。
 
 本次修改包含 Super-LIO 的 C++ 位姿输出、初始定位、速度及协方差换算，以及
 回环代码、launch 和调度模式管理器。**必须在目标 Linux / ROS Noetic 环境重新编译，
@@ -909,7 +908,7 @@ rosnode list | grep -E 'super_lio_loop|super_lio_node|relocation_node|map_server
 
 同步本次源码后，先停止运行中的任务，再在板端安装依赖并重新构建。
 虽然灯带节点主要是 Python，新增的 Catkin 安装入口和依赖仍需更新；
-本机应已具备上文的完整项目依赖，包括 slamware_ros_sdk 和 super_lio：
+本机应已具备上文的完整项目依赖，包括 Livox 和 Super-LIO。
 
 ~~~bash
 sudo apt install -y python3-serial
@@ -919,8 +918,6 @@ PROFILE=runtime ./build_grinder_platform.sh
 source "$GRINDER_WS/devel/setup.bash"
 ~~~
 
-上述 runtime 构建要求 Aurora 链接库齐全。纯 MID-360S 板端改用
-[正式 Release 编译](#4-正式-release-编译) 中的选择性目标，不要为更新灯带而拉起 Aurora 服务编译。
 
 构建成功后，重启底盘和调度节点，使新增的状态话题生效。
 先在独立终端运行模拟后端，不会打开 USB 或发送运动控制命令：
@@ -1676,7 +1673,7 @@ ROS/Catkin 环境加载期间临时关闭未定义变量检查，避免全新 sy
 灯带 launch 保留自身 `respawn`；同一工作区的重复启动由启动脚本锁拒绝。
 服务启动成功只代表进程已启动，ROS 状态是否完整应查看灯带与 `/indicator/state`。
 
-Super-LIO、Aurora 和 Gazebo 启动脚本在 `catkin_ws/logs/` 下按启动建目录。受管启动将 485 原始日志写入 `rs485/`，显式指定的文件名保留为前缀。独立底盘启动沿用配置路径。服务管理日志见 journal。
+Super-LIO 和 Gazebo 启动脚本在 `catkin_ws/logs/` 下按启动建目录。受管启动将 485 原始日志写入 `rs485/`，显式指定的文件名保留为前缀。独立底盘启动沿用配置路径。服务管理日志见 journal。
 
 维护进程每 5 秒检查一次。已结束归档超过 400 份（`GRINDER_LOG_KEEP_RUNS` 可调低）、受管目录连同 ZIP 缓存超过 30 GiB（`GRINDER_LOG_TOTAL_MIB=30720`），或磁盘剩余空间低于预留值时，先按启动时间删除最早的已结束归档。仍超限时清理当前启动中最旧的受管高频分卷，保护首卷 485、当前写入文件、`task_events.log` 和 `indicator_events.log`。仅剩受保护数据时会报警，容量可超过预算。
 
@@ -1727,7 +1724,7 @@ python3 catkin_ws/scripts/test_grinder_service.py -v
 | --- | --- |
 | 板端系统 | RK3588 / aarch64，Ubuntu 20.04.6，ROS 1 Noetic，Python 3.8，约 8 GB 内存 |
 | 源码与运行用户 | `/home/ztl/work/Grinder`，服务以普通用户 `ztl` 运行；SSH 管理用户不等于服务用户 |
-| 链路 | MID-360S → Livox → Super-LIO → 二维地图/定位 → 调度 → RPP/move_base；未启用 Aurora |
+| 链路 | MID-360S → Livox → Super-LIO → 二维地图/定位 → 调度 → RPP/move_base |
 | Livox | SDK2 v1.3.1；driver2 `13eb05e4e6dd7a765b934d0c5fd6236676a57b49`；独立工作区 `/home/ztl/Livox/ws_livox` |
 | 算法依赖 | GTSAM 4.2.2；fast_gicp `0e7ec1441c99f7be453db2ea216d5de029387417`，安装到 `/usr/local` 后执行 `ldconfig` |
 | 导航运行依赖 | STVL `1.4.5-1focal.20250521.012635`、OpenVDB 6.2、Blosc、libjemalloc2；版本号为当天记录，安装时以 focal/arm64 仓库可用包为准 |
@@ -2020,7 +2017,6 @@ PY
 | --- | --- | --- |
 | Livox 编译提示 `kLivoxLidarDoubleEchoData` / `LivoxLidarDoubleEchoRawPoint` 不存在 | 新 driver master 包含更新的 MID-360L 接口，与 SDK2 v1.3.1 不匹配 | 固定本文 MID-360S 已验证的 driver commit；使用 ROS 1 package.xml 和 `ROS_EDITION=ROS1` 重建 |
 | 协议导入失败，找不到 `google.protobuf.internal.builder` | 系统 protobuf 3.6.1 早于当前生成代码所需版本 | Python 3.8 环境安装 protobuf 4.25.1；用实际服务用户/解释器验证导入 |
-| 找不到 Aurora 的 Linux `.so`，完整构建失败 | runtime/full profile 包含 Aurora；纯 MID-360S 不运行 Aurora，但调度仍需其消息 | 用第 4 节选择性目标构建并生成 `slamware_ros_sdk` 消息；不通过全量构建或开启 Aurora 绕过 |
 | Super-LIO 链接看似卡死，单核 CPU 很高 | 大量 PCL/VTK 依赖使用 BFD 链接较慢 | 改用 `-fuse-ld=gold`，控制并行 2、准备 swap；当天未观察到 OOM，不能把慢链接一概诊断成内存不足 |
 | MST27 已有 Python 文件，但缺少原生内核 | Catkin 构建不会自动替代 MST27 独立 CMake 构建 | 安装 pybind11/科学 Python 依赖，单独生成 CPython 3.8 aarch64 `.so` 并跑预处理回归；不能复制 x86 扩展 |
 | 原管理网口地址前缀错误 | 旧 NM profile 保存为 `192.168.1.2/0` | 修正并持久化为 `/24`；当前管理已切到热点 `.3`，不能继续用拔线的 `.2` 诊断在线状态 |

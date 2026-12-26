@@ -88,14 +88,14 @@
 | `0x050D` | `VideoStreamInfoResponse` | `LOWER -> APP` | `COMP_SCHEDULER` | 返回视频流地址和在线状态 |
 | `0x050E` | `PathPlanRequest` | `APP -> LOWER` | `COMP_SCHEDULER` | 请求立即执行路径规划，可选同时返回路径分片 |
 | `0x050F` | `PathPlanResponse` | `LOWER -> APP` | `COMP_SCHEDULER` | 返回规划结果摘要（是否成功、版本、点数、里程） |
-| `0x0510` | `MapSyncRequest` | `APP -> LOWER` | `COMP_SCHEDULER` | 请求 STCM 下载/上传与导航地图刷新 |
+| `0x0510` | `MapSyncRequest` | `APP -> LOWER` | `COMP_SCHEDULER` | 旧接口，操作 2 按地图 ID 启用定位，操作 1 返回失败 |
 | `0x0511` | `MapSyncResponse` | `LOWER -> APP` | `COMP_SCHEDULER` | 返回地图同步结果 |
 | `0x0512` | `MapModeRequest` | `APP -> LOWER` | `COMP_SCHEDULER` | 请求雷达切换建图/定位模式 |
 | `0x0513` | `MapModeResponse` | `LOWER -> APP` | `COMP_SCHEDULER` | 返回生命周期状态、地图身份和残留节点 |
-| `0x0526` | `RadarSystemStatusRequest` | `APP -> LOWER` | `COMP_SYSTEM` | 查询雷达最新系统状态 |
-| `0x0527` | `RadarSystemStatusResponse` | `LOWER -> APP` | `COMP_SYSTEM` | 返回雷达状态和时间戳 |
-| `0x0528` | `RadarMapSyncRequest` | `APP -> LOWER` | `COMP_SYSTEM` | 触发雷达同步当前地图 |
-| `0x0529` | `RadarMapSyncResponse` | `LOWER -> APP` | `COMP_SYSTEM` | 返回雷达地图同步指令发送结果 |
+| `0x0526` | `RadarSystemStatusRequest` | `APP -> LOWER` | `COMP_SYSTEM` | 兼容旧状态查询 |
+| `0x0527` | `RadarSystemStatusResponse` | `LOWER -> APP` | `COMP_SYSTEM` | 返回状态不可用 |
+| `0x0528` | `RadarMapSyncRequest` | `APP -> LOWER` | `COMP_SYSTEM` | 兼容旧地图同步请求 |
+| `0x0529` | `RadarMapSyncResponse` | `LOWER -> APP` | `COMP_SYSTEM` | 返回不支持，`sent=false` |
 | `0x052A` | `RadarRelocalizationRequest` | `APP -> LOWER` | `COMP_SYSTEM` | 携带 `map_id/map_revision` 与初始位姿 |
 | `0x052B` | `RadarRelocalizationResponse` | `LOWER -> APP` | `COMP_SYSTEM` | 返回请求受理结果、地图身份和生命周期状态 |
 | `0x052C` | `RadarRelocalizationStatusRequest` | `APP -> LOWER` | `COMP_SYSTEM` | 查询 Super-LIO 生命周期与定位质量 |
@@ -145,7 +145,7 @@
 | 底盘 | 底盘使能状态 |
 | 位置 | 当前 `x/y/heading`、定位协方差、定位质量（0～100） |
 | 避障 | `collision_imminent`，来源 `/rpp/collision_imminent`，`true` 表示导航检测到即将碰撞 |
-| 雷达 | `radar_system_status_available`、`radar_system_status`，来源 `/slamware_ros_sdk_server_node/system_status` |
+| 旧雷达状态 | `radar_system_status_available=false`，`radar_system_status` 为空。定位状态由 Super-LIO 单独上报 |
 
 ### 快照读取
 
@@ -153,12 +153,10 @@
 |---|---|---|
 | `CameraFrameRequest` | `CameraFrameChunk` | 相机画面通过分片回传 |
 | `MapRequest` | `MapRequestResult`、`MapChunk` | 先返回请求结果；就绪时按请求 ID 和快照 ID 分片回传 |
-| `RadarSystemStatusRequest` | `RadarSystemStatusResponse` | 返回雷达 `/slamware_ros_sdk_server_node/system_status` 最新状态 |
-| `RadarMapSyncRequest` | `RadarMapSyncResponse` | 向雷达 `/slamware_ros_sdk_server_node/sync_map` 发布一次同步请求 |
+| `RadarSystemStatusRequest` | `RadarSystemStatusResponse` | 返回 `RESULT_FAILED`、`available=false` 和 `radar_system_status_unavailable` |
+| `RadarMapSyncRequest` | `RadarMapSyncResponse` | 返回 `RESULT_FAILED` 和 `sent=false`，不切换或修改地图 |
 
-`RadarSystemStatusResponse` 中，`available` 表示调度程序是否已经收到雷达状态，
-`status` 保留雷达原始状态字符串，`timestamp_ns` 保留雷达消息时间戳。尚未收到状态时
-返回 `RESULT_FAILED` 和 `radar_system_status_unavailable`。
+新客户端使用 `MapSaveRequest` 保存地图，通过 `MapModeRequest` 选择地图并启动定位。
 
 ## 控制指令
 

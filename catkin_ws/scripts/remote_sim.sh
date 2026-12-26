@@ -42,7 +42,6 @@ sync_source() {
     --exclude='.venv/' --exclude='venv/' --exclude='node_modules/' --exclude='.gradle/' \
     --exclude='build/' --exclude='build-*/' --exclude='build_wsl_*/' --exclude='build.bak*/' --exclude='devel/' \
     --exclude='devel.bak*/' --exclude='install/' --exclude='logs/' --exclude='temp/' \
-    --include='/catkin_ws/src/2-dnavigation-package/aurora_remote_public/lib/***' \
     --exclude='__pycache__/' --exclude='*.pyc' --exclude='*.so' --exclude='*.so.*' \
     --exclude='*.pcd' --exclude='*.stcm' \
     --exclude='*.a' --exclude='scheduler.local.yaml' \

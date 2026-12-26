@@ -307,7 +307,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._active_segment_last_progress_update_time = time.time()
         self._active_segment_last_switch_time = 0.0
         self._active_segment_goal_sent_index = -1
-        self._goal_points = []
         self._goal_segment_yaw_threshold_deg = max(
             1.0, float(rospy.get_param("~path_goal_segment_yaw_threshold_deg", 25.0))
         )
@@ -355,8 +354,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._task_enable_runtime_active = False
         self._path_plan_request_use_all_regions = bool(rospy.get_param("~path_plan_request_use_all_regions", True))
         self._exec_goal_reach_dist = max(0.05, float(rospy.get_param("~path_goal_reach_dist", 0.12)))
-        self._exec_goal_interval = max(0.1, float(rospy.get_param("~path_goal_interval", 1.0)))
-        self._exec_segment_timeout = max(2.0, float(rospy.get_param("~path_segment_timeout", 10.0)))
         self._active_segment_plan_topic = rospy.get_param(
             "~active_segment_plan_topic", "/grinder/navigation/active_segment_plan"
         )
@@ -385,16 +382,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._active_segment_progress_epsilon_m = max(
             0.001, float(rospy.get_param("~active_segment_progress_epsilon_m", 0.1))
         )
-        self._exec_max_linear = max(0.05, float(rospy.get_param("~path_exec_max_linear", 0.35)))
-        self._exec_max_angular = max(0.1, float(rospy.get_param("~path_exec_max_angular", 0.9)))
-        self._exec_k_linear = max(0.05, float(rospy.get_param("~path_exec_k_linear", 0.8)))
-        self._exec_k_angular = max(0.05, float(rospy.get_param("~path_exec_k_angular", 1.5)))
         self._exec_active = False
-        self._exec_goal_index = 0
-        self._exec_last_send_time = 0.0
-        self._exec_last_force_send_time = 0.0
-        self._exec_goal_start_time = 0.0
-        self._exec_publish_start_pose_once = False
         self._exec_region_order = []
         self._exec_region_index = -1
         self._exec_region_repeat_done = {}
@@ -646,15 +634,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     "preview_rga_enabled=true but RGA device/backend is unavailable; fallback to OpenCV."
                 )
         self._planned_path_preview_include_overlay = bool(rospy.get_param("~planned_path_preview_include_overlay", True))
-        # Path preview annotation policy:
-        # disable direction arrows / target index overlays to keep the preview clean.
-        self._planned_path_preview_show_direction = False
-        self._planned_path_preview_arrow_step = max(
-            1, int(rospy.get_param("~planned_path_preview_arrow_step", 10))
-        )
-        self._planned_path_preview_arrow_len_px = max(
-            4, int(rospy.get_param("~planned_path_preview_arrow_len_px", 12))
-        )
         self._preview_snapshot_cache_key = None
         self._preview_snapshot_cache = None
         self._path_preview_payload_cache_key = None
@@ -696,7 +675,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         self._live_preview_format = rospy.get_param("~live_preview_format", "jpg")
         self._live_preview_file = _resolve_runtime_path(
-            rospy.get_param("~live_preview_file", "temp/aurora_map_preview_latest.jpg"),
+            rospy.get_param("~live_preview_file", "temp/map_preview_latest.jpg"),
             self._runtime_base_dir,
         )
         self._live_preview_next_time = 0.0
@@ -841,24 +820,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         self._clear_costmaps_proxy = None
         self._change_map_service = rospy.get_param("~change_map_service", "/change_map")
-        self._radar_system_status_topic = rospy.get_param(
-            "~radar_system_status_topic",
-            "/slamware_ros_sdk_server_node/system_status",
-        )
-        self._radar_relocalization_status_topic = rospy.get_param(
-            "~radar_relocalization_status_topic",
-            "/slamware_ros_sdk_server_node/relocalization_status",
-        )
-        self._radar_system_status_lock = threading.Lock()
-        self._radar_system_status_available = False
-        self._radar_system_status = ""
-        self._radar_system_status_timestamp_ns = 0
-        self._radar_relocalization_status_lock = threading.Lock()
-        self._radar_relocalization_raw_available = False
-        self._radar_relocalization_raw_status = ""
-        self._radar_relocalization_raw_timestamp_ns = 0
-        self._radar_relocalization_aggregate_status = "idle"
-        self._radar_relocalization_aggregate_timestamp_ns = 0
         self._change_map_proxy = None
 
         self._map_payload_builder = MapPayloadBuilder(metrics=metrics)
@@ -875,17 +836,17 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         )
         self.ros_data_bridge = RosDataBridge(
             image_inputs_enabled=bool(rospy.get_param("~image_inputs_enabled", False)),
-            map_topic=rospy.get_param("~map_topic", "/slamware_ros_sdk_server_node/map"),
-            odom_topic=rospy.get_param("~odom_topic", "/slamware_ros_sdk_server_node/odom"),
-            left_image_topic=rospy.get_param("~left_image_topic", "/slamware_ros_sdk_server_node/left_image_raw"),
-            right_image_topic=rospy.get_param("~right_image_topic", "/slamware_ros_sdk_server_node/right_image_raw"),
+            map_topic=rospy.get_param("~map_topic", "/map"),
+            odom_topic=rospy.get_param("~odom_topic", "/lio/odom"),
+            left_image_topic=rospy.get_param("~left_image_topic", "/camera/left/image_raw"),
+            right_image_topic=rospy.get_param("~right_image_topic", "/camera/right/image_raw"),
             first_frame_save_dir=_resolve_runtime_path(
                 rospy.get_param("~first_frame_save_dir", "temp"),
                 self._runtime_base_dir,
             ),
             save_first_frame_on_startup=bool(rospy.get_param("~save_first_frame_on_startup", False)),
             use_depth_colorized_image=rospy.get_param("~use_depth_colorized_image", True),
-            depth_image_colorized_topic=rospy.get_param("~depth_image_colorized_topic", "/slamware_ros_sdk_server_node/depth_image_colorized"),
+            depth_image_colorized_topic=rospy.get_param("~depth_image_colorized_topic", "/camera/depth/image_color"),
             localization_quality_position_reference_m=rospy.get_param(
                 "~localization_quality_position_reference_m", 0.1
             ),
@@ -1266,7 +1227,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 {
                     "start": int(cursor),
                     "end": int(end_idx),
-                    "goal": int(end_idx),
                     "path_type": str(points[cursor].get("path_type", "") or ""),
                     "length": self._segment_length(cached_xy, cursor, end_idx),
                     "yaw": self._segment_yaw(cached_xy, cursor, end_idx),
@@ -1589,7 +1549,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._record_field_event("navigation_goal", goal_id=goal_id, segment=segment_index,
                                      reason=reason, retries=watch.retries)
         self._active_segment_goal_sent_index = segment_index
-        self._exec_goal_start_time = time.time()
         rospy.loginfo(
             "Published active segment goal: segment=%d/%d path_index=%d x=%.3f y=%.3f reason=%s",
             segment_index + 1,
@@ -1816,17 +1775,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return None
         return float(yaw)
 
-    @staticmethod
-    def _yaw_from_quaternion(quat):
-        try:
-            x = float(quat.get("x", 0.0))
-            y = float(quat.get("y", 0.0))
-            z = float(quat.get("z", 0.0))
-            w = float(quat.get("w", 1.0))
-        except Exception:
-            return 0.0
-        return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
-
     def _pose_for_sl_link_report(self):
         # SL-LinkA previews and APP edit coordinates use the original map
         # frame. Report the robot position and heading in that same frame;
@@ -1948,23 +1896,13 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                     nearest_index = idx
             # Keep cursor in sync for status/progress logic.
             self.current_path_index = nearest_index
-            target_index = self._select_precomputed_goal_index(nearest_index)
+            target_index = self._resolve_straight_segment_end_index(nearest_index)
         except Exception:
             target_index = endpoint_index
         endpoint = self.current_path.points[target_index]
         cached_xy = [(float(p.get("x", 0.0)), float(p.get("y", 0.0))) for p in self.current_path.points]
         quat = self._resolve_point_orientation(endpoint, target_index, cached_xy)
         self.goal_pub.publish(self._build_navigation_goal_msg(endpoint, target_index, quat))
-
-    # Backward compatibility for older internal calls; keeps behavior periodic.
-    def _select_precomputed_goal_index(self, nearest_index):
-        if not self._goal_points:
-            return self._resolve_straight_segment_end_index(nearest_index)
-        for item in self._goal_points:
-            idx = int(item.get("path_index", 0))
-            if idx >= int(nearest_index):
-                return idx
-        return int(self._goal_points[-1].get("path_index", 0))
 
     def _tick(self, _event):
         raw_map = self.ros_data_bridge.get_map()
@@ -2022,7 +1960,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 snapshot.width, snapshot.height, self._initial_map_preview_max_edge
             )
             filename = (
-                "aurora_map_preview"
+                "map_preview"
                 "_s{}"
                 "_res{}"
                 "_ox{}"
@@ -3059,30 +2997,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         except Exception:
             source_pose["heading_deg"] = 0.0
         return source_pose
-
-    @staticmethod
-    def _rotate_localization_covariance(covariance, yaw):
-        if not isinstance(covariance, dict) or not bool(covariance.get("valid", False)):
-            return {"valid": False}
-        try:
-            c = math.cos(float(yaw))
-            s = math.sin(float(yaw))
-            xx = float(covariance.get("x_variance", 0.0))
-            yy = float(covariance.get("y_variance", 0.0))
-            xy = float(covariance.get("xy_covariance", 0.0))
-            x_yaw = float(covariance.get("x_yaw_covariance", 0.0))
-            y_yaw = float(covariance.get("y_yaw_covariance", 0.0))
-            return {
-                "valid": True,
-                "x_variance": c * c * xx - 2.0 * c * s * xy + s * s * yy,
-                "y_variance": s * s * xx + 2.0 * c * s * xy + c * c * yy,
-                "xy_covariance": c * s * (xx - yy) + (c * c - s * s) * xy,
-                "x_yaw_covariance": c * x_yaw - s * y_yaw,
-                "y_yaw_covariance": s * x_yaw + c * y_yaw,
-                "yaw_variance": float(covariance.get("yaw_variance", 0.0)),
-            }
-        except Exception:
-            return {"valid": False}
 
     def _apply_localization_covariance(self, message, pose=None):
         if not hasattr(message, "localization_covariance"):
@@ -4374,6 +4288,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 "observation_ns": observation,
                 "good_frames": good_frames,
                 "base_evidence": values.get("base_evidence") == "true",
+                "parent_verified": values.get("parent_verified") == "true",
+                "parent_revision": values.get("parent_revision", ""),
+                "parent_operation": values.get("parent_operation", ""),
+                "parent_observation_ns": int(values.get("parent_observation_ns", "0")),
                 "ready": values.get("ready") == "true" and int(status.level) == 0,
                 "quality_valid": values.get("quality_valid") == "true",
                 "base_only": values.get("base_only", "true") == "true",
@@ -4440,71 +4358,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._localization_pause_reason = reason
             self._pause_execution(reason="localization")
             rospy.logerr("Task paused by localization watchdog: %s", reason)
-
-    def _radar_system_status_callback(self, msg):
-        status = str(getattr(msg, "status", "") or "")
-        timestamp_ns = int(getattr(msg, "timestamp_ns", 0) or 0)
-        with self._radar_system_status_lock:
-            changed = (
-                not self._radar_system_status_available
-                or status != self._radar_system_status
-            )
-            self._radar_system_status_available = True
-            self._radar_system_status = status
-            self._radar_system_status_timestamp_ns = timestamp_ns
-        if changed:
-            rospy.loginfo(
-                "Radar system status updated: status=%s timestamp_ns=%d",
-                status or "<empty>",
-                timestamp_ns,
-            )
-
-    def _radar_system_status_snapshot(self):
-        with self._radar_system_status_lock:
-            return {
-                "available": bool(self._radar_system_status_available),
-                "status": str(self._radar_system_status or ""),
-                "timestamp_ns": int(self._radar_system_status_timestamp_ns or 0),
-            }
-
-    def _radar_relocalization_status_callback(self, msg):
-        raw_status = str(getattr(msg, "status", "") or "").strip()
-        timestamp_ns = int(getattr(msg, "timestamp_ns", 0) or 0)
-        normalized = raw_status.lower()
-        aggregate_status = ""
-        if normalized == "relocalizationrunning":
-            aggregate_status = "running"
-        elif normalized == "relocalizationsucceed":
-            aggregate_status = "succeeded"
-        elif normalized == "relocalizationfailed":
-            aggregate_status = "failed"
-        elif normalized == "relocalizationcanceled":
-            aggregate_status = "canceled"
-
-        with self._radar_relocalization_status_lock:
-            previous = self._radar_relocalization_aggregate_status
-            # RelocalizationNone follows one-shot terminal events; preserve the
-            # last meaningful raw and aggregate result until another request starts.
-            if aggregate_status:
-                self._radar_relocalization_raw_available = True
-                self._radar_relocalization_raw_status = raw_status
-                self._radar_relocalization_raw_timestamp_ns = timestamp_ns
-                self._radar_relocalization_aggregate_status = aggregate_status
-                self._radar_relocalization_aggregate_timestamp_ns = (
-                    timestamp_ns or int(time.time() * 1.0e9)
-                )
-            elif not self._radar_relocalization_raw_available:
-                self._radar_relocalization_raw_available = True
-                self._radar_relocalization_raw_status = raw_status
-                self._radar_relocalization_raw_timestamp_ns = timestamp_ns
-            current = self._radar_relocalization_aggregate_status
-        if aggregate_status and current != previous:
-            rospy.loginfo(
-                "Radar relocalization status updated: raw=%s aggregate=%s timestamp_ns=%d",
-                raw_status,
-                current,
-                timestamp_ns,
-            )
 
     def _cmd_vel_callback(self, msg):
         self._last_cmd_vel_linear = math.hypot(float(msg.linear.x), float(msg.linear.y))
@@ -5376,25 +5229,19 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             payload = self._build_path_preview_payload(map_info)
             if payload is None:
                 raise RuntimeError("Failed to build path preview payload")
-            self._save_path_preview_bytes(payload[0], payload[1], map_info)
+            self._save_path_preview_bytes(payload[0], payload[1])
         except Exception as exc:
             rospy.logwarn("Failed to save planned path preview: %s", exc)
 
-    def _save_path_preview_bytes(self, image_data, image_format, map_info):
+    def _save_path_preview_bytes(self, image_data, image_format):
         if self.current_path is None:
             return
         os.makedirs(self._planned_path_preview_dir, exist_ok=True)
         ext = str(image_format or "jpg")
-        latest_files = [
-            os.path.join(self._planned_path_preview_dir, "aurora_path_preview_latest.{}".format(ext)),
-        ]
-        for full_path in latest_files:
-            with open(full_path, "wb") as handle:
-                handle.write(image_data)
-        rospy.loginfo(
-            "Saved planned path preview latest file: %s",
-            latest_files[0],
-        )
+        path = os.path.join(self._planned_path_preview_dir, "path_preview_latest.{}".format(ext))
+        with open(path, "wb") as handle:
+            handle.write(image_data)
+        rospy.loginfo("Saved planned path preview latest file: %s", path)
 
     @staticmethod
     def _round_float(value, digits=4):
@@ -5509,7 +5356,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             int(self._planned_path_preview_max_edge),
             str(self._planned_path_preview_format or "").lower(),
             bool(self._planned_path_preview_include_overlay),
-            bool(self._planned_path_preview_show_direction),
             tuple(getattr(self._drawings().local, "planning", None) or ("", 0)),
             self._region_cache_fingerprint(self.task_config.work_regions),
             self._region_cache_fingerprint(self.task_config.obstacle_regions),
@@ -5833,33 +5679,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 p1 = (int(polyline[idx + 1]["x"]), int(polyline[idx + 1]["y"]))
                 connection_boundary_lines.append((p0, p1))
                 cv2.line(image, p0, p1, (255, 255, 0), thickness=1, lineType=cv2.LINE_AA)
-            if self._planned_path_preview_show_direction:
-                arrow_step = self._planned_path_preview_arrow_step
-                arrow_len_px = float(self._planned_path_preview_arrow_len_px)
-                for idx in range(0, len(polyline) - 1, arrow_step):
-                    p0 = polyline[idx]
-                    p1 = polyline[min(idx + 1, len(polyline) - 1)]
-                    dx = float(p1["x"] - p0["x"])
-                    dy = float(p1["y"] - p0["y"])
-                    norm = math.hypot(dx, dy)
-                    if norm < 1.0:
-                        continue
-                    ux = dx / norm
-                    uy = dy / norm
-                    ex = int(round(float(p0["x"]) + ux * arrow_len_px))
-                    ey = int(round(float(p0["y"]) + uy * arrow_len_px))
-                    start_pt = (int(p0["x"]), int(p0["y"]))
-                    end_pt = (max(0, min(preview_w - 1, ex)), max(0, min(preview_h - 1, ey)))
-                    color = (255, 255, 0) if str(p0.get("path_type", "")) == "connection" else (0, 120, 255)
-                    cv2.arrowedLine(
-                        image,
-                        start_pt,
-                        end_pt,
-                        color,
-                        thickness=1,
-                        line_type=cv2.LINE_AA,
-                        tipLength=0.45,
-                    )
             # Keep only start/end markers; index labels and direction arrows stay disabled by policy.
             cv2.circle(image, (polyline[0]["x"], polyline[0]["y"]), 5, (0, 220, 0), thickness=-1)
             cv2.circle(image, (polyline[-1]["x"], polyline[-1]["y"]), 5, (0, 140, 255), thickness=-1)
@@ -6545,14 +6364,11 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         mark("init_segment_cursor")
         with self._motion.commit():
             self._exec_active = True
-        self._exec_publish_start_pose_once = False
         self._exec_region_repeat_done = dict(checkpoint["repeat_done"]) if checkpoint else {}
         self._continuation_checkpoint = None
         self._task_stop_reason = ""
         self._set_cmd_vel_forward_runtime_active(True, publish_zero=False, reason="task_start_nav_cmd_vel_forward")
         mark("enable_task_cmd_vel")
-        self._exec_last_send_time = 0.0
-        self._exec_goal_start_time = time.time()
         self._publish_path_to_navigation(publish_goal=False, reason="task_start")
         mark("publish_global_path")
         self._publish_active_segment_plan(reason="task_start")
@@ -6707,9 +6523,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             self._rebuild_active_segments()
         with self._motion.commit():
             self._exec_active = True
-        self._exec_publish_start_pose_once = False
         self._set_cmd_vel_forward_runtime_active(True, publish_zero=False, reason="task_resume_nav_cmd_vel_forward")
-        self._exec_goal_start_time = time.time()
         self._publish_path_to_navigation(publish_goal=False, reason="task_resume")
         self._publish_active_segment_plan(reason="task_resume")
         self._send_active_segment_goal(force=True, reason="task_resume")
@@ -6783,21 +6597,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                 }
             except Exception:
                 pass
-
-        # For straight-segment endpoints, keep heading aligned with the current segment
-        # (previous point -> current point), not the next segment.
-        try:
-            if self._goal_points:
-                for gp in self._goal_points:
-                    if int(gp.get("path_index", -1)) == int(index):
-                        if index > 0:
-                            cx, cy = cached_xy[index]
-                            px, py = cached_xy[index - 1]
-                            yaw = math.atan2(cy - py, cx - px)
-                            return self._yaw_to_quaternion(yaw)
-                        break
-        except Exception:
-            pass
 
         if index + 1 < len(cached_xy):
             nx, ny = cached_xy[index + 1]
@@ -6873,12 +6672,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             return math.atan2(y1 - y0, x1 - x0)
         return None
 
-    def _segment_orientation(self, cached_xy, start_idx, end_idx):
-        yaw = self._segment_yaw(cached_xy, start_idx, end_idx)
-        if yaw is None:
-            yaw = 0.0
-        return self._yaw_to_quaternion(yaw)
-
     def _angle_abs_diff(self, a, b):
         return abs(math.atan2(math.sin(float(a) - float(b)), math.cos(float(a) - float(b))))
 
@@ -6945,116 +6738,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             and self._segment_is_turn_between_rows(cur_seg["yaw"], next_seg["yaw"])
         )
 
-    def _append_goal_point(self, points, cached_xy, path_index, goal_kind="segment", orientation=None):
-        path_index = max(0, min(len(points) - 1, int(path_index)))
-        if self._goal_points and int(self._goal_points[-1].get("path_index", -1)) == path_index:
-            return False
-        point = points[path_index]
-        quat = orientation if isinstance(orientation, dict) else self._resolve_point_orientation(point, path_index, cached_xy)
-        self._goal_points.append(
-            {
-                "path_index": int(path_index),
-                "x": float(point.get("x", 0.0)),
-                "y": float(point.get("y", 0.0)),
-                "path_type": str(point.get("path_type", "") or ""),
-                "goal_kind": str(goal_kind or "segment"),
-                "orientation": quat,
-            }
-        )
-        return True
-
-    def _rebuild_goal_points(self):
-        self._goal_points = []
-        if self.current_path is None or not self.current_path.points:
-            return
-        points = self.current_path.points
-        cached_xy = [(float(p.get("x", 0.0)), float(p.get("y", 0.0))) for p in points]
-        segments = self._build_path_direction_runs()
-
-        for pos, segment in enumerate(segments):
-            if self._should_insert_corner_mid(segments, pos):
-                mid_idx = int((int(segment["start"]) + int(segment["end"])) // 2)
-                self._append_goal_point(
-                    points,
-                    cached_xy,
-                    mid_idx,
-                    goal_kind="corner_mid",
-                    orientation=self._segment_orientation(cached_xy, segment["start"], segment["end"]),
-                )
-            if self._append_goal_point(points, cached_xy, segment["goal"], goal_kind="segment"):
-                self._goal_points[-1]["path_type"] = segment["path_type"]
-        # Sparse keypoints are actual corners; there is no penultimate sample.
-        # Retain every run endpoint rather than skipping a whole edge.
-        corner_mid_count = sum(1 for item in self._goal_points if item.get("goal_kind") == "corner_mid")
-        rospy.loginfo("Precomputed goal points: count=%d corner_mid=%d", len(self._goal_points), corner_mid_count)
-
-    @motion_action(cancel_result=False, replace=False)
-    def _dispatch_current_goal(self, force=False):
-        if not self._exec_active or self.current_path is None or not self.current_path.points:
-            return
-        if not self._goal_points:
-            self._rebuild_goal_points()
-        if not self._goal_points:
-            return
-
-        if force and bool(self._exec_publish_start_pose_once):
-            self._publish_current_position_goal_once()
-            self._exec_publish_start_pose_once = False
-
-        # Before publishing, skip goals that are already reached.
-        # This prevents publishing a near/initial point first.
-        try:
-            pose = self.ros_data_bridge.get_pose()
-            while 0 <= self._exec_goal_index < (len(self._goal_points) - 1):
-                goal_probe = self._goal_points[self._exec_goal_index]
-                dist_probe = math.hypot(
-                    float(goal_probe.get("x", 0.0)) - float(pose.get("x", 0.0)),
-                    float(goal_probe.get("y", 0.0)) - float(pose.get("y", 0.0)),
-                )
-                if dist_probe > float(self._exec_goal_reach_dist):
-                    break
-                self._exec_goal_index += 1
-                self._exec_goal_start_time = time.time()
-        except Exception:
-            pass
-
-        now = time.time()
-        if (not force) and (now - self._exec_last_send_time < self._exec_goal_interval):
-            return
-        self._exec_last_send_time = now
-        if force:
-            self._publish_execution_goal_by_index(self._exec_goal_index, reason="exec_goal_step")
-        goal = self._goal_points[self._exec_goal_index]
-        rospy.loginfo_throttle(
-            2.0,
-            "Execution cursor update: idx=%d x=%.3f y=%.3f force=%s",
-            int(goal.get("path_index", self._exec_goal_index)),
-            float(goal.get("x", 0.0)),
-            float(goal.get("y", 0.0)),
-            str(bool(force)),
-        )
-
-    def _publish_execution_goal_by_index(self, target_index, reason=""):
-        if self.current_path is None or not self.current_path.points:
-            return
-        if not self._goal_points:
-            self._rebuild_goal_points()
-        if not self._goal_points:
-            return
-        if target_index < 0 or target_index >= len(self._goal_points):
-            return
-        goal = self._goal_points[int(target_index)]
-        path_index = int(goal.get("path_index", 0))
-        if path_index < 0 or path_index >= len(self.current_path.points):
-            return
-        endpoint = self.current_path.points[path_index]
-        self._apply_disc_state_for_path_point(goal)
-        quat = goal.get("orientation") if isinstance(goal, dict) else None
-        if not isinstance(quat, dict):
-            cached_xy = [(float(p.get("x", 0.0)), float(p.get("y", 0.0))) for p in self.current_path.points]
-            quat = self._resolve_point_orientation(endpoint, path_index, cached_xy)
-        self.goal_pub.publish(self._build_navigation_goal_msg(endpoint, path_index, quat))
-
     @motion_action(cancel_result=None, replace=False)
     def _apply_disc_state_for_path_point(self, path_point, *, initial=False):
         if not self._disc_follow_path_type and not initial:
@@ -7101,23 +6784,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                                      requested_rpm=rpm, path_index=self.current_path_index)
         else:
             rospy.loginfo("Disc mode: %s path_type=%s", target_mode, path_type)
-
-    def _publish_current_position_goal_once(self):
-        if self.current_path is None or not self.current_path.points:
-            return
-        pose = self.ros_data_bridge.get_pose()
-        nearest_index = 0
-        nearest_distance = float("inf")
-        for index, point in enumerate(self.current_path.points):
-            distance = math.hypot(float(point.get("x", 0.0)) - pose["x"], float(point.get("y", 0.0)) - pose["y"])
-            if distance < nearest_distance:
-                nearest_distance = distance
-                nearest_index = index
-        self.current_path_index = nearest_index
-        endpoint = self.current_path.points[nearest_index]
-        cached_xy = [(float(p.get("x", 0.0)), float(p.get("y", 0.0))) for p in self.current_path.points]
-        quat = self._resolve_point_orientation(endpoint, int(nearest_index), cached_xy)
-        self.goal_pub.publish(self._build_navigation_goal_msg(endpoint, int(nearest_index), quat))
 
     @motion_action(cancel_result=False)
     def _try_advance_to_next_region(self):
@@ -7180,8 +6846,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         self._exec_region_index = next_idx
         with self._motion.commit():
             self._exec_active = True
-        self._exec_last_send_time = 0.0
-        self._exec_goal_start_time = time.time()
         self._publish_active_segment_plan(reason="next_region")
         self._send_active_segment_goal(force=True, reason="next_region")
         self._set_cmd_vel_forward_runtime_active(True)
@@ -7517,7 +7181,6 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         linear_speed = float(wheel_odom["linear_mps"])
         angular_speed = float(wheel_odom["angular_radps"])
         collision_imminent = self._collision_imminent_snapshot()
-        radar_status = self._radar_system_status_snapshot()
         version = {}
         store = getattr(self,"_map_publications",None)
         if store and store.enabled and map_record and not self._is_editing_draft(current_map_id):
@@ -7553,8 +7216,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             ),
             "localizationQuality": int(pose.get("localization_quality", 0) or 0),
             "collisionImminent": collision_imminent,
-            "radarSystemStatusAvailable": bool(radar_status["available"]),
-            "radarSystemStatus": str(radar_status["status"]),
+            "radarSystemStatusAvailable": False,
+            "radarSystemStatus": "",
             "wheelOdomAvailable": bool(wheel_odom["available"]),
             "linearSpeed": linear_speed,
             "angularSpeed": angular_speed,
@@ -7930,12 +7593,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         report.localization_quality = int(pose.get("localization_quality", 0) or 0)
         if hasattr(report, "collision_imminent"):
             report.collision_imminent = self._collision_imminent_snapshot()
-        if hasattr(report, "radar_system_status_available") or hasattr(report, "radar_system_status"):
-            radar_status = self._radar_system_status_snapshot()
-            if hasattr(report, "radar_system_status_available"):
-                report.radar_system_status_available = bool(radar_status["available"])
-            if hasattr(report, "radar_system_status"):
-                report.radar_system_status = str(radar_status["status"])
+        # Legacy radar fields retain their wire defaults (unavailable).
         if hasattr(report, "vehicle_speed"):
             report.vehicle_speed = float(self._wheel_odom_snapshot()["linear_mps"])
         return report.SerializeToString(), pb.MSG_ID_DEVICE_STATUS_REPORT, pb.COMP_SYSTEM
@@ -10226,56 +9884,31 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         request = pb.MapSyncRequest()
         request.ParseFromString(payload)
         response = pb.MapSyncResponse()
-        op_download = int(getattr(pb, "MAP_SYNC_OP_DOWNLOAD_FROM_AURORA", 1))
-        op_upload = int(getattr(pb, "MAP_SYNC_OP_UPLOAD_TO_AURORA", 2))
-        req_op = int(request.operation)
-        response.operation = req_op
-        response.navigation_map_reloaded = False
-        requested_map_id = str(getattr(request, "map_id", "")).strip()
-        bundle_dir = ""
-        saved_name = ""
-        saved_map_id = ""
-
+        # Historical operation 2 activates a saved map for older clients.
+        response.operation = request.operation
+        requested_map_id = request.map_id.strip()
         try:
-            if req_op == op_download:
-                raise RuntimeError(
-                    "download_from_aurora is unsupported by the Super-LIO backend; use MapSaveRequest"
-                )
-            elif req_op == op_upload:
-                import_result = self._start_saved_map_localization(requested_map_id, reason="map_sync_upload")
-                bundle_dir = import_result["bundle_dir"]
-                saved_name = import_result["map_name"]
-                saved_map_id = import_result["map_id"]
-                response.message = (
-                    "map_already_active_import_skipped"
-                    if bool(import_result.get("import_skipped", False))
-                    else "super_lio_localization_started"
-                )
-            else:
+            if request.operation == pb.MAP_SYNC_OP_DOWNLOAD_FROM_AURORA:
+                raise RuntimeError("Super-LIO map download is unsupported; use MapSaveRequest")
+            if request.operation != pb.MAP_SYNC_OP_UPLOAD_TO_AURORA:
                 raise RuntimeError("unsupported map sync operation")
-
-            record = self._find_recorded_map_by_id(saved_map_id or requested_map_id)
-            if isinstance(record, dict):
-                response.map_yaml_path = str(record.get("yaml_path", "") or "")
-                response.map_image_path = str(record.get("image_path", "") or "")
-                if hasattr(response, "map_revision"):
-                    response.map_revision = str(
-                        import_result.get("map_revision", "")
-                        or record.get("map_revision", "")
-                        or ""
-                    )
-            if not import_result.get("import_skipped"):
-                self._save_local_state()
-            response.result = pb.RESULT_SUCCESS
+            activated = self._start_saved_map_localization(requested_map_id, reason="map_sync_upload")
+            saved_map_id = activated["map_id"] or requested_map_id
+            record = self._find_recorded_map_by_id(saved_map_id) or {}
+            response.map_yaml_path = str(record.get("yaml_path") or "")
+            response.map_image_path = str(record.get("image_path") or "")
             if hasattr(response, "map_id"):
-                response.map_id = str(saved_map_id or requested_map_id or "")
+                response.map_id = saved_map_id
             if hasattr(response, "map_name"):
-                response.map_name = str(saved_name or "")
+                response.map_name = str(activated.get("map_name") or "")
             if hasattr(response, "map_revision"):
-                response.map_revision = str(import_result.get("map_revision", "") or "")
-            self._fill_super_lio_lifecycle_fields(response, include_identity=False)
-            if not response.message:
-                response.message = "ok"
+                response.map_revision = str(activated.get("map_revision") or record.get("map_revision") or "")
+            if activated.get("import_skipped"):
+                response.message = "map_already_active_import_skipped"
+            else:
+                self._save_local_state()
+                response.message = "super_lio_localization_started"
+            response.result = pb.RESULT_SUCCESS
         except Exception as exc:
             response.result = pb.RESULT_FAILED
             response.message = str(exc)
@@ -11837,8 +11470,8 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
             temp_dirs.add(os.path.abspath(self._planned_path_debug_dir))
 
         for directory, pattern in (
-            (self._initial_map_preview_dir, re.compile(r"^aurora_map_preview.*\.(jpg|jpeg|png)$", re.I)),
-            (self._planned_path_preview_dir, re.compile(r"^aurora_path_preview.*\.(jpg|jpeg|png)$", re.I)),
+            (self._initial_map_preview_dir, re.compile(r"^map_preview_s[0-9p]+_res[0-9p]+_ox[m0-9p]+_oy[m0-9p]+_ow\d+_oh\d+_pw\d+_ph\d+_v\d+\.(jpg|jpeg|png)$", re.I)),
+            (self._planned_path_preview_dir, re.compile(r"^path_preview_latest\.(jpg|jpeg|png)$", re.I)),
         ):
             if not directory or not os.path.isdir(directory):
                 continue
@@ -12073,22 +11706,10 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
         request = pb.RadarSystemStatusRequest()
         request.ParseFromString(payload)
         response = pb.RadarSystemStatusResponse()
-        with self._radar_system_status_lock:
-            response.available = bool(self._radar_system_status_available)
-            response.status = str(self._radar_system_status)
-            response.timestamp_ns = int(self._radar_system_status_timestamp_ns)
-        if response.available:
-            response.result = pb.RESULT_SUCCESS
-            response.message = "ok"
-        else:
-            response.result = pb.RESULT_FAILED
-            response.message = "radar_system_status_unavailable"
-        rospy.loginfo(
-            "SL-LinkA radar system status response: available=%s status=%s timestamp_ns=%d",
-            str(response.available),
-            response.status or "<empty>",
-            int(response.timestamp_ns),
-        )
+        # Old clients still send this query. Super-LIO readiness is reported
+        # separately and must not be mistaken for the retired sensor status.
+        response.result = pb.RESULT_FAILED
+        response.message = "radar_system_status_unavailable"
         return (
             response.SerializeToString(),
             pb.MSG_ID_RADAR_SYSTEM_STATUS_RESPONSE,
@@ -13146,7 +12767,7 @@ class SchedulerNode(MapEditDraftMixin, PillarGrindingMixin):
                                 pass
                     t6_scale = time.perf_counter()
                     if self._planned_path_preview_save_response_file:
-                        self._save_path_preview_bytes(preview_payload[0], preview_payload[1], map_info)
+                        self._save_path_preview_bytes(preview_payload[0], preview_payload[1])
                     else:
                         rospy.loginfo("Skip PathPlanResponse preview file save; preview is returned in response.")
                     t7_save = time.perf_counter()

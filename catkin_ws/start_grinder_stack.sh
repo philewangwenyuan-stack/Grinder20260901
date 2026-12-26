@@ -9,7 +9,6 @@ source "${SCRIPT_DIR}/scripts/grinder_logs.sh"
 configure_grinder_logs "${WORKSPACE}" startup
 
 # Runtime options (can be overridden by env before running this script)
-AURORA_IP="${AURORA_IP:-192.168.0.102}"
 START_NAV="${START_NAV:-1}"
 START_CHASSIS="${START_CHASSIS:-1}"
 START_RF2O="${START_RF2O:-1}"
@@ -142,21 +141,15 @@ else
   echo "[INFO] roscore already running, skip."
 fi
 
-# 2) full grinder system launch (aurora + chassis + scheduler + optional navigation)
-if [[ "${START_CHASSIS}" == "1" ]]; then
-  CHASSIS_ARG="start_chassis_driver:=true"
-else
-  CHASSIS_ARG="start_chassis_driver:=false"
-fi
+# Livox is provided externally here. Use start_grinder_super_lio_base.sh
+# to launch and supervise the sensor driver as part of the board service.
+CHASSIS_ARG=false
+NAV_ARG=false
+if [[ "${START_CHASSIS}" == "1" ]]; then CHASSIS_ARG=true; fi
+if [[ "${START_NAV}" == "1" ]]; then NAV_ARG=true; fi
+launch_bg "grinder_system" "roslaunch --screen grinder_scheduler grinder_system.launch start_chassis_driver:=${CHASSIS_ARG} start_navigation:=${NAV_ARG} navigation_map_yaml_path:=${NAV_MAP_YAML} local_rtsp_mediamtx_path:=${SELECTED_MEDIAMTX}"
 
-if [[ "${START_NAV}" == "1" ]]; then
-  launch_bg "grinder_system" "roslaunch --screen grinder_scheduler grinder_system.launch aurora_ip_address:=${AURORA_IP} ${CHASSIS_ARG} start_navigation:=true navigation_map_yaml_path:=${NAV_MAP_YAML} local_rtsp_mediamtx_path:=${SELECTED_MEDIAMTX}"
-else
-  launch_bg "grinder_system" "roslaunch --screen grinder_scheduler grinder_system.launch aurora_ip_address:=${AURORA_IP} ${CHASSIS_ARG} start_navigation:=false navigation_map_yaml_path:=${NAV_MAP_YAML} local_rtsp_mediamtx_path:=${SELECTED_MEDIAMTX}"
-fi
-
-# 3) Parallel laser odometry and EKF test. Neither node publishes odom->base_link,
-# so the existing Aurora localization and navigation stack remain unchanged.
+# Optional diagnostic nodes never publish the primary odometry TF.
 if [[ "${START_RF2O}" == "1" ]]; then
   launch_bg "rf2o_laser_odometry" "roslaunch --screen rf2o_laser_odometry rf2o_laser_odometry.launch"
 else

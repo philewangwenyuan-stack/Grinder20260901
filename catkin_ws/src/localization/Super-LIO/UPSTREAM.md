@@ -304,6 +304,8 @@ loop-cloud reprojection. Reuse prior maps before considering any remapping.
 
 `super_lio` 包负责采集和几何计算。实时定位沿用 `relocation.cpp` 的原图定位与临时局部跟踪，采集复用 `/super_lio/validation/` 下的同步帧及原有租约。离线候选使用单独的只读父地图索引，不写在线 ESKF、原图体素或全局位姿图。
 
-- `src/expansion/` 构建 `_grinder_expansion`，沿用 `base_kinematics` 刚体变换和 OctVoxMap 随附的哈希组件。保留精确近邻搜索、首尾原图锚定和新增帧平面修正。新旧地图分开存储，旧 PCD 记录按字节核对。
-- `src/super_lio_expansion/` 提供独立采集、回放、候选生成、空闲区重建和复测。加载工作区环境后可使用 `python3 -B -m super_lio_expansion.candidate JOB` 对包含 `geometry-request.json` 的全新工作目录离线计算。请求 schema 为 1，job 等于目录名。以原图为基准验证新图分辨率、朝向、整数像素偏移以及原区域所有像素。负方向扩边仅移动栅格存储左下角，原世界坐标不变。
-- `geometry.json` 含请求摘要和几何证据。独立运行不会生成业务图层、切换地图或授权运动。调度端沿用既有发布和回退流程。离线验收见调度包 `test/test_expansion_boundary.py` 和包内 README。
+- 采集、单段回放、候选合并、栅格重建和验收位于 `src/expansion/`。三个独立程序为 `super_lio_expansion_record`、`super_lio_expansion_replay` 和 `super_lio_expansion_candidate`。沿用 `base_kinematics` 刚体变换、OctVoxMap 哈希和原定位诊断。求解器仅对新增位姿建立变量。
+- 使用 C++17、Eigen、OpenCV、yaml-cpp、OpenSSL、nlohmann_json 和 ROS message_filters。监控程序 `monitor_hud` 在安装 jsk_rviz_plugins 时构建，点云投影工具保留名称 `caculate_pcd`。
+- 对含 `geometry-request.json` 的新工作目录执行 `rosrun super_lio super_lio_expansion_candidate JOB`，schema 为 1，job 等于目录名。输出 `geometry.json` 与文件的 SHA-256。原图已确认像素和 PCD 旧行保持不变。负方向扩边仅调整栅格存储偏移。
+- 首次定位时 `trial-reference.json` 将运行副本绑定到父图资产、候选资产和操作号。仅在核验期比较同帧在两份不可变索引上的定位差异，核验结束后释放索引。回退、图层、云端和运动门控由调度包管理。
+- `test_expansion` 覆盖观测文件、父图字节、坐标变换、未知格和双图核验。候选进程只产生私有文件，无权发布地图或启用运动。

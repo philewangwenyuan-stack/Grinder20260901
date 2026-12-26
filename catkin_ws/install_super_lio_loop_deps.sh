@@ -19,7 +19,8 @@ trap cleanup EXIT
 
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
-  build-essential cmake git libboost-all-dev libeigen3-dev libmetis-dev
+  build-essential cmake git libboost-all-dev libeigen3-dev libmetis-dev \
+  libopencv-dev libssl-dev libyaml-cpp-dev nlohmann-json3-dev ros-noetic-message-filters
 
 set +u
 source /opt/ros/noetic/setup.bash

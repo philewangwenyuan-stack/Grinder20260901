@@ -170,6 +170,37 @@ class MapActivationTest(unittest.TestCase):
         self.node._localization_status_at = time.monotonic()
         self.node._localization_status = dict(ready=True, state="READY", map_id="m", map_revision=self.rev)
 
+    def test_retired_radar_queries_are_read_only_and_unavailable(self):
+        node = self.node
+        raw, msg, comp = node.handle_radar_system_status_request(pb.RadarSystemStatusRequest().SerializeToString())
+        self.assertEqual((msg,comp), (pb.MSG_ID_RADAR_SYSTEM_STATUS_RESPONSE,pb.COMP_SYSTEM))
+        status = pb.RadarSystemStatusResponse.FromString(raw)
+        self.assertEqual((status.result,status.available,status.status,status.timestamp_ns),
+                         (pb.RESULT_FAILED,False,"",0))
+        sync = pb.RadarMapSyncResponse.FromString(
+            node.handle_radar_map_sync_request(pb.RadarMapSyncRequest().SerializeToString())[0])
+        self.assertEqual((sync.result,sync.sent), (pb.RESULT_FAILED,False))
+        node._super_lio_start_localization_proxy.assert_not_called()
+        node._save_local_state.assert_not_called()
+
+    def test_legacy_sync_retains_numbers_and_uses_super_lio_activation(self):
+        node = self.node
+        def sync(operation):
+            request = pb.MapSyncRequest(operation=operation, map_id="m")
+            raw, msg, comp = node.handle_map_sync_request(request.SerializeToString())
+            self.assertEqual((msg,comp), (pb.MSG_ID_MAP_SYNC_RESPONSE,pb.COMP_SCHEDULER))
+            reply = pb.MapSyncResponse.FromString(raw)
+            self.assertEqual(operation,reply.operation)
+            return reply
+        self.assertEqual(pb.RESULT_FAILED,sync(1).result)
+        node._super_lio_start_localization_proxy.assert_not_called()
+        node._save_local_state.assert_not_called()
+        reply = sync(2)
+        self.assertEqual((pb.RESULT_SUCCESS,"m",self.rev),(reply.result,reply.map_id,reply.map_revision))
+        self.ready()
+        self.assertEqual("map_already_active_import_skipped",sync(2).message)
+        node._super_lio_start_localization_proxy.assert_called_once_with(map_id="m")
+
     def test_validation_telemetry_is_scoped_and_does_not_grant_ready(self):
         node = self.node
         snapshot = dict(map_id="m", map_revision=self.rev)

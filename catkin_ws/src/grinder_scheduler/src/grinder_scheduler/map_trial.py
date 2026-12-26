@@ -37,6 +37,8 @@ def arm(node, mid, revision):
     _atomic_json(path, state)
     node._map_trial = Trial(mid, path, state)
     node._stop_expansion_drive()
+    if not state.get("base") or state["base"] == revision:
+        node._map_trial.reject("缺少独立原图核验凭据，恢复原图")
 
 
 def resume_interrupted(node, *, before_install=None):
@@ -87,7 +89,13 @@ class Trial:
             return "rollback"
         frame = status.get("observation_ns", 0) / 1e9
         good = status.get("good_frames", 0)
-        if not (same and fresh and status.get("base_only") and status.get("base_evidence")
+        parent = (self.state.get("base") and self.state.get("operation")
+                  and self.state["base"] != self.state["asset"]
+                  and status.get("parent_verified") is True
+                  and status.get("parent_revision") == self.state["base"]
+                  and status.get("parent_operation") == self.state["operation"]
+                  and status.get("parent_observation_ns") == status.get("observation_ns"))
+        if not (same and fresh and parent and status.get("base_only") and status.get("base_evidence")
                 and status.get("ready") and status.get("quality_valid") and status.get("state") == "READY"
                 and good > 0 and self.started <= frame <= stamp and now-frame <= .5):
             self.last = self.since = None
@@ -142,6 +150,10 @@ class Trial:
                 if (not head or head.get("trialOperation") != self.state["operation"]
                         or head["assetRevision"] != self.state["asset"]):
                     raise ValueError("新图发布凭据已变化")
+                if self.state.get("previous"):
+                    original = store.resolve(self.mid, self.state["previous"])[0]
+                    if head["parentId"] != original["publicationId"] or original["assetRevision"] != self.state["base"]:
+                        raise ValueError("原图版本与核验依据不匹配")
                 if not stopped(node) or not node._localization_motion_status()[0]:
                     self.last = self.since = None
                     self.samples = 0

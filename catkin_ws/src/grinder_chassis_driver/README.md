@@ -299,7 +299,7 @@ outputs_ready、reset_error；ACK及磨盘既有读回值不能证明实机机�
 - `twist.twist.linear.x` 为左右轮实际速度平均得到的底盘线速度（m/s）
 - `twist.twist.angular.z` 为差速模型计算得到的底盘角速度（rad/s）
 - 计算过程为：电机 rpm ÷ 减速比得到轮 rpm，再按轮半径和轮距换算
-- 该消息不发布 TF；`pose` 被标记为不可用，避免与 Aurora 的位姿/TF 来源冲突
+- 该消息不发布 TF；`pose` 被标记为不可用，避免与 Super-LIO 的位姿/TF 来源冲突
 
 #### `/diagnostics`
 

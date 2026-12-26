@@ -201,7 +201,7 @@ void CLaserOdometry2DNode::LaserCallBack(const sensor_msgs::LaserScan::ConstPtr&
     last_scan = *new_scan;
 
     // RF2O assumes beams are ordered counter-clockwise (positive angular
-    // increment). The Slamtec scan is clockwise, so reverse it before the
+    // increment). Reverse a clockwise scan before the
     // range-flow calculation; otherwise the estimated yaw has the opposite
     // sign to the ROS base_link convention.
     if (last_scan.angle_increment < 0.0f)

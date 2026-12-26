@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from grinder_scheduler.expansion_assets import extend_grid
+from expansion_reference.expansion_assets import extend_grid
 from grinder_scheduler.map_asset_revision import ASSET_FILES, get_or_compute_map_asset_revision
 from grinder_scheduler.map_expansion import WheelEvidence, speed_limit
 from grinder_scheduler.map_grid_utils import SavedMapCache, read_grid_yaml

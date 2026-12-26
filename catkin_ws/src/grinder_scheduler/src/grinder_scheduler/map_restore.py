@@ -130,7 +130,7 @@ def prepare_expansion(store, intent):
     head, _, parent = store.resolve(mid, intent["target"])
     if (not qualified(result) or _digest(result) != intent["candidate"] or result["map"] != mid
             or result["parent"] != head["publicationId"] or result["base"] != head["assetRevision"]
-            or result["yaw"] != 0 or result["grid"]["conflicts"] or not result["grid"]["occupied_added"]
+            or result["yaw"] != 0 or result["grid"]["conflicts"] or not (result["grid"]["occupied_added"] or result["grid"].get("free_added", 0))
             or result["layers"] != _digest(layers) or layers["regions"] != parent["regions"]
             or layers["alignment"] != parent["alignment"]
             or compute_map_asset_revision(root/"bundle") != result["asset"]):
@@ -254,6 +254,15 @@ def recover(store, map_root, only=None, operation=None, *, before_install=None):
         directory = state/"map_states"/safe
         bundle.mkdir(parents=True,exist_ok=True)
         _sync(root)
+        # Runtime-only instructions, never included in archived assets or uploads.
+        reference = bundle/"trial-reference.json"
+        if "expansion" in intent:
+            parent, parent_dir, _ = store.resolve(mid, intent["target"])
+            _atomic_json(reference, dict(operation=operation, base=parent["assetRevision"],
+                asset=h["assetRevision"], path=str(parent_dir.resolve()),
+                marker=str((path.parent/"installed.json").resolve())))
+        else:
+            reference.unlink(missing_ok=True)
         for name in ASSET_FILES:
             _replace_file(bundle/name,assets/name)
         _atomic_json(bundle/"map_info.json",dict(schemaVersion=3,mapId=mid,mapName=h["name"],
@@ -310,7 +319,7 @@ def recover(store, map_root, only=None, operation=None, *, before_install=None):
             # Keep the rollback reference until navigation has actually loaded
             # the installed grid and localization has confirmed its identity.
             _atomic_json(path.parent/"installed.json", dict(
-                asset=h["assetRevision"], previous=old["publicationId"],
+                asset=h["assetRevision"], previous=old["publicationId"], base=old["assetRevision"],
                 operation=operation, verified=False, map=mid, trial="expansion" in intent,
                 rollback=operation.startswith("auto-rollback-")))
             audit = None

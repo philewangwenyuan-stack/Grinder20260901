@@ -6,22 +6,19 @@
 indicator_emergency_file: "~/.ros/grinder_indicator/scheduler_emergency.json"
 motion_emergency_file: "~/.ros/grinder_safety/scheduler_emergency.json"
 
-# Aurora 雷达主机 IP 地址
-aurora_ip_address: 192.168.0.114
-
 # 地图话题名（OccupancyGrid）
-map_topic: /slamware_ros_sdk_server_node/map
+map_topic: /map
 # 里程计话题名（Odometry）
-odom_topic: /slamware_ros_sdk_server_node/odom
+odom_topic: /lio/odom
 # 左相机图像话题名
 image_inputs_enabled: false  # Final no-camera board configuration; map/odom stay enabled.
-left_image_topic: /slamware_ros_sdk_server_node/left_image_raw
+left_image_topic: /camera/left/image_raw
 # 右相机图像话题名
-right_image_topic: /slamware_ros_sdk_server_node/right_image_raw
+right_image_topic: /camera/right/image_raw
 # 是否使用深度彩色图像（替代左右可见光）
 use_depth_colorized_image: false
 # 深度彩色图像话题名
-depth_image_colorized_topic: /slamware_ros_sdk_server_node/depth_image_colorized
+depth_image_colorized_topic: /camera/depth/image_color
 
 # 首帧图像保存目录
 first_frame_save_dir: temp
@@ -64,12 +61,6 @@ planned_path_debug_enabled: false
 planned_path_debug_dir: temp/path_debug
 # 路径预览图是否叠加区域/路径等覆盖层
 planned_path_preview_include_overlay: true
-# 路径预览图是否绘制方向箭头
-planned_path_preview_show_direction: true
-# 路径预览图方向箭头采样步长（每 N 个点画一个）
-planned_path_preview_arrow_step: 10
-# 路径预览图方向箭头长度（像素）
-planned_path_preview_arrow_len_px: 12
 # 区域绘制时是否显示区域ID（false 时仅显示区域名称）
 draw_region_id_on_preview: true
 # 区域绘制时是否显示区域名称（false 时名称与ID都不显示）
@@ -130,7 +121,7 @@ wheel_odom_topic: /odom_wheel
 wheel_odom_timeout_sec: 1.0
 
 # 是否开启实时预览图输出
-# 关闭后不再定时生成 temp/aurora_map_preview_latest.jpg；
+# 关闭后不再定时生成 temp/map_preview_latest.jpg；
 # 地图预览请求、路径规划预览请求仍会按需生成图片。
 live_preview_enabled: false
 # 实时预览图更新频率（Hz）
@@ -140,7 +131,7 @@ live_preview_max_edge: 512
 # 实时预览图格式（jpg/png）
 live_preview_format: jpg
 # 实时预览图输出文件路径
-live_preview_file: temp/aurora_map_preview_latest.jpg
+live_preview_file: temp/map_preview_latest.jpg
 
 # 是否开启实时地图周期落盘；关闭后地图请求、保存和规划仍按需处理
 live_map_enabled: false
@@ -163,7 +154,6 @@ live_map_align_yaw_timeout: 0.05
 
 # 导航栈使用的地图 yaml 路径
 navigation_map_yaml_path: catkin_ws/src/2-dnavigation-package/2dnavigation/teb_local_planner_tutorials/maps/map.yaml
-radar_relocalization_status_topic: /slamware_ros_sdk_server_node/relocalization_status
 localization_quality_position_reference_m: 0.1
 localization_quality_heading_reference_deg: 10.0
 # 雷达驱动在协方差不可用时使用 1000000 作为哨兵值。
@@ -174,8 +164,6 @@ initial_pose_position_variance: 0.25
 initial_pose_yaw_variance: 0.06853891945200942
 # 切换地图服务名
 change_map_service: /change_map
-# 查询雷达初始化、地图优化和重定位状态的话题
-radar_system_status_topic: /slamware_ros_sdk_server_node/system_status
 
 # Super-LIO is the only supported map backend. The mode manager owns mapping
 # and relocation roslaunch processes; the scheduler only calls its services.
@@ -253,13 +241,6 @@ sl_linka_rx_diagnostic_logging: false
 sl_linka_rx_sample_interval_sec: 1.0
 sl_linka_rx_stats_interval_sec: 60.0
 
-# 是否由调度包内部启动 Aurora 驱动
-start_aurora_driver: false
-# Aurora 是否输出原始图像
-aurora_raw_image_on: true
-# Aurora 是否关闭预览图输出
-aurora_no_preview_image: false
-
 # 是否启用本地 RTSP 推流
 local_rtsp_enabled: false
 # 本地 RTSP 监听地址
@@ -320,8 +301,6 @@ path_segment_next_lane_leadin_m: 0.7
 path_segment_overlap_behind_m: 0.3
 # 目标点到达阈值（米）：小于该值判定“到达当前 goal”，建议小于路径点间距（如 0.03）
 path_goal_reach_dist: 0.5
-# 当前段目标超时时间（秒）：超过后重发当前段终点（不切下一段）
-path_segment_timeout: 10.0
 # 是否在几字形转弯的短平段中间插入一个额外目标点，引导车边走边转
 path_corner_mid_enabled: true
 # 短平段长度下限（米）：小于该长度不插 corner_mid，避免在噪声点上加目标

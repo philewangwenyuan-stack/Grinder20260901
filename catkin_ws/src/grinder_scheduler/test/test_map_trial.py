@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from grinder_scheduler.expansion_acceptance import seam_checks
+from expansion_reference.expansion_acceptance import seam_checks
 from grinder_scheduler.map_trial import Trial
 from grinder_scheduler.map_restore import qualified
 
@@ -26,17 +26,18 @@ def test_seams_reject_parallel_wall_and_disjoint_segments():
 
 
 def test_trial_requires_distinct_fresh_ready_samples(tmp_path):
-    trial = Trial("m", tmp_path/"installed.json", dict(asset="rev"))
+    trial = Trial("m", tmp_path/"installed.json", dict(asset="rev",base="old",operation="op"))
     t = trial.started
-    ready = dict(map_id="m",map_revision="rev",ready=True,quality_valid=True,state="READY",base_only=True,base_evidence=True,observation_ns=int(t*1e9),good_frames=1)
+    ready = dict(map_id="m",map_revision="rev",ready=True,quality_valid=True,state="READY",base_only=True,base_evidence=True,observation_ns=int(t*1e9),good_frames=1,
+                 parent_verified=True,parent_revision="old",parent_operation="op",parent_observation_ns=int(t*1e9))
     for i in range(30):
         assert trial.observe(t+.1,t,ready) == "waiting"
     assert trial.observe(t+.9,t,ready) == "waiting"
     for i in range(10):
         now = t+1+i*.2
-        ready.update(observation_ns=int(now*1e9)-1, good_frames=2+i)
+        ready.update(observation_ns=int(now*1e9)-1, parent_observation_ns=int(now*1e9)-1, good_frames=2+i)
         assert trial.observe(now,now,ready) == "waiting"
-    ready.update(observation_ns=int((t+3.1)*1e9)-1, good_frames=12)
+    ready.update(observation_ns=int((t+3.1)*1e9)-1, parent_observation_ns=int((t+3.1)*1e9)-1, good_frames=12)
     assert trial.observe(t+3.1,t+3.1,ready) == "accept"
     assert trial.observe(t+3.2,t+3.2,dict(ready,map_revision="other")) == "rollback"
     assert trial.observe(t+4,t+4,ready) == "rollback"
@@ -236,3 +237,29 @@ def test_boot_recovery_parking_gate(monkeypatch,case):
     assert len(listeners) == (0 if case in ("unconfigured","idle") else 2)
     for listener in listeners:
         listener.unregister.assert_called_once()
+
+@pytest.mark.parametrize("invalid", [dict(parent_verified=False), dict(parent_revision="rev"),
+    dict(parent_observation_ns=1), dict(parent_operation="stale")])
+def test_candidate_cannot_validate_itself(tmp_path, invalid):
+    trial = Trial("m",tmp_path/"installed.json",dict(asset="rev",base="old",operation="op"))
+    for i in range(1,20):
+        now = trial.started+i*.2
+        ns = int(now*1e9)-1
+        status = dict(map_id="m", map_revision="rev", ready=True, quality_valid=True,
+            state="READY", base_only=True, base_evidence=True, good_frames=i, observation_ns=ns,
+            parent_verified=True, parent_revision="old", parent_operation="op", parent_observation_ns=ns)
+        status.update(invalid)
+        assert trial.observe(now,now,status) == "waiting"
+    assert trial.samples == 0
+
+
+def test_wheel_freshness_includes_transport_delay():
+    from grinder_scheduler.map_expansion import WheelEvidence
+    wheels = WheelEvidence()
+    for t in (10., 10.2, 10.4):
+        msg = SimpleNamespace(header=SimpleNamespace(stamp=SimpleNamespace(to_sec=lambda:t)),
+            feedback_valid=True, target_left_wheel_speed=0, target_right_wheel_speed=0,
+            feedback_left_wheel_speed=0, feedback_right_wheel_speed=0)
+        wheels.observe(msg, t+100, t+.45)
+    assert wheels.stopped(110.4)
+    assert not wheels.stopped(110.8) and not wheels.fresh(110.8)

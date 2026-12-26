@@ -27,6 +27,7 @@ def candidate_failure(directory):
     try:
         code = json.loads((directory/"failure.json").read_bytes())["reason"]
         return {
+            "missing_expansion_worker": "未安装 Super-LIO 续建程序，请检查板端部署",
             "insufficient_storage": "存储空间不足，请暂存后清理空间再校验",
             "stale_segment": "采集段与校验记录不一致，请核对原图后重新采集",
             "unsealed": "采集段未封存或内容已变化，请重新采集",
@@ -78,8 +79,9 @@ class WheelEvidence:
             return
         zero = not any((msg.feedback_left_wheel_speed, msg.feedback_right_wheel_speed,
                         msg.target_left_wheel_speed, msg.target_right_wheel_speed))
-        continuous = old and now-old[1] <= .5 and stamp-old[0] <= .5 and old[3]
-        self.observation = (stamp, now, old[2] if continuous else now,
+        observed = now - (ros_now - stamp)
+        continuous = old and 0 <= observed-old[1] <= .5 and stamp-old[0] <= .5 and old[3]
+        self.observation = (stamp, observed, old[2] if continuous else observed,
                             (old[3]+1 if continuous else 1) if zero else 0)
 
     def fresh(self, now):
@@ -317,9 +319,11 @@ class Expansion:
         return head
 
     def launch(self, module, *args):
+        from .expansion_worker import executable
         env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
         env["PYTHONPATH"] = os.pathsep.join(sys.path)
-        self.worker = subprocess.Popen([sys.executable, "-B", "-m", module,
+        command = ([executable("record")] if module == "record" else [sys.executable, "-B", "-m", module])
+        self.worker = subprocess.Popen([*command,
                                         *map(str, args)], env=env, stdin=subprocess.DEVNULL)
         self.last_progress = time.monotonic()
 
@@ -342,7 +346,7 @@ class Expansion:
         self.capture_start = time.monotonic()
         self.persist("preparing")
         self.deadline = time.monotonic()+6
-        self.launch("super_lio_expansion.expansion_record", self.path.parent/ d["base"], self.path.parent/segment,
+        self.launch("record", self.path.parent/ d["base"], self.path.parent/segment,
                     "--map-id", d["map"], "--publication-id", d["parent"], "--controlled",
                     "--duration", "100", *(["--local"] if self.local_tracking and not d["testFor"] else []))
 
@@ -374,7 +378,7 @@ class Expansion:
         check(result["asset"] == revision and result["fixed_frame_verified"] is True
               and result["yaw"] == 0 and result["state"] in ("review_only", "qualified")
               and all(type(n) is int and 0 <= n < 2**32 for n in
-                      (result["points"], grid["occupied_added"], grid["conflicts"]))
+                      (result["points"], grid["occupied_added"], grid.get("free_added", 0), grid["conflicts"]))
               and (not result["publishable"] or qualified(result)), "invalid candidate")
         check(_digest(json.loads((job/"layers.json").read_bytes())) == result["layers"],
               "candidate layers changed")
@@ -596,7 +600,7 @@ class Expansion:
         result = d["result"]
         return ((not result.get("automatic") or self.automatic)
                 and (not result.get("grid", {}).get("free_added") or self.free_space)
-                and qualified(result) and result["grid"]["conflicts"] == 0 and result["grid"]["occupied_added"] > 0
+                and qualified(result) and result["grid"]["conflicts"] == 0 and result["grid"]["occupied_added"] + result["grid"].get("free_added", 0) > 0
                 and result["yaw"] == 0 and result["parent"] == d["parent"]
                 and result["base"] == d["base"] and _digest(result) == d["candidate"])
 
@@ -650,7 +654,7 @@ class Expansion:
                     if d["state"] == "review":
                         result = d["result"]
                         reply.added_points = result["points"]
-                        reply.added_cells = result["grid"]["occupied_added"]
+                        reply.added_cells = result["grid"]["occupied_added"] + result["grid"].get("free_added", 0)
                         reply.conflicts = result["grid"]["conflicts"]
                         png = (self.path.parent/d["job"]/"compare.png").read_bytes()
                         check(_digest(base64.b64encode(png).decode()) == result["preview"], "预览已变化")
@@ -661,7 +665,7 @@ class Expansion:
                         elif reply.publishable:
                             reply.message = ("自动验收" if result.get("automatic") else "控制点验收") + "、接缝和独立复测通过，装载后仍需核验定位"
                         elif reply.conflicts or not reply.added_cells:
-                            reply.message = "原图存在冲突或没有新增障碍栅格，不能发布"
+                            reply.message = "原图存在冲突或没有新增有效栅格，不能发布"
                         else:
                             reply.message = "未开放正式发布或原图绑定不匹配"
                         if result["grid"].get("free_added"):

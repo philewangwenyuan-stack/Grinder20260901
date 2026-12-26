@@ -19,7 +19,7 @@ METHODS = {
     "_build_path_direction_runs", "_resolve_straight_segment_end_index", "_segment_length",
     "_segment_yaw", "_rebuild_active_segments", "_publish_active_segment_plan",
     "_build_navigation_path_from_segment_points", "_path_tangent_quaternion_for_points",
-    "_yaw_to_quaternion", "_rebuild_goal_points", "_append_goal_point", "_segment_orientation",
+    "_yaw_to_quaternion",
     "_resolve_point_orientation",
     "_task_progress",
     "_should_insert_corner_mid", "_segments_parallel_or_opposite", "_angle_abs_diff",
@@ -250,13 +250,12 @@ class SparseSegmentsTest(unittest.TestCase):
             n._publish_active_segment_plan()
             self.assertEqual(4,build.call_count)
 
-    def test_legacy_goals_include_sparse_run_endpoints(self):
+    def test_direction_runs_include_sparse_endpoints_and_connection(self):
         n=node(points([(0,0),(30,0),(30,10),(0,10)]))
-        n._rebuild_goal_points()
-        self.assertEqual([1,2,3],[p['path_index'] for p in n._goal_points])
+        runs = n._build_path_direction_runs()
+        self.assertEqual([1,2,3],[p['end'] for p in runs])
         n.current_path.points[0]['path_type']='connection'
-        n._rebuild_goal_points()
-        self.assertEqual('connection',n._goal_points[0]['path_type'])
+        self.assertEqual('connection',n._build_path_direction_runs()[0]['path_type'])
 
     def test_legacy_progress_cannot_finish_at_last_edge_midpoint(self):
         n=node(points([(0,0),(30,0)]))

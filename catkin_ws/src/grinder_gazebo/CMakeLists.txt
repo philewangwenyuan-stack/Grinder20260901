@@ -10,7 +10,6 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   rospy
   sensor_msgs
-  slamware_ros_sdk
   std_msgs
   std_srvs
   tf2_ros
@@ -30,7 +29,6 @@ catkin_package(
     roscpp
     rospy
     sensor_msgs
-    slamware_ros_sdk
     std_msgs
     std_srvs
     tf2_ros
@@ -47,7 +45,6 @@ install(TARGETS grinder_mid360_sensor LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_D
 catkin_install_python(PROGRAMS
   scripts/chassis_sim_node.py
   scripts/set_sim_speed.py
-  scripts/slamware_sim_bridge.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

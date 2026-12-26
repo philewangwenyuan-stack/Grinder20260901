@@ -91,14 +91,16 @@ catkin_make --only-pkg-with-deps grinder_chassis_driver grinder_scheduler \
   "-DCMAKE_CXX_FLAGS=-I$PWD/src/drivers/ws_livox/src/Livox_SDK2/include" \
   --make-args help
 cmake --build build --parallel "$CATKIN_JOBS" --target \
-  grinder_chassis_driver_generate_messages grinder_scheduler_generate_messages _grinder_expansion \
-  slamware_ros_sdk_generate_messages livox_ros_driver2_generate_messages livox_ros_driver2_node \
+  grinder_chassis_driver_generate_messages grinder_scheduler_generate_messages super_lio_expansion_record super_lio_expansion_candidate super_lio_expansion_replay \
+  livox_ros_driver2_generate_messages livox_ros_driver2_node \
   super_lio_node relocation_node super_lio_loop_node super_lio_graph_backend_node \
   cloud_to_occupancy_grid_node regulated_pure_pursuit_controller carrot_planner \
   move_base_node map_server map_server-map_saver clear_costmap_recovery rotate_recovery navfn
 grep -q '^CMAKE_BUILD_TYPE:STRING=Release$' build/CMakeCache.txt
 source devel/setup.bash
-GRINDER_EXPANSION_BACKEND=cpp /usr/bin/python3 -c 'from super_lio_expansion import candidate, expansion_acceptance, expansion_space; from super_lio_expansion.expansion_backend import native; assert native.API == 1'
+test -x devel/lib/super_lio/super_lio_expansion_candidate
+test -x devel/lib/super_lio/super_lio_expansion_record
+test -x devel/lib/super_lio/super_lio_expansion_replay
 cmake -S ../third_party/path_planner/mst27 -B ../temp/mst -DCMAKE_BUILD_TYPE=Release \
   -DPython3_EXECUTABLE=/usr/bin/python3
 cmake --build ../temp/mst --parallel "$CATKIN_JOBS"
@@ -116,7 +118,6 @@ def snapshot(dest, commit):
             for item in archive:
                 path = Path(item.name)
                 if ('grinder_gazebo' in path.parts
-                        or ('aurora_remote_public' in path.parts and 'lib' in path.parts)
                         or path.suffix in ('.pcd', '.bag', '.pem', '.key')
                         or path.name.endswith('.local.yaml')):
                     continue
@@ -283,7 +284,13 @@ def preflight(target):
             fi
         done
         # Older signed releases have no native expansion worker.
-        if [[ -f src/localization/Super-LIO/src/super_lio/src/super_lio_expansion/candidate.py ]]; then
+        if [[ -f src/grinder_scheduler/src/grinder_scheduler/expansion_worker.py ]]; then
+            for worker in devel/lib/super_lio/super_lio_expansion_{record,candidate,replay}; do
+                test -x "$worker" || exit 1
+                report=$(ldd "$worker") || exit 1
+                if grep -q 'not found' <<< "$report"; then exit 1; fi
+            done
+        elif [[ -f src/localization/Super-LIO/src/super_lio/src/super_lio_expansion/candidate.py ]]; then
             GRINDER_EXPANSION_BACKEND=cpp /usr/bin/python3 -c 'from super_lio_expansion import candidate, expansion_acceptance, expansion_space; from super_lio_expansion.expansion_backend import native; assert native.API == 1'
         elif [[ -f src/grinder_scheduler/src/grinder_scheduler/expansion_backend.py ]]; then
             GRINDER_EXPANSION_BACKEND=cpp /usr/bin/python3 -c 'from grinder_scheduler.expansion_backend import native; assert native.API == 1'

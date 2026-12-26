@@ -10,9 +10,9 @@ import numpy as np
 import yaml
 from scipy.spatial import cKDTree
 
-from grinder_scheduler.expansion_assets import Cloud, extend_grid
-from grinder_scheduler.expansion_record import append, check_frame, checkpoint, enqueue, ready
-from grinder_scheduler.expansion_replay import check_alias, match, run
+from expansion_reference.expansion_assets import Cloud, extend_grid
+from expansion_reference.expansion_record import append, check_frame, checkpoint, enqueue, ready
+from expansion_reference.expansion_replay import check_alias, match, run
 from grinder_scheduler.map_asset_revision import compute_map_asset_revision
 
 
@@ -52,7 +52,7 @@ class Validation(unittest.TestCase):
         checkpoint(self.capture, self.session)
 
     def test_banded_matches_dense_with_unanchored_middle(self):
-        from grinder_scheduler.expansion_replay import solve
+        from expansion_reference.expansion_replay import solve
         rng = np.random.RandomState(42)
         for n in (1, 2, 19, 96):
             steps = rng.randn(n-1,3)*.01
@@ -76,7 +76,7 @@ class Validation(unittest.TestCase):
             np.testing.assert_array_equal(extras[name][0], Cloud(self.out/preview).points[count:])
 
     def test_same_parent_indexes_preserve_each_segment(self):
-        from grinder_scheduler.expansion_replay import ReplayBase
+        from expansion_reference.expansion_replay import ReplayBase
         from grinder_scheduler.map_asset_revision import compute_map_asset_revision
         self.record()
         expected = {"loc": [], "plan": []}
@@ -90,7 +90,7 @@ class Validation(unittest.TestCase):
                 self.assertIs(tree, parent.index(k))
                 np.testing.assert_array_equal(expected[k][0], actual[k][i])
         self.assertFalse((self.out.parent/"shared0"/"preview.pgm").exists())
-        with patch("super_lio_expansion.expansion_replay.compute_map_asset_revision",
+        with patch("expansion_reference.expansion_replay.compute_map_asset_revision",
                    side_effect=AssertionError("rehashed shared parent")):
             run(self.base, self.capture, self.out.parent/"shared2", additions=actual, parent=parent)
         parent.revision = "stale"
@@ -170,7 +170,7 @@ class Validation(unittest.TestCase):
         self.assertTrue(ready(status, self.session, .1))
         self.assertFalse(ready(status, self.session, .6))
         self.assertFalse(ready(dict(status, map_revision="other"), self.session, .1))
-        with patch("grinder_scheduler.expansion_record.shutil.disk_usage") as disk:
+        with patch("expansion_reference.expansion_record.shutil.disk_usage") as disk:
             disk.return_value.free = 0
             with self.assertRaisesRegex(ValueError, "disk_low"):
                 append(self.capture, self.session, 100, meta(0), self.points)

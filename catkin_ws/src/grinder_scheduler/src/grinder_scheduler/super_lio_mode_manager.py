@@ -496,6 +496,9 @@ class SuperLioModeManager:
                         "correspondences": int(values.get("valid_correspondences", "0")),
                         "base_only": values.get("base_only", "true"),
                         "base_evidence": values.get("base_only", "false"),
+                        "parent_revision": values.get("parent_revision", ""),
+                        "parent_operation": values.get("parent_operation", ""),
+                        "parent_verified": values.get("parent_verified", "false"),
                         "tracking_segment": values.get("tracking_segment", ""),
                         "converged": values.get("converged", "false").lower() == "true",
                     }
@@ -650,6 +653,9 @@ class SuperLioModeManager:
             self._max_yaw_variance, self._fitness_max, self._inlier_ratio_min, self._min_correspondences)
         explanation["base_only"] = quality.get("base_only", "true")
         explanation["base_evidence"] = quality.get("base_evidence", "false")
+        for key in ("parent_verified", "parent_revision", "parent_operation"):
+            explanation[key] = quality.get(key, "")
+        explanation["parent_observation_ns"] = "0"
         explanation["tracking_segment"] = quality.get("tracking_segment", "")
         explanation["sample_age_sec"] = time.monotonic() - float(quality.get("arrival", 0.0))
         x = float(position.x)
@@ -714,6 +720,8 @@ class SuperLioModeManager:
             self._last_good_pose = (x, y, yaw)
             self._last_good_pose_stamp = stamp
             self._good_observation_ns = time.monotonic_ns()
+            if explanation["parent_verified"] == "true":
+                self._registration_explanation["parent_observation_ns"] = str(self._good_observation_ns)
             self._localization_good_frames += 1
             if not self._localization_ready:
                 self._localization_reason = "stable_frames_pending"

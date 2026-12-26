@@ -481,7 +481,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._preview_overlay_mask_bytes = b""
         self._preview_overlay_parse_token = 0
         self._preview_render_token = 0
-        self._map_preview_autosave = False
         self.overlay_parsed.connect(self._on_overlay_parsed)
         self.async_log.connect(self._append_log)
         self._last_preview_origin_x = 0.0
@@ -568,14 +567,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.btn_task_result = QtWidgets.QPushButton("任务结果获取")
         self.btn_pick_start_pose = QtWidgets.QPushButton("选起点")
         self.btn_pick_end_pose = QtWidgets.QPushButton("选终点")
-        self.btn_map_sync_get = QtWidgets.QPushButton("同步下载(雷达->本地)")
-        self.btn_map_sync_set = QtWidgets.QPushButton("同步上传(本地->雷达)")
-        self.btn_map_import_to_radar = QtWidgets.QPushButton("导入地图到雷达(mapId)")
+        self.btn_map_import_to_radar = QtWidgets.QPushButton("启用地图定位(mapId)")
         self.btn_map_save_local = QtWidgets.QPushButton("本地保存地图")
         self.btn_map_query_local = QtWidgets.QPushButton("查询本地地图")
         self.btn_map_delete_local = QtWidgets.QPushButton("删除选中地图")
         self.btn_live_map_cache_clear = QtWidgets.QPushButton("清除LIVE_MAP缓存")
-        self.btn_radar_map_cache_clear = QtWidgets.QPushButton("清除雷达地图缓存")
+        self.btn_radar_map_cache_clear = QtWidgets.QPushButton("重置建图栅格")
         self.local_map_count_label = QtWidgets.QLabel("地图数量: 0")
         self.local_map_combo = WheelComboBox()
         self.local_map_combo.setMaxVisibleItems(15)
@@ -753,13 +750,10 @@ class MainWindow(QtWidgets.QMainWindow):
         row += 1
         command_grid.addWidget(QtWidgets.QLabel("map_id"), row, 0)
         command_grid.addWidget(self.map_id_edit, row, 1, 1, 4)
-        command_grid.addWidget(self.btn_map_sync_get, row, 5, 1, 2)
-        command_grid.addWidget(self.btn_map_import_to_radar, row, 7, 1, 2)
+        command_grid.addWidget(self.btn_map_import_to_radar, row, 5, 1, 2)
         row += 1
         command_grid.addWidget(QtWidgets.QLabel("map_name"), row, 0)
         command_grid.addWidget(self.map_name_edit, row, 1, 1, 4)
-        command_grid.addWidget(self.btn_map_sync_set, row, 5, 1, 2)
-        row += 1
         command_grid.addWidget(self.btn_map_save_local, row, 5, 1, 2)
         row += 1
         command_grid.addWidget(self.btn_map_query_local, row, 0)
@@ -1189,8 +1183,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.btn_task_stop.clicked.connect(lambda: self._send_task_command(pb.TASK_CMD_STOP, "STOP"))
         self.btn_task_create.clicked.connect(self._send_task_config_all_regions_once)
         self.btn_task_regions_refresh.clicked.connect(self._refresh_task_region_table)
-        self.btn_map_sync_get.clicked.connect(self._send_map_sync_get)
-        self.btn_map_sync_set.clicked.connect(self._send_map_sync_set)
         self.btn_map_import_to_radar.clicked.connect(self._send_map_import_to_radar)
         self.btn_map_save_local.clicked.connect(self._send_map_save_local)
         self.btn_map_query_local.clicked.connect(self._query_local_maps)
@@ -1725,34 +1717,13 @@ class MainWindow(QtWidgets.QMainWindow):
             self._task_region_pick_order = [x for x in self._task_region_pick_order if x != rid]
         self._refresh_task_region_order_labels()
 
-    def _send_map_sync_get(self):
-        map_id = self.map_id_edit.text().strip()
-        self._append_log(f"执行下载: 从 Aurora 下载并注册地图 map_id={map_id or '<auto>'}")
-        req = pb.MapSyncRequest(
-            operation=pb.MAP_SYNC_OP_DOWNLOAD_FROM_AURORA,
-            map_id=map_id,
-        )
-        self._send(pb.MSG_ID_MAP_SYNC_REQUEST, pb.COMP_SCHEDULER, req)
-
-    def _send_map_sync_set(self):
-        map_id = self.map_id_edit.text().strip()
-        if not map_id:
-            self._append_log("执行上传失败: map_id 不能为空")
-            return
-        self._append_log(f"执行上传: 按 map_id 上传到 Aurora -> {map_id}")
-        req = pb.MapSyncRequest(
-            operation=pb.MAP_SYNC_OP_UPLOAD_TO_AURORA,
-            map_id=map_id,
-        )
-        self._send(pb.MSG_ID_MAP_SYNC_REQUEST, pb.COMP_SCHEDULER, req)
-
     def _send_map_import_to_radar(self):
         if not hasattr(pb, "MSG_ID_MAP_IMPORT_TO_RADAR_REQUEST"):
-            self._append_log("导入地图到雷达失败: 当前协议库不支持 MapImportToRadarRequest")
+            self._append_log("启用地图定位失败: 当前协议库不支持 MapImportToRadarRequest")
             return
         map_id = self.map_id_edit.text().strip()
         if not map_id:
-            self._append_log("导入地图到雷达失败: map_id 不能为空")
+            self._append_log("启用地图定位失败: map_id 不能为空")
             return
         self._append_log(f"发送 MapImportToRadarRequest: map_id={map_id}")
         self._append_reqresp(f"发送 MapImportToRadarRequest: map_id={map_id}")
@@ -1770,51 +1741,10 @@ class MainWindow(QtWidgets.QMainWindow):
             map_id=map_id,
         )
         self._append_log(
-            "执行本地保存: 从雷达保存地图到本地 -> "
+            "保存地图到板端 -> "
             f"map_name={map_name or '<auto>'} map_id={map_id or '<auto>'}"
         )
         self._send(pb.MSG_ID_MAP_SAVE_REQUEST, pb.COMP_SCHEDULER, req)
-
-    def _local_map_dir(self):
-        raw_path = self.sync_path.text().strip()
-        candidate = raw_path
-        if not candidate:
-            candidate = os.path.join(REPO_ROOT, "maps/raw")
-        if os.path.isfile(candidate):
-            candidate = os.path.dirname(candidate)
-        if not os.path.isabs(candidate):
-            candidate = os.path.join(REPO_ROOT, candidate)
-        return os.path.abspath(candidate)
-
-    def _query_local_maps_from_fs(self):
-        map_dir = self._local_map_dir()
-        self.local_map_combo.clear()
-        if not os.path.isdir(map_dir):
-            self.local_map_combo.addItem("目录不存在", "")
-            self.local_map_count_label.setText("地图数量: 0")
-            self._append_log(f"本地地图查询失败: 目录不存在 -> {map_dir}")
-            return
-        try:
-            names = []
-            for name in os.listdir(map_dir):
-                path = os.path.join(map_dir, name)
-                if not os.path.isfile(path):
-                    continue
-                lower = name.lower()
-                if lower.endswith(".stcm") or lower.endswith(".yaml"):
-                    names.append(name)
-            names.sort()
-            if not names:
-                self.local_map_combo.addItem("未找到地图文件", "")
-            for name in names:
-                abs_path = os.path.join(map_dir, name)
-                self.local_map_combo.addItem(name, abs_path)
-            self.local_map_count_label.setText(f"地图数量: {len(names)}")
-            self._append_log(f"本地地图查询: dir={map_dir} count={len(names)} names={names}")
-        except Exception as exc:
-            self.local_map_combo.addItem("查询失败", "")
-            self.local_map_count_label.setText("地图数量: 0")
-            self._append_log(f"本地地图查询失败: {exc}")
 
     def _query_local_maps(self):
         # Always query LOWER-side recorded map catalog via protocol.
@@ -1898,12 +1828,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _send_radar_map_cache_clear(self):
         if not getattr(self.client, "_running", False):
-            msg = "清雷达缓存未发送：当前未连接下位机"
+            msg = "重置建图栅格未发送：当前未连接下位机"
             self._append_log(msg)
             self._append_reqresp(msg)
             return
         if not hasattr(pb, "MSG_ID_RADAR_MAP_CACHE_CLEAR_REQUEST"):
-            msg = "清雷达缓存未发送：当前协议库不支持 RadarMapCacheClearRequest"
+            msg = "重置建图栅格未发送：当前协议库不支持 RadarMapCacheClearRequest"
             self._append_log(msg)
             self._append_reqresp(msg)
             return
@@ -2055,13 +1985,6 @@ class MainWindow(QtWidgets.QMainWindow):
         points = self._parse_edit_points()
         for x, y in points:
             p = req.region.points.add()
-            p.x = float(x)
-            p.y = float(y)
-
-    def _apply_polygon_to_request(self, req):
-        points = self._parse_edit_points()
-        for x, y in points:
-            p = req.polygon.add()
             p.x = float(x)
             p.y = float(y)
 
@@ -2290,18 +2213,6 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._append_log(f"一键删除所有区域 失败: {exc}")
 
-    def _send_edit_paint(self, operation, op_name):
-        try:
-            req = self._build_map_edit_request(operation)
-            self._apply_polygon_to_request(req)
-            self._append_log(
-                f"发送 MapEdit {op_name} polygon_points={len(req.polygon)} "
-                f"brush={req.brush_radius:.3f}"
-            )
-            self._send(pb.MSG_ID_MAP_EDIT_COMMAND, pb.COMP_SCHEDULER, req)
-        except Exception as exc:
-            self._append_log(f"MapEdit {op_name} 失败: {exc}")
-
     def _send_map_mode(self, mode: int, enabled: bool):
         req = pb.MapModeRequest(mode=mode, enabled=bool(enabled), map_kind=0)
         mode_name = "MAPPING" if mode == pb.MAP_MODE_MAPPING else "LOCALIZATION"
@@ -2313,15 +2224,6 @@ class MainWindow(QtWidgets.QMainWindow):
         cmd.manual_drive.remote_x = float(x)
         cmd.manual_drive.remote_y = float(y)
         cmd.manual_drive.speed_ratio = float(self.remote_speed.value())
-        self._send(pb.MSG_ID_CONTROL_COMMAND, pb.COMP_CONTROL, cmd)
-
-    def _send_manual_motion(self, motion: int):
-        cmd = pb.ControlCommand()
-        cmd.manual_drive.motion = int(motion)
-        cmd.manual_drive.speed_ratio = float(self.remote_speed.value())
-        # Clear remote XY explicitly to avoid old receiver logic being affected.
-        cmd.manual_drive.remote_x = 0.0
-        cmd.manual_drive.remote_y = 0.0
         self._send(pb.MSG_ID_CONTROL_COMMAND, pb.COMP_CONTROL, cmd)
 
     def _send_chassis_power(self, enabled: bool):
@@ -3349,10 +3251,6 @@ class MainWindow(QtWidgets.QMainWindow):
                     f"map_id={getattr(m, 'map_id', '')} map_name={getattr(m, 'map_name', '')} "
                     f"yaml={m.map_yaml_path}"
                 )
-                if m.operation == pb.MAP_SYNC_OP_DOWNLOAD_FROM_AURORA:
-                    self._append_log("MapSync 语义: 已执行“下载到本地”")
-                elif m.operation == pb.MAP_SYNC_OP_UPLOAD_TO_AURORA:
-                    self._append_log("MapSync 语义: 已执行“上传到雷达”")
             elif hasattr(pb, "MSG_ID_MAP_IMPORT_TO_RADAR_RESPONSE") and frame.msg_id == pb.MSG_ID_MAP_IMPORT_TO_RADAR_RESPONSE:
                 m = pb.MapImportToRadarResponse()
                 m.ParseFromString(frame.payload)
@@ -3481,48 +3379,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._append_log(f"Unhandled payload(head b64): {b64}...")
         except Exception as exc:
             self._append_log(f"Decode error for {name}: {exc}")
-
-    def _strip_path_preview_magenta_annotations(self, image_bytes: bytes) -> bytes:
-        """
-        Remove colored annotations (magenta labels/arrows + orange segment-end points)
-        from path preview image.
-        This is a UI-side safeguard when backend preview still contains labels.
-        """
-        if not image_bytes or cv2 is None or np is None:
-            return image_bytes
-        try:
-            arr = np.frombuffer(image_bytes, dtype=np.uint8)
-            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-            if img is None:
-                return image_bytes
-
-            hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-            # Magenta/purple (labels/arrows)
-            magenta_lower = np.array([135, 50, 50], dtype=np.uint8)
-            magenta_upper = np.array([179, 255, 255], dtype=np.uint8)
-            mask_magenta = cv2.inRange(hsv, magenta_lower, magenta_upper)
-
-            # Orange (segment-end markers)
-            orange_lower = np.array([8, 70, 70], dtype=np.uint8)
-            orange_upper = np.array([28, 255, 255], dtype=np.uint8)
-            mask_orange = cv2.inRange(hsv, orange_lower, orange_upper)
-
-            mask = cv2.bitwise_or(mask_magenta, mask_orange)
-            if int(mask.max()) == 0:
-                return image_bytes
-
-            # Slightly dilate so text strokes and marker edges are fully removed.
-            kernel = np.ones((2, 2), dtype=np.uint8)
-            mask = cv2.dilate(mask, kernel, iterations=1)
-
-            # Inpaint masked annotations to nearby background/path colors.
-            cleaned = cv2.inpaint(img, mask, 2, cv2.INPAINT_TELEA)
-            ok, enc = cv2.imencode(".jpg", cleaned, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
-            if not ok:
-                return image_bytes
-            return enc.tobytes()
-        except Exception:
-            return image_bytes
 
     def _update_task_status_panel(self, report):
         state_id = int(getattr(report, "state", 0))

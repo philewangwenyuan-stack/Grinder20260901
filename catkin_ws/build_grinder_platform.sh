@@ -4,10 +4,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WS_DIR="${WS_DIR:-${SCRIPT_DIR}}"
 
-PROFILE="${PROFILE:-full}"                # full|runtime|nav|aurora|scheduler|chassis|sim|mapping
+PROFILE="${PROFILE:-full}"                # full|runtime|nav|scheduler|chassis|sim|mapping
 CLEAN_ON_ARCH_CHANGE="${CLEAN_ON_ARCH_CHANGE:-1}"
 CLEAN_ON_PATH_CHANGE="${CLEAN_ON_PATH_CHANGE:-1}"
-SKIP_G2O="${SKIP_G2O:-0}"
 CATKIN_EXTRA_CMAKE_ARGS=()
 
 WS_DIR="$(cd "${WS_DIR}" && pwd -P)"
@@ -93,20 +92,6 @@ if [[ -f "${BUILD_CACHE}" ]]; then
   fi
 fi
 
-run_catkin_pkg() {
-  local pkg="$1"
-  echo
-  echo "[INFO] building package whitelist: ${pkg}"
-  (
-    cd "${WS_DIR}"
-    set +u
-    source /opt/ros/noetic/setup.bash
-    set -u
-    catkin_make -j"${CATKIN_JOBS}" -l"${CATKIN_LOAD}" \
-      -DCATKIN_WHITELIST_PACKAGES="${pkg}" "${CATKIN_EXTRA_CMAKE_ARGS[@]}"
-  )
-}
-
 run_catkin_with_deps() {
   echo
   echo "[INFO] building packages with dependencies: $*"
@@ -129,66 +114,31 @@ prepare_livox_ros1() {
   )
 }
 
-build_nav_stack() {
-  local nav_pkgs=(
-    "voxel_grid"
-    "costmap_2d"
-    "nav_core"
-    "base_local_planner"
-    "carrot_planner"
-    "clear_costmap_recovery"
-    "rotate_recovery"
-    "navfn"
-    "global_planner"
-    "dwa_local_planner"
-    "map_server"
-    "base_global_planner"
-    "teb_local_planner"
-    "regulated_pure_pursuit_controller"
-    "teb_local_planner_tutorials"
-    "move_base"
-  )
-  for p in "${nav_pkgs[@]}"; do
-    run_catkin_pkg "${p}"
-  done
-}
-
-build_aurora_pkg() {
-  run_catkin_pkg "slamware_ros_sdk"
-}
-
-if [[ "${SKIP_G2O}" != "1" && ( "${PROFILE}" == "full" || "${PROFILE}" == "nav" ) ]]; then
-  G2O_MAKE_SH="${WS_DIR}/src/2-dnavigation-package/3rdparty/g2omake.sh"
-  if [[ -f "${G2O_MAKE_SH}" ]]; then
-    echo
-    echo "[INFO] ensuring g2o dependency via ${G2O_MAKE_SH}"
-    bash "${G2O_MAKE_SH}" || true
-  fi
-fi
+# Keep each profile in a single dependency closure. A subsequent whitelist
+# must not silently replace an earlier one in the same build.
+nav_pkgs=(
+  move_base carrot_planner clear_costmap_recovery rotate_recovery navfn
+  global_planner dwa_local_planner map_server teb_local_planner
+  regulated_pure_pursuit_controller teb_local_planner_tutorials
+)
+runtime_pkgs=(grinder_chassis_driver grinder_scheduler super_lio livox_ros_driver2)
+mapping_pkgs=(super_lio super_lio_loop cloud_to_occupancy_grid)
 
 case "${PROFILE}" in
   full)
-    run_catkin_pkg "grinder_chassis_driver"
-    build_aurora_pkg
-    run_catkin_pkg "grinder_scheduler"
-    build_nav_stack
+    prepare_livox_ros1
+    CATKIN_EXTRA_CMAKE_ARGS+=(-DSUPER_LIO_REQUIRE_INDUSTRIAL_BACKEND=ON)
+    run_catkin_with_deps "${runtime_pkgs[@]}" super_lio_loop cloud_to_occupancy_grid "${nav_pkgs[@]}"
     ;;
-  runtime)
-    run_catkin_pkg "grinder_chassis_driver"
-    build_aurora_pkg
-    run_catkin_pkg "grinder_scheduler"
+  runtime|scheduler)
+    prepare_livox_ros1
+    run_catkin_with_deps "${runtime_pkgs[@]}"
     ;;
   nav)
-    build_nav_stack
-    ;;
-  aurora)
-    build_aurora_pkg
-    ;;
-  scheduler)
-    run_catkin_pkg "grinder_scheduler"
+    run_catkin_with_deps "${nav_pkgs[@]}"
     ;;
   chassis)
-    run_catkin_pkg "grinder_chassis_driver"
+    run_catkin_with_deps grinder_chassis_driver
     ;;
   sim)
     prepare_livox_ros1
@@ -204,11 +154,11 @@ case "${PROFILE}" in
   mapping)
     prepare_livox_ros1
     CATKIN_EXTRA_CMAKE_ARGS+=(-DSUPER_LIO_REQUIRE_INDUSTRIAL_BACKEND=ON)
-    run_catkin_with_deps super_lio super_lio_loop cloud_to_occupancy_grid
+    run_catkin_with_deps "${mapping_pkgs[@]}"
     ;;
   *)
     echo "[ERROR] unknown PROFILE=${PROFILE}"
-    echo "[ERROR] valid values: full|runtime|nav|aurora|scheduler|chassis|sim|mapping"
+    echo "[ERROR] valid values: full|runtime|nav|scheduler|chassis|sim|mapping"
     exit 1
     ;;
 esac

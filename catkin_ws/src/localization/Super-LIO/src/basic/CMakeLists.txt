@@ -11,7 +11,6 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -pthread -fexceptions")
 
 find_package(catkin REQUIRED COMPONENTS
   roscpp
-  rospy
 )
 
 find_package(Eigen3 REQUIRED)
@@ -27,7 +26,7 @@ include_directories(
 
 
 catkin_package(
-  CATKIN_DEPENDS roscpp rospy
+  CATKIN_DEPENDS roscpp
   DEPENDS EIGEN3 PCL
   INCLUDE_DIRS include
   LIBRARIES basic

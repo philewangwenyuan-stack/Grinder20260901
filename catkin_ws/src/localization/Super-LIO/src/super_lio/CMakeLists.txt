@@ -18,7 +18,7 @@ find_package(PCL REQUIRED)
 find_package(catkin REQUIRED COMPONENTS
   diagnostic_msgs
   roscpp
-  rospy
+  message_filters
   basic
   pcl_ros
   std_msgs
@@ -30,9 +30,10 @@ find_package(catkin REQUIRED COMPONENTS
   nav_msgs
   message_generation
 )
-find_package(PythonLibs REQUIRED)
-
-catkin_python_setup()
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
+find_package(OpenSSL REQUIRED)
+find_package(yaml-cpp REQUIRED)
+find_package(nlohmann_json 3.7 REQUIRED)
 
 add_message_files(
   FILES
@@ -65,7 +66,7 @@ include_directories(
 
 # Package setup for catkin
 catkin_package(
-  CATKIN_DEPENDS basic diagnostic_msgs geometry_msgs livox_ros_driver2 nav_msgs roscpp rospy std_msgs std_srvs message_runtime
+  CATKIN_DEPENDS basic diagnostic_msgs geometry_msgs livox_ros_driver2 nav_msgs roscpp message_filters std_msgs std_srvs message_runtime
   DEPENDS EIGEN3 PCL
   INCLUDE_DIRS include
 )
@@ -96,7 +97,6 @@ target_link_libraries(lio
   ${EIGEN3_LIBRARIES}
   ${catkin_LIBRARIES}
   ${PCL_LIBRARIES}
-  ${PYTHON_LIBRARIES}
   tbb 
   gflags 
   glog
@@ -125,11 +125,6 @@ target_link_libraries(relocation_node
 )
 
 
-catkin_install_python(PROGRAMS
-  scripts/monitor_hud.py
-  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
-)
-
 if(CATKIN_ENABLE_TESTING)
   add_executable(test_livox_scan_filter test/test_livox_scan_filter.cpp)
   target_compile_options(test_livox_scan_filter PRIVATE -UNDEBUG)
@@ -154,21 +149,42 @@ if(CATKIN_ENABLE_TESTING)
   add_test(NAME super_lio_base_kinematics COMMAND test_base_kinematics)
 endif()
 
-# Offline candidate worker. No ROS callbacks, mutable online map or live estimator.
-find_package(OpenCV REQUIRED COMPONENTS core imgproc)
-find_package(pybind11 CONFIG REQUIRED)
-pybind11_add_module(_grinder_expansion MODULE NO_EXTRAS
-  src/expansion/replay.cpp
-  src/expansion/matching.cpp
-  src/expansion/space.cpp
-)
-target_compile_features(_grinder_expansion PRIVATE cxx_std_17)
-target_include_directories(_grinder_expansion PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/include"
-  ${OpenCV_INCLUDE_DIRS}
-)
-target_link_libraries(_grinder_expansion PRIVATE Eigen3::Eigen ${OpenCV_LIBS})
-# Use the global Python directory, not the source package behind catkin's relay.
-set_target_properties(_grinder_expansion PROPERTIES
-  LIBRARY_OUTPUT_DIRECTORY "${CATKIN_DEVEL_PREFIX}/${CATKIN_GLOBAL_PYTHON_DESTINATION}")
-install(TARGETS _grinder_expansion LIBRARY DESTINATION ${CATKIN_GLOBAL_PYTHON_DESTINATION})
+# Standalone native workers. Only immutable files cross the geometry boundary.
+add_library(super_lio_expansion_core STATIC
+  src/expansion/io.cpp src/expansion/replay.cpp src/expansion/trial.cpp)
+target_link_libraries(super_lio_expansion_core PUBLIC
+  Eigen3::Eigen OpenSSL::Crypto nlohmann_json::nlohmann_json)
+target_link_libraries(relocation_node super_lio_expansion_core)
+
+add_executable(super_lio_expansion_record src/expansion/record.cpp)
+add_dependencies(super_lio_expansion_record ${catkin_EXPORTED_TARGETS})
+target_link_libraries(super_lio_expansion_record super_lio_expansion_core ${catkin_LIBRARIES})
+add_library(super_lio_geometry STATIC src/expansion/grid.cpp src/expansion/segment.cpp)
+target_include_directories(super_lio_geometry PUBLIC ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(super_lio_geometry PUBLIC super_lio_expansion_core yaml-cpp ${OpenCV_LIBS})
+add_executable(super_lio_expansion_candidate src/expansion/candidate.cpp src/expansion/acceptance.cpp)
+target_link_libraries(super_lio_expansion_candidate super_lio_geometry)
+add_executable(super_lio_expansion_replay src/expansion/inspect.cpp)
+target_link_libraries(super_lio_expansion_replay super_lio_geometry)
+
+add_executable(caculate_pcd src/apps/caculate_pcd.cpp)
+target_include_directories(caculate_pcd PRIVATE ${PCL_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(caculate_pcd ${PCL_LIBRARIES} ${OpenCV_LIBS})
+install(TARGETS super_lio_expansion_record super_lio_expansion_candidate super_lio_expansion_replay caculate_pcd
+        RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+
+# RViz is optional on headless controllers.
+find_package(jsk_rviz_plugins QUIET)
+if(jsk_rviz_plugins_FOUND)
+  add_executable(monitor_hud src/apps/monitor_hud.cpp)
+  target_include_directories(monitor_hud PRIVATE ${jsk_rviz_plugins_INCLUDE_DIRS})
+  target_link_libraries(monitor_hud ${catkin_LIBRARIES} ${jsk_rviz_plugins_LIBRARIES})
+  install(TARGETS monitor_hud RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+endif()
+
+if(CATKIN_ENABLE_TESTING)
+  add_executable(test_expansion test/test_expansion.cpp)
+  target_include_directories(test_expansion PRIVATE src/expansion ${OpenCV_INCLUDE_DIRS})
+  target_link_libraries(test_expansion super_lio_expansion_core ${OpenCV_LIBS})
+  add_test(NAME super_lio_expansion COMMAND test_expansion)
+endif()

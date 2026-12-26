@@ -281,7 +281,7 @@ def test_trial_acceptance_releases_transfer(node, tmp_path, monkeypatch, degrade
     head = store._index("B")["head"]
     assert not accepted_trial(store, "B", head)
     path = store._directory("B")/"installed.json"
-    marker = dict(map="B", operation="trial", trial=True, asset=head["assetRevision"], accepted=False)
+    marker = dict(map="B", operation="trial", base="parent", trial=True, asset=head["assetRevision"], accepted=False)
     _atomic_json(path, marker)
     node._motion=SimpleNamespace(latched=False)
     node._disc_evidence=node._expansion_wheels=SimpleNamespace(stopped=lambda now:True)
@@ -294,7 +294,8 @@ def test_trial_acceptance_releases_transfer(node, tmp_path, monkeypatch, degrade
                                      map_id="B",map_revision=head["assetRevision"])
     node._localization_motion_status = lambda: (True,"",node._localization_status)
     node._localization_status.update(observation_ns=int(trial.started*1e9)-1, good_frames=20,
-                                     base_only=True, base_evidence=True)
+                                     base_only=True, base_evidence=True, parent_verified=True, parent_revision="parent",
+                                     parent_operation="trial", parent_observation_ns=int(trial.started*1e9)-1)
     trial.started -= 3
     trial.since, trial.last, trial.samples = trial.started, node._localization_status_at-.2, 12
     if degrade:

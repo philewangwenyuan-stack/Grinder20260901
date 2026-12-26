@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 import os
 
-from grinder_scheduler.expansion_bridge import contract
+from grinder_scheduler import expansion_contract as contract
 
 ASSET_FILES = contract.ASSET_FILES
 compute_map_asset_revision = contract.compute_map_asset_revision

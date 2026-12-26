@@ -1,4 +1,5 @@
 import threading
+from pathlib import Path
 import os
 import time
 from types import SimpleNamespace
@@ -9,9 +10,13 @@ from sl_link.message_gen import sl_link_pb2 as pb
 from grinder_scheduler.map_expansion import Expansion, permit, cancel
 from grinder_scheduler.map_activation import busy, exclusive
 from grinder_scheduler.map_publications import MapPublicationStore, _atomic_json
-from grinder_scheduler.expansion_candidate import build
+from functools import partial
+from expansion_reference import candidate
+from grinder_scheduler.expansion_candidate import build as build_candidate
 from grinder_scheduler.map_restore import recover
 import test_expansion_validation as fixtures
+
+build = partial(build_candidate, worker=candidate.build)
 
 
 class Sessions(fixtures.unittest.TestCase):
@@ -292,7 +297,7 @@ class Sessions(fixtures.unittest.TestCase):
         import threading
         import numpy as np
         from grinder_scheduler.map_trial import hot_install
-        from grinder_scheduler.expansion_record import append, checkpoint
+        from expansion_reference.expansion_record import append, checkpoint
         manager, node = self.manager, self.node
         manager.automatic = manager.hot = True
         active = self.prepare()
@@ -426,7 +431,7 @@ class Sessions(fixtures.unittest.TestCase):
         # Independently surveyed targets and a different scan stream.
         import json
         from grinder_scheduler.map_publications import _digest
-        from grinder_scheduler.expansion_record import append, checkpoint
+        from expansion_reference.expansion_record import append, checkpoint
         root = self.capture/"recheck"
         root.mkdir()
         session = dict(self.session, frames=[])
@@ -488,9 +493,16 @@ class Sessions(fixtures.unittest.TestCase):
         arm(self.node, "m", head["assetRevision"])
         trial = self.node._map_trial
         self.assertFalse(permit(self.node, ""))
+        reference = root/"m"/"trial-reference.json"
+        incoming = json.loads(reference.read_bytes())
+        self.assertEqual(incoming["operation"], trial.state["operation"])
+        self.assertEqual(incoming["base"], self.rev)
+        self.assertEqual(incoming["asset"], head["assetRevision"])
+        self.assertEqual(Path(incoming["path"]), self.store._directory("m")/self.rev)
         self.assertEqual("rollback", trial.observe(trial.started+121, trial.started, {}))
         resume_interrupted(self.node)
         resume_interrupted(self.node)
+        self.assertFalse(reference.exists())
         rolled = self.store._index("m")["head"]
         self.assertEqual(3, rolled["publishSeq"])
         self.assertEqual(self.pid, rolled["restoredFrom"])

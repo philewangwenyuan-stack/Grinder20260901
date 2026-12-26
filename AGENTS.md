@@ -38,7 +38,6 @@ APP/上位机
   -> grinder_chassis_driver（任务使能、速度换算、Modbus RTU）
   -> 研磨机底盘
 
-Aurora/slamware -> /map、/odom、图像、雷达状态 -> scheduler/navigation
 MID-360 -> Super-LIO -> /lio/odom、点云 -> 可选回环 -> 二维栅格 /map
                      -> super_lio_mode_manager -> 定位就绪/质量 -> scheduler
 ```
@@ -154,7 +153,7 @@ rg -n 'super_lio|cloud_to_occupancy_grid|include' catkin_ws/src/grinder_schedule
 
 - 自研主代码：`catkin_ws/src/grinder_scheduler/`、`catkin_ws/src/grinder_chassis_driver/`。
 - 项目集成代码：`third_party/path_planner/`、导航参数与启动文件；修改前确认任务确实涉及算法或导航配置。
-- 外部代码：`2-dnavigation-package` 的通用 ROS navigation 源码、`slamware_ros_sdk`、`catkin_ws/src/localization/rf2o_laser_odometry/`、`third_party/sl_linka/nanopb/`。优先通过项目配置或适配层解决问题。
+- 外部代码：`2-dnavigation-package` 的通用 ROS navigation 源码、`catkin_ws/src/localization/rf2o_laser_odometry/`、`third_party/sl_linka/nanopb/`。优先通过项目配置或适配层解决问题。
 - 不要索引或手改生成/运行目录：`catkin_ws/build/`、`catkin_ws/devel/`、`catkin_ws/logs/`、各处 `build/`、`__pycache__/`、`*.pyc`、`temp/`。
 - `.planning/`、`artifacts/`、整个 `docs/` 均为被忽略的本地资料，不提交任务计划、归档文档、渲染产物或工具缓存。需随源码分发的说明维护在根 README 或包内 README；不要将本地历史报告当成当前代码事实。
 - `maps/raw/*.stcm`、`*.pgm`、预览图、路径 JSON、编译出的 `*.so` 都是数据或产物，除非任务明确要求，否则不要修改。
@@ -208,7 +207,7 @@ python3 -m compileall -q catkin_ws/src/grinder_scheduler/src/grinder_scheduler c
 
 ```bash
 cd catkin_ws
-AURORA_IP=<雷达IP> ./start_grinder_stack.sh
+./start_grinder_super_lio_base.sh
 rosnode info /grinder_scheduler
 rostopic echo /chassis/task_enable
 rostopic hz /cmd_vel

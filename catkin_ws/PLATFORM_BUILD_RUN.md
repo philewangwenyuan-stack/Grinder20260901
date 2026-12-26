@@ -6,8 +6,8 @@
 
 控制盒 USB 状态灯带默认关闭。ESP32-S3-Zero + 10 cm WS2812B 的接线、
 烧录、模拟验证及启用参数见 [`firmware/status_strip/README.md`](../firmware/status_strip/README.md)。
-新增灯带入口后需重新构建调度运行包；有 Aurora 链接库时可执行 `PROFILE=runtime ./build_grinder_platform.sh`。
-纯 MID-360S 板端使用 [根 README 的选择性构建](../README.md#4-正式-release-编译)，仍需生成 Aurora ROS 消息。
+更新灯带入口后，使用 `PROFILE=runtime ./build_grinder_platform.sh` 重新构建调度运行包。
+首次部署也可按 [根 README 的选择性构建](../README.md#4-正式-release-编译) 准备运行目标。
 
 首次部署请先按 [根 README 安装与编译](../README.md#ros-noetic-安装工业级编译与正式启动) 完成依赖安装。
 导航运行必须安装 `ros-noetic-spatio-temporal-voxel-layer` 和 `libjemalloc2`；
@@ -25,7 +25,7 @@ MID-360 + Super-LIO 主系统与灯带支持统一 systemd 开机自启：在任
 新克隆已包含 Super-LIO 源码和不含凭据的 `grinder_scheduler/config/scheduler.yaml`。
 Super-LIO 无子模块拉取步骤，上游版本见
 `src/localization/Super-LIO/UPSTREAM.md`。
-`mapping` / `sim` 首次构建会补齐本地 Livox 依赖：driver2 固定提交
+`full`、`runtime`、`scheduler`、`mapping` 和 `sim` 首次构建会补齐本地 Livox 依赖。
 `13eb05e4e6dd7a765b934d0c5fd6236676a57b49`、SDK2 `v1.3.1`，下载后校验
 SHA-256。源码位于被忽略的 `src/drivers/ws_livox/src/`，压缩包及 SDK 静态库
 缓存在仓库 `temp/`；已有文件（包括设备配置）保留，不初始化子仓库，也不启动驱动。
@@ -56,10 +56,10 @@ cd /home/chersxir/work/Grinder/catkin_ws
 可选 profile：
 
 ```bash
-PROFILE=runtime   ./build_grinder_platform.sh   # 底盘+Aurora+调度，需要 Aurora 链接库
+PROFILE=runtime   ./build_grinder_platform.sh   # 底盘、Livox、Super-LIO、调度器
 PROFILE=nav       ./build_grinder_platform.sh   # 导航相关
-PROFILE=aurora    ./build_grinder_platform.sh   # slamware_ros_sdk
-PROFILE=scheduler ./build_grinder_platform.sh
+PROFILE=full      ./build_grinder_platform.sh   # runtime、建图、工业回环和导航
+PROFILE=scheduler ./build_grinder_platform.sh   # 与 runtime 共用依赖和目标
 PROFILE=chassis   ./build_grinder_platform.sh
 PROFILE=sim       ./build_grinder_platform.sh   # Gazebo + 调度 + RPP/move_base 仿真链路
 PROFILE=mapping   ./build_grinder_platform.sh   # Super-LIO + 固定内存二维栅格建图
@@ -74,7 +74,7 @@ PROFILE=mapping   ./build_grinder_platform.sh   # Super-LIO + 固定内存二维
 这只应在完成时间与噪声标定后使用。检查 `/super_lio/wheel_fusion_diagnostics`，
 不通过降低定位质量门槛掩盖轮速打滑或雷达退化。
 
-`mapping` profile 默认要求工业回环后端。首次在 Ubuntu 20.04 / RK3588 上构建时先安装固定版本依赖：
+`mapping` 和 `full` 要求工业回环后端。首次在 Ubuntu 20.04 / RK3588 上构建时先安装固定版本依赖。
 
 ```bash
 cd /home/neardi/work/Grinder/catkin_ws
@@ -94,7 +94,6 @@ roslaunch cloud_to_occupancy_grid mid360_mapping.launch loop_backend:=industrial
 
 ```bash
 CATKIN_JOBS=4 CATKIN_LOAD=4 ./build_grinder_platform.sh
-SKIP_G2O=1 ./build_grinder_platform.sh
 CLEAN_ON_ARCH_CHANGE=0 ./build_grinder_platform.sh
 CLEAN_ON_PATH_CHANGE=0 ./build_grinder_platform.sh
 ```
@@ -103,14 +102,14 @@ CLEAN_ON_PATH_CHANGE=0 ./build_grinder_platform.sh
 
 MID-360S + Super-LIO 主链路使用 `./start_grinder_super_lio_base.sh`，
 显式设置 `LIVOX_SETUP` 和 `NAV_MAP_YAML`；统一开机自启见上文链接。
-下列 `start_grinder_stack.sh` 示例用于 Aurora 链路，纯 MID-360S 部署不使用 `AURORA_IP`。
+下列 `start_grinder_stack.sh` 示例适用于已从外部启动 Livox 的调试环境。
 Linux MediaMTX 可执行文件需另行安装为对应架构，仓库文件存在不代表包含 Linux 二进制。
 
 脚本：
 
 ```bash
 cd /home/chersxir/work/Grinder/catkin_ws
-AURORA_IP=192.168.0.114 ./start_grinder_stack.sh
+./start_grinder_stack.sh
 ```
 
 默认 mediamtx 选择优先级：
@@ -122,7 +121,7 @@ AURORA_IP=192.168.0.114 ./start_grinder_stack.sh
 手动指定示例：
 
 ```bash
-MEDIAMTX_BIN=/home/neardi/work/Grinder/tools/mediamtx/mediamtx AURORA_IP=192.168.0.114 ./start_grinder_stack.sh
+MEDIAMTX_BIN=/home/neardi/work/Grinder/tools/mediamtx/mediamtx ./start_grinder_stack.sh
 ```
 
 ## 3. 常见问题

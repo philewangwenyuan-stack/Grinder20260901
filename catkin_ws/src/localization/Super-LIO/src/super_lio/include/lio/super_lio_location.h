@@ -1,7 +1,8 @@
-
-
 #ifndef MvLIO_RE_HPP_
 #define MvLIO_RE_HPP_
+
+#include <memory>
+namespace expansion { class TrialReference; }
 
 #include <queue>
 #include <mutex>
@@ -140,6 +141,7 @@ private:
   ros::Publisher pub_map_;
   ros::Publisher pub_registration_diag_;
   ros::Publisher sample_cloud_, sample_info_;
+  std::shared_ptr<::expansion::TrialReference> trial_reference_;
   bool sample_enabled_ = false;
   double sample_time_ = -1.0;
   unsigned long long sample_sequence_ = 0;

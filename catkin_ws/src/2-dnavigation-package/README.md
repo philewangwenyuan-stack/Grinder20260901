@@ -1,26 +1,16 @@
 # 2-dnavigation-package
 
-### 介绍
-局部路径规划及跟踪包(DWA/TEB)
-
-### 软件架构
-slamware_ros_sdk：思岚Aurora ROS1驱动;
-2dnavigation: 基于move_base的局部路径规划（DWA/TEB）避障，差速模型
+基于 move_base 的差速底盘导航，包含 RPP、TEB 和 DWA。定位由 Super-LIO 提供。
 
 ### 编译
-#### 依赖
+
+按[部署说明](../../PLATFORM_BUILD_RUN.md)准备导航依赖。TEB 依赖 libg2o。
+在仓库根目录执行下列命令。
+
 ```bash
-bash 3rdparty/g2omake.sh
+cd catkin_ws
+PROFILE=nav ./build_grinder_platform.sh
 ```
-#### slamware_ros_sdk
-```bash
-catkin_make -DCATKIN_WHITELIST_PACKAGES="slamware_ros_sdk"
-```
-#### 2dnavigation
-```bash
-catkin_make -DCATKIN_WHITELIST_PACKAGES="move_base" && catkin_make -DCATKIN_WHITELIST_PACKAGES="teb_local_planner" && catkin_make -DCATKIN_WHITELIST_PACKAGES="teb_local_planner_tutorials" && catkin_make -DCATKIN_WHITELIST_PACKAGES="dwa_local_planner" && catkin_make -DCATKIN_WHITELIST_PACKAGES="map_server" && catkin_make -DCATKIN_WHITELIST_PACKAGES="global_planner" && catkin_make -DCATKIN_WHITELIST_PACKAGES="base_global_planner"
-```
-· Note: 编译2dnavigation时，需要先编译依赖包，出现缺啥直接按照sudo apt install ros-noetic-xxx安装依赖
 
 ### 运行
 ```bash

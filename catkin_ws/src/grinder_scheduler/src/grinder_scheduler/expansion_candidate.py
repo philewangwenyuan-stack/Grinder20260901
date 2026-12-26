@@ -1,5 +1,7 @@
 """Bind a private Super-LIO candidate to the parent application layers."""
 import base64
+import hashlib
+import subprocess
 import io
 import json
 from pathlib import Path
@@ -13,7 +15,7 @@ from .map_asset_revision import compute_map_asset_revision
 from .map_publications import _atomic_json, _digest, expansion_block
 from .map_grid_utils import SavedMapCache, read_grid_yaml
 from .map_restore import check_installation, qualified
-from super_lio_expansion import candidate
+from .expansion_worker import executable
 
 
 def require(value, reason):
@@ -45,21 +47,47 @@ def inherit(layers, before, after, offset, revision, parent, old_spec, metadata)
     return layers
 
 
-def build(job):
+def verify_frame(original, old, image, metadata, offset):
+    """Check world coordinates and all confirmed cells in the parent rectangle."""
+    x, y = offset
+    resolution = float(metadata["resolution"])
+    ox, oy, yaw = metadata["origin"]
+    require(image is not None and original is not None and x >= 0 and y >= 0 and
+            resolution == float(old["resolution"]) and yaw == old["origin"][2] == 0 and
+            np.allclose([ox + x*resolution, oy + y*resolution], old["origin"][:2],
+                        rtol=0, atol=1e-9) and
+            x+original.shape[1] <= image.shape[1] and y+len(original) <= image.shape[0],
+            "reload_frame_changed")
+    crop = image[::-1][y:y+len(original), x:x+original.shape[1]]
+    before = original[::-1]
+    require(np.all((crop == before) | ((before == 205) & ((crop == 0) | (crop == 254)))),
+            "reload_frame_changed")
+
+def run_native(job, request):
+    proc = subprocess.run([executable("candidate"), str(job)], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if proc.returncode:
+        reason = proc.stderr.strip().splitlines()
+        raise ValueError(reason[-1] if reason else "candidate_failed")
+    return proc.stdout.strip()
+
+
+def build(job, worker=run_native):
     spec = json.loads((job/"input.json").read_bytes())
     request = {key: spec[key] for key in
                ("map", "parent", "revision", "assets", "segments", "tests", "automatic", "free_space")
                if key in spec}
     request.update(schema=1, job=job.name)
     _atomic_json(job/"geometry-request.json", request)
-    receipt_id = candidate.build(job, request)
+    receipt_id = worker(job, request)
     finalize(job, spec, request, receipt_id)
 
 
 def finalize(job, spec, request, receipt_id):
-    receipt = json.loads((job/"geometry.json").read_bytes())
+    raw = (job/"geometry.json").read_bytes()
+    receipt = json.loads(raw)
     require(receipt["schema"] == 1 and receipt["request"] == _digest(request)
-            and _digest(receipt) == receipt_id, "geometry_receipt_changed")
+            and hashlib.sha256(raw).hexdigest() == receipt_id, "geometry_receipt_changed")
     result = receipt["result"]
     base = Path(spec["assets"])
     bundle = job/"bundle"
@@ -76,7 +104,7 @@ def finalize(job, spec, request, receipt_id):
     loaded = SavedMapCache().load(spec["map"], str(bundle/"map.yaml"),
                                   str(bundle/"map.pgm"), read_grid_yaml)
     image = loaded.image
-    candidate.verify_frame(original, read_grid_yaml(base/"map.yaml"), image,
+    verify_frame(original, read_grid_yaml(base/"map.yaml"), image,
                            dict(origin=[loaded.origin_x, loaded.origin_y, metadata["origin"][2]],
                                 resolution=loaded.resolution), grid["offset"])
     old_spec = yaml.safe_load((base/"map.yaml").read_bytes())
@@ -86,6 +114,25 @@ def finalize(job, spec, request, receipt_id):
                      old_spec, metadata)
     check_installation(bundle, layers)
     result["metrics"] = receipt.get("metrics", {})
+    if not result.get("geometry_verified") and result.get("review_reason"):
+        code = result["review_reason"]
+        result["review_reason"] = {
+            "missing_recheck": "缺少独立复测，请在原图可靠区域开始复测",
+            "recheck_needs_base": "复测中脱离原图，请重新采集",
+            "recheck_time": "复测时间与采集时间重叠",
+            "recheck_drift": "新旧图定位偏差过大，请复查接缝",
+            "recheck_trajectory": "复测轨迹范围不足",
+            "recheck_coverage": "复测覆盖不足，请扩大复测范围或使用实测控制点",
+            "survey_identity": "控制点记录与本次采集、复测或标定不符",
+            "control_error": "控制点分布或精度不合格",
+            "seam_overlap": "段间共同观测不足",
+            "seam_error": "段间接缝偏差过大",
+            "duplicate_session": "采集段或复测段重复",
+            "duplicate_scan": "发现重复帧，请独立复测",
+            "grid_conflict": "新增障碍与原图已确认的空闲区域冲突",
+            "empty_grid_delta": "没有新增有效栅格",
+            "calibration_changed": "复测标定变化，请重新采集",
+        }.get(code, "验收证据不完整，请检查复测段、回访和实测控制点")
     verified = result.pop("geometry_verified") is True
     result.update(layers=_digest(layers), publishable=verified,
                   state="qualified" if verified else "review_only")

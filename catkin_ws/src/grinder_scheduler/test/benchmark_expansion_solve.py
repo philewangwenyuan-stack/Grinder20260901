@@ -2,7 +2,7 @@
 import time
 import numpy as np
 
-from grinder_scheduler.expansion_replay import solve
+from expansion_reference.expansion_replay import solve
 
 
 def dense(anchors, edges):

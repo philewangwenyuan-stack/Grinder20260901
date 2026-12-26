@@ -12,7 +12,7 @@ import time
 import threading
 
 from grinder_scheduler.map_asset_revision import ASSET_FILES, compute_map_asset_revision, get_or_compute_map_asset_revision
-from grinder_scheduler.expansion_bridge import contract
+from grinder_scheduler import expansion_contract as contract
 
 _canonical = contract._canonical
 _digest = contract._digest

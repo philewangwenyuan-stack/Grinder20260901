@@ -1,19 +1,11 @@
-#include "common.hpp"
+#include "support.hpp"
 #include "lio/base_kinematics.h"
 #include "OctVoxMap/tsl/robin_hood.h"
 #include <cstdint>
 #include <map>
 
 namespace expansion {
-namespace {
 namespace kin = LI2Sup::base_kinematics;
-using Key = std::array<int64_t,3>;
-struct VoxelHash {
-    size_t operator()(const Key& k) const noexcept {
-        return robin_hood::hash_bytes(k.data(),sizeof(int64_t)*3);
-    }
-};
-
 Cloud world(const Scan& points, const Pose& pose) {
     require(points.allFinite() && pose.allFinite(),"invalid_transform");
     kin::Transform map_imu = kin::Transform::Identity();
@@ -79,61 +71,11 @@ Cloud solve(Cloud anchors, const std::vector<bool>& fixed, const Cloud& edges) {
     return anchors;
 }
 
-// Use the same half-open 8 cm voxels and first-observation order as the
-// original replay, including negative coordinates. Hash collisions compare XYZ.
-template<class Row>
-Key voxel(const Row& point) {
-    using Scalar=typename Row::Scalar;
-    Key key{};
-    for (int k=0; k<3; ++k) {
-        double cell=std::floor(point[k]/Scalar(.08));
-        require(std::isfinite(cell) && std::abs(cell)<9e18,"invalid_voxel");
-        key[k]=static_cast<int64_t>(cell);
-    }
-    return key;
-}
-
-class Support {
-    struct Cell {
-        XY first;
-        Point sum=Point::Zero();
-        int count=0;
-        double span=0;
-    };
-    robin_hood::unordered_flat_map<Key,size_t,VoxelHash> slots_;
-    std::vector<Cell> cells_;
-public:
-    void add(const Cloud& novel, const XY& xy) {
-        require(xy.allFinite() && novel.rows()<=8192,"invalid_cloud");
-        std::map<Key,int> frame;
-        for (int i=0; i<novel.rows(); ++i) frame.emplace(voxel(novel.row(i)),i);
-        for (auto& item:frame) {
-            auto found=slots_.emplace(item.first,cells_.size());
-            if (found.second) {
-                require(cells_.size()<200000,"voxel_budget");
-                cells_.push_back(Cell{xy});
-            }
-            Cell& cell=cells_[found.first->second];
-            ++cell.count;
-            cell.span=std::max(cell.span,(xy-cell.first).norm());
-            cell.sum+=novel.row(item.second).transpose();
-        }
-    }
-    Cloud stable() const {
-        Cloud result(cells_.size(),3);
-        int n=0;
-        for (const Cell& cell:cells_) if (cell.count>=3 && cell.span>=.2)
-            result.row(n++)=(cell.sum/cell.count).transpose();
-        return result.topRows(n);
-    }
-};
-
-Scan merge(const py::list& parts) {
-    require(py::len(parts)>0 && py::len(parts)<=8,"segment_limit");
+Scan merge(const std::vector<Scan>& parts) {
+    require(parts.size()>0 && parts.size()<=8,"segment_limit");
     robin_hood::unordered_flat_map<Key,int,VoxelHash> seen;
     std::vector<Eigen::Vector3f> output;
-    for (auto part:parts) {
-        auto points=py::cast<Scan>(part);
+    for (const auto& points:parts) {
         require(points.rows()<=200000,"voxel_budget");
         for (int i=0; i<points.rows(); ++i) {
             if (seen.emplace(voxel(points.row(i)),i).second)
@@ -143,19 +85,5 @@ Scan merge(const py::list& parts) {
     Scan result(output.size(),3);
     for (size_t i=0; i<output.size(); ++i) result.row(i)=output[i].transpose();
     return result;
-}
-}  // namespace
-
-PYBIND11_MODULE(_grinder_expansion, m) {
-    m.attr("API")=1;
-    m.def("world",&world);
-    m.def("apply",&apply);
-    m.def("update_pose",&update_pose);
-    m.def("solve",&solve);
-    m.def("merge",&merge);
-    py::class_<Support>(m,"Support")
-        .def(py::init<>()).def("add",&Support::add).def("stable",&Support::stable);
-    bind_matching(m);
-    bind_space(m);
 }
 }  // namespace expansion

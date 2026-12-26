@@ -260,11 +260,11 @@ class RosDataBridge:
             stamp_ns = stamp.to_nsec() if stamp and stamp != rospy.Time(0) else 0
             filename = os.path.join(self._first_frame_save_dir, "ros_first_{}_{}.jpg".format(side, stamp_ns))
             if cv2.imwrite(filename, image):
-                rospy.loginfo("Saved first %s Aurora image to %s", side, filename)
+                rospy.loginfo("Saved first %s camera image to %s", side, filename)
             else:
-                rospy.logwarn("Failed to save first %s Aurora image to %s", side, filename)
+                rospy.logwarn("Failed to save first %s camera image to %s", side, filename)
         except Exception as exc:
-            rospy.logwarn("Failed to save first %s Aurora image: %s", side, exc)
+            rospy.logwarn("Failed to save first %s camera image: %s", side, exc)
 
     def _depth_image_callback(self, msg):
         try:

@@ -233,7 +233,7 @@ message PolygonRegion {
 - 地图旋转角 `alignment_yaw_deg`
 - 定位质量 `localization_quality_available`、`localization_quality`（0～100）
 - 避障雷达状态 `collision_imminent`，来源 `/rpp/collision_imminent`，`true` 表示导航检测到即将碰撞
-- 激光雷达系统状态 `radar_system_status_available`、`radar_system_status`，来源 `/slamware_ros_sdk_server_node/system_status`
+- 旧雷达系统状态保留字段 `radar_system_status_available=false`，`radar_system_status` 为空。定位状态使用 Super-LIO 独立上报值。
 
 角度约定：
 - `position.heading_deg`：小车在当前上报坐标系下的朝向角，`0°` 表示地图坐标 `+X`，`90°` 表示地图坐标 `+Y`，逆时针为正。
@@ -344,7 +344,7 @@ message PolygonRegion {
 | `0x0515` | `MapCatalogResponse` | `LOWER -> APP` | 返回本地地图列表（含面积/预计耗时/缩略图/map_revision） |
 | `0x0516` | `MapDeleteRequest` | `APP -> LOWER` | 按 map_id 删除本地地图及文件服务器对应目录 |
 | `0x0517` | `MapDeleteResponse` | `LOWER -> APP` | 返回本地删除、远端删除/待重试结果；默认本地成功即 `RESULT_SUCCESS` |
-| `0x0518` | `MapSaveRequest` | `APP -> LOWER` | 请求从雷达保存地图到本地 |
+| `0x0518` | `MapSaveRequest` | `APP -> LOWER` | 请求将地图保存到板端 |
 | `0x0519` | `MapSaveResponse` | `LOWER -> APP` | 返回保存结果、资产版本、建图停止状态和独立的定位启动状态 |
 | `0x051A` | `MapMetricsRequest` | `APP -> LOWER` | 按 map_id 请求地图面积与预计耗时 |
 | `0x051B` | `MapMetricsResponse` | `LOWER -> APP` | 返回 map_id/name + 工作区域面积/耗时明细 |
@@ -352,16 +352,16 @@ message PolygonRegion {
 | `0x051D` | `TaskResultResponse` | `LOWER -> APP` | 返回任务结果图与区域执行结果明细 |
 | `0x051E` | `LiveMapCacheClearRequest` | `APP -> LOWER` | 请求清除 LIVE_MAP 缓存（区域缓存/原始地图缓存） |
 | `0x051F` | `LiveMapCacheClearResponse` | `LOWER -> APP` | 返回清理结果 |
-| `0x0520` | `RadarMapCacheClearRequest` | `APP -> LOWER` | 请求清除雷达侧地图缓存/地图数据 |
-| `0x0521` | `RadarMapCacheClearResponse` | `LOWER -> APP` | 返回雷达清图指令下发结果 |
-| `0x0522` | `MapImportToRadarRequest` | `APP -> LOWER` | 按 map_id 将本地保存地图导入雷达（先清雷达地图缓存，导入后进入纯定位模式） |
+| `0x0520` | `RadarMapCacheClearRequest` | `APP -> LOWER` | 请求重置建图中的二维栅格 |
+| `0x0521` | `RadarMapCacheClearResponse` | `LOWER -> APP` | 返回栅格重置结果 |
+| `0x0522` | `MapImportToRadarRequest` | `APP -> LOWER` | 按 map_id 选择已保存地图并启用 Super-LIO 定位 |
 | `0x0523` | `MapImportToRadarResponse` | `LOWER -> APP` | 返回地图选择结果、map_revision 和生命周期状态 |
 | `0x0524` | `MapAlignmentRequest` | `APP -> LOWER` | 设置独立的 APP 地图规划/显示旋转角，不覆盖雷达启动对齐角 |
 | `0x0525` | `MapAlignmentResponse` | `LOWER -> APP` | 返回 APP 旋转角、雷达对齐角及二者差值 |
-| `0x0526` | `RadarSystemStatusRequest` | `APP -> LOWER` | 查询 `/slamware_ros_sdk_server_node/system_status` 最新状态 |
-| `0x0527` | `RadarSystemStatusResponse` | `LOWER -> APP` | 返回状态可用性、原始状态字符串和时间戳 |
-| `0x0528` | `RadarMapSyncRequest` | `APP -> LOWER` | 触发 `/slamware_ros_sdk_server_node/sync_map` 地图同步 |
-| `0x0529` | `RadarMapSyncResponse` | `LOWER -> APP` | 返回地图同步消息是否成功发布 |
+| `0x0526` | `RadarSystemStatusRequest` | `APP -> LOWER` | 兼容旧雷达状态查询 |
+| `0x0527` | `RadarSystemStatusResponse` | `LOWER -> APP` | 返回 `RESULT_FAILED` 和 `available=false` |
+| `0x0528` | `RadarMapSyncRequest` | `APP -> LOWER` | 兼容旧地图同步请求 |
+| `0x0529` | `RadarMapSyncResponse` | `LOWER -> APP` | 返回 `RESULT_FAILED` 和 `sent=false` |
 | `0x052A` | `RadarRelocalizationRequest` | `APP -> LOWER` | 携带当前 map_id/map_revision 和初始位姿，请求 Super-LIO 重定位 |
 | `0x052B` | `RadarRelocalizationResponse` | `LOWER -> APP` | 返回是否接受初始位姿及地图身份/生命周期状态 |
 | `0x052C` | `RadarRelocalizationStatusRequest` | `APP -> LOWER` | 查询 Super-LIO 定位质量和生命周期状态 |
@@ -832,27 +832,27 @@ UTF-8 解析完整 JSON。完整 JSON 中的 `records[]` 按 `started_at` 从新
 
 | 字段 | 说明 |
 |------|------|
-| （无） | 该请求不带参数；LOWER 收到后向雷达 SDK 发布清图命令，并在清图指令发出后切换雷达到建图模式 |
+| （无） | 仅在 `MAPPING` 状态下可调用。重置当前二维栅格并清理实时地图文件，已保存地图不受影响 |
 
 `RadarMapCacheClearResponse (0x0521)` 关键字段：
 
 | 字段 | 说明 |
 |------|------|
-| `result` / `message` | 雷达清图与建图模式切换指令下发结果；成功表示已向雷达 SDK 发送清图请求并发送建图模式请求，不代表雷达地图已重新构建完成 |
+| `result` / `message` | 重置结果。成功返回 `super_lio_live_map_reset`，不会主动切换模式 |
 
 `MapImportToRadarRequest (0x0522)` 关键字段：
 
 | 字段 | 说明 |
 |------|------|
-| `map_id` | 必填；本地地图列表中的地图 ID。若与当前活动地图 ID 相同，则直接成功返回并跳过清图、STCM 导入、模式切换和重定位；否则先清除雷达地图缓存，再导入雷达，成功后进入纯定位模式 |
+| `map_id` | 必填，指定板端已保存的地图。核对资产版本和定位状态后，同图同版本可复用现有定位，切图受设备忙碌与手控状态限制 |
 
 `MapImportToRadarResponse (0x0523)` 关键字段：
 
 | 字段 | 说明 |
 |------|------|
-| `result` / `message` | 导入结果 |
-| `map_id` / `map_name` | 实际导入的地图 ID 与名称 |
-| `imported` | 是否实际调用雷达 SDK 完成导入；地图已是当前活动地图而跳过导入时为 `false`，同时 `result=RESULT_SUCCESS`、`message=map_already_active_import_skipped` |
+| `result` / `message` | 选择结果，定位是否就绪需另查定位状态 |
+| `map_id` / `map_name` | 已选择地图的 ID 与名称 |
+| `imported` | 已切换地图时为 `true`。复用当前地图时为 `false`，同时返回 `RESULT_SUCCESS` 和 `map_already_active_import_skipped` |
 
 `MapEditOperation` 推荐使用（独立操作，不混用）：
 
@@ -883,8 +883,8 @@ UTF-8 解析完整 JSON。完整 JSON 中的 `records[]` 按 `started_at` 从新
 - `TaskTrajectoryRequest/Chunk`：按 `execution_id` 分块、分页查询任务过程中的位置、底盘反馈速度和研磨转速
 - `MapMetricsResponse.region_metrics[]`：工作区域明细（`region_id`、`region_name`、`repeat`、`area_m2`、`estimated_time_h`）
 - `LiveMapCacheClearRequest/Response`：清除 LIVE_MAP 缓存（区域状态 + live_map 目录缓存）
-- `RadarMapCacheClearRequest/Response`：清除雷达侧地图缓存/地图数据（调度程序转发到 `/slamware_ros_sdk_server_node/clear_map`，随后向 `/slamware_ros_sdk_server_node/set_map_update` 下发建图模式）
-- `MapImportToRadarRequest/Response`：Super-LIO 后端按 `map_id` 选择本地保存的 PCD/PGM/YAML 资产并启动定位，不调用 Slamware 的 STCM 导入接口；响应返回 `map_revision` 与 `lifecycle_state`
+- `RadarMapCacheClearRequest/Response` 仅在建图中请求 `/cloud_to_occupancy_grid/reset_map`，清理实时栅格。
+- `MapImportToRadarRequest/Response` 按 `map_id` 选择板端已保存的 Super-LIO 资产并启动或复用定位，返回 `map_revision` 与 `lifecycle_state`。
 - `MapAlignmentRequest/Response`：按 `map_id` 保存 APP 地图旋转角及其与雷达 `alignment_yaw` 的角差；路径规划角为 `alignment_yaw_deg + rotation_alignment_delta_deg`，LOWER 保持地图和区域在原始 `map` 坐标系并将该角度直接传给 mst27，生成的路径也保持原始 `map` 坐标和朝向；`map_id` 为空时作用于当前地图
 - `RadarRelocalizationRequest/Response`：请求必须包含当前活动的 `map_id` 与 `map_revision`。LOWER 验证地图身份后才接受初始位姿；`accepted=true` 仅表示请求已进入重定位流程
 - `RadarRelocalizationStatusResponse`：`raw_status=RelocalizationSuccess` 仅在生命周期为 `READY` 时返回；同时可读 `good_frames/required_frames/registration_quality_valid/registration_fitness/registration_inlier_ratio`、地图身份、`detail` 和 `residual_nodes[]`
@@ -903,7 +903,7 @@ UTF-8 解析完整 JSON。完整 JSON 中的 `records[]` 按 `started_at` 从新
 
 当前联调配置下，地图与导航主链路统一使用以下 TF 关系：
 
-- `slamware_map -> odom -> base_link -> laser`
+- `map -> odom -> base_link -> laser`
 
 说明：
 
@@ -1181,7 +1181,7 @@ APP 应读取以下响应字段：
 | `width` / `height` | 地图原始栅格尺寸（cell） |
 | `resolution` | 地图分辨率（米/格） |
 | `origin.x` / `origin.y` | 地图原点在 `frame_id` 坐标系下的位置 |
-| `frame_id` | 地图坐标系名（如 `slamware_map`） |
+| `frame_id` | 地图坐标系名（如 `map`） |
 | `preview_scale_x` / `preview_scale_y` | 预览图相对原始栅格的缩放比例（像素换算可用） |
 | `image_data` | 缩略图二进制（`jpg/png`） |
 | `overlay_json` | 编辑层 JSON（区域、多边形、掩膜等） |
@@ -1284,7 +1284,7 @@ APP 应读取以下响应字段：
     "height": 211,
     "resolution": 0.05,
     "origin": {"x": -5.35, "y": -5.70, "heading_deg": 0.0},
-    "frame_id": "slamware_map",
+    "frame_id": "map",
     "preview_scale_x": 1.0,
     "preview_scale_y": 1.0,
     "image_data": "<jpg/png binary>",

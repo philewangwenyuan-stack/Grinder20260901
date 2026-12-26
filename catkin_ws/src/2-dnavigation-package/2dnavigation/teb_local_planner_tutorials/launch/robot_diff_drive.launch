@@ -1,19 +1,8 @@
-<!-- 
-  Simulate a differential drive robot with the teb_local_planner and costmap conversion enabled in stage:
-  - stage
-  - map_server
-  - move_base
-  - costmap_converter
-  - static map
-  - amcl
-  - rviz view
- -->
 <launch>
 
         <!--  ************** Global Parameters ***************  -->
 	<arg name="use_sim_time" default="false" />
         <param name="/use_sim_time" value="$(arg use_sim_time)"/>
-	<arg name="ip_address" default="192.168.11.1" />
 	<arg name="local_planner" default="teb" doc="Local controller profile: teb or rpp" />
 
         <!--  ************** Navigation ***************  -->
@@ -57,20 +46,4 @@
 		<rosparam param="aggressive_reset/layer_names">[obstacle_layer]</rosparam>
 		<param name="aggressive_reset/force_updating" value="true" />
 	</node>
-	<!-- <node pkg="topic_tools" type="relay" name="scan_relay" args="/slamware_ros_sdk_server_node/scan /scan" />
-	<node pkg="topic_tools" type="relay" name="map_relay" args="/slamware_ros_sdk_server_node/map /map" /> -->
-
-	<!--  ****** Maps *****  -->
-	<!-- <node name="map_server" pkg="map_server" type="map_server" args="$(find teb_local_planner_tutorials)/maps/map.yaml" output="screen">
-                <param name="frame_id" value="slamware_map"/>
-	</node> -->
-
-	<!--  ************ Odom and Scan and Map***************  -->
-  	<!-- <include file="$(find slamware_ros_sdk)/launch/slamware_ros_sdk_server_node.launch" >
-    	<arg name="ip_address" value="$(arg ip_address)" />
-  	</include> -->
-
-	<!--  **************** Visualisation ****************  -->
-	<!-- <node name="rviz" pkg="rviz" type="rviz" args="-d $(find teb_local_planner_tutorials)/cfg/rviz_navigation.rviz"/> -->
-	
 </launch>

@@ -23,7 +23,7 @@
   <arg name="cpu_base_percent"  default="1600"/>
 
   <!-- 节点 -->
-  <node pkg="super_lio" type="monitor_hud.py" name="sys_monitor_hud" output="screen">
+  <node pkg="super_lio" type="monitor_hud" name="sys_monitor_hud" output="screen">
     <param name="odom_topic"        value="$(arg odom_topic)"/>
     <param name="imu_topic"         value="$(arg imu_topic)"/>
     <param name="proc_time_topic"   value="$(arg proc_time_topic)"/>

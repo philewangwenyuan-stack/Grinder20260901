@@ -10,7 +10,6 @@ find_package(catkin REQUIRED COMPONENTS
   nav_msgs
   rospy
   sensor_msgs
-  slamware_ros_sdk
   std_msgs
   std_srvs
   super_lio
@@ -39,7 +38,7 @@ generate_messages(
 )
 
 catkin_package(
-  CATKIN_DEPENDS actionlib_msgs diagnostic_msgs geometry_msgs grinder_chassis_driver message_runtime nav_msgs rospy sensor_msgs slamware_ros_sdk std_msgs std_srvs super_lio
+  CATKIN_DEPENDS actionlib_msgs diagnostic_msgs geometry_msgs grinder_chassis_driver message_runtime nav_msgs rospy sensor_msgs std_msgs std_srvs super_lio
 )
 
 catkin_install_python(PROGRAMS

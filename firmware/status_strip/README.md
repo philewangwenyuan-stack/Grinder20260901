@@ -214,5 +214,4 @@ c++ -std=c++11 -Iinclude test/protocol_host.cpp -o protocol_host
 
 本次开发验证：ESP32 固件编译通过；Ubuntu 20.04 / Python 3.8 下 23 项指示灯
 测试（含 Python/C++ 协议互通）及底盘完整 13 项单测通过；底盘 Catkin 构建通过。
-独立测试工作区未安装 `slamware_ros_sdk`，调度包 Catkin 配置在该依赖处受阻，
-需在具备完整项目依赖的目标 Linux 上完成构建。尚未烧录或进行实机灯效/电气验收。
+调度包仍需在目标 Linux 上完成构建。尚未烧录或进行实机灯效和电气验收。

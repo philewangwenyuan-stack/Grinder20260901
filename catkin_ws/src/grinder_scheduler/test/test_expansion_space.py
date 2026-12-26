@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 import pytest
-from grinder_scheduler.expansion_space import reconstruct
+from expansion_reference.expansion_space import reconstruct
 
 
 def sweep(ground=True, stop=False):
@@ -76,3 +76,16 @@ def test_extended_grid_loads_and_plans_in_new_region(tmp_path, legacy):
     path = adapter().plan("new", grid, info, cfg)
     assert any(p["x"] > 5. for p in path.points)
     assert all(grid[int(p["y"]/.1),int(p["x"]/.1)] == 0 for p in path.points)
+
+
+def test_unknown_inside_existing_extent_uses_same_free_space_evidence(tmp_path):
+    image = np.full((60,80),205,np.uint8)
+    image[:,:30] = 254
+    image[10,10] = 0
+    path = tmp_path/"preview.pgm"
+    assert cv2.imwrite(str(path),image[::-1])
+    count = reconstruct(path,image.shape,dict(resolution=.1,origin=[0,0,0]),dict(offset=[0,0]),sweep())
+    result = cv2.imread(str(path),0)[::-1]
+    assert count > 40 and result[30,35] == 254
+    assert np.array_equal(result[:,:30],image[:,:30])
+    assert np.all(result[:,70:] == 205)

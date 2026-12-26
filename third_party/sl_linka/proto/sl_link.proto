@@ -462,7 +462,7 @@ message DeviceStatusReport {
   uint32 localization_quality = 16;
   // True when navigation reports imminent collision on /rpp/collision_imminent.
   bool collision_imminent = 17;
-  // Latest laser/radar system status from /slamware_ros_sdk_server_node/system_status.
+  // Legacy status fields. Super-LIO leaves them unavailable and reports localization separately.
   bool radar_system_status_available = 18;
   string radar_system_status = 19;
   // Vehicle linear speed computed from left/right wheel feedback, in m/s.
@@ -929,8 +929,8 @@ message PathPlanResponse {
 message MapSyncRequest {
   MapSyncOperation operation = 1;
   // Map-id-only mode:
-  // - DOWNLOAD_FROM_AURORA: map_id 可为空（自动生成新地图ID）
-  // - UPLOAD_TO_AURORA: map_id 必填（从本地已记录地图中查找并上传）
+  // - DOWNLOAD_FROM_AURORA 已停用，保存地图请使用 MapSaveRequest。
+  // - UPLOAD_TO_AURORA 保留历史枚举名，按 map_id 启用板端已保存地图的定位。
   string map_id = 2;
   bool update_navigation_map = 3;
 }

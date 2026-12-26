@@ -1,4 +1,4 @@
-# 并行测试：不发布 TF，不影响现有 Aurora 主定位
+# 并行测试：不发布 TF，不影响 Super-LIO 主定位
 frequency: 20
 sensor_timeout: 0.35
 two_d_mode: true
@@ -10,8 +10,8 @@ odom_frame: odom
 base_link_frame: base_link
 world_frame: odom
 
-# Aurora：融合 x、y、yaw；不融合其 twist（twist covariance 目前为零）
-odom0: /odom
+# Super-LIO 位姿输入，速度由下方独立里程计提供。
+odom0: /lio/odom
 odom0_config: [true,  true,  false,
                false, false, true,
                false, false, false,
