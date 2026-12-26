@@ -84,6 +84,81 @@ public object TaskCommandResponseKt {
     public fun clearTaskId() {
       _builder.clearTaskId()
     }
+
+    /**
+     * `.sl_link.StartReceiptState start_state = 4;`
+     */
+    public var startState: sl_link.SlLink.StartReceiptState
+      @JvmName("getStartState")
+      get() = _builder.getStartState()
+      @JvmName("setStartState")
+      set(value) {
+        _builder.setStartState(value)
+      }
+    public var startStateValue: kotlin.Int
+      @JvmName("getStartStateValue")
+      get() = _builder.getStartStateValue()
+      @JvmName("setStartStateValue")
+      set(value) {
+        _builder.setStartStateValue(value)
+      }
+    /**
+     * `.sl_link.StartReceiptState start_state = 4;`
+     */
+    public fun clearStartState() {
+      _builder.clearStartState()
+    }
+
+    /**
+     * `string start_operation_id = 5;`
+     */
+    public var startOperationId: kotlin.String
+      @JvmName("getStartOperationId")
+      get() = _builder.getStartOperationId()
+      @JvmName("setStartOperationId")
+      set(value) {
+        _builder.setStartOperationId(value)
+      }
+    /**
+     * `string start_operation_id = 5;`
+     */
+    public fun clearStartOperationId() {
+      _builder.clearStartOperationId()
+    }
+
+    /**
+     * `string execution_id = 6;`
+     */
+    public var executionId: kotlin.String
+      @JvmName("getExecutionId")
+      get() = _builder.getExecutionId()
+      @JvmName("setExecutionId")
+      set(value) {
+        _builder.setExecutionId(value)
+      }
+    /**
+     * `string execution_id = 6;`
+     */
+    public fun clearExecutionId() {
+      _builder.clearExecutionId()
+    }
+
+    /**
+     * `string execution_outcome = 7;`
+     */
+    public var executionOutcome: kotlin.String
+      @JvmName("getExecutionOutcome")
+      get() = _builder.getExecutionOutcome()
+      @JvmName("setExecutionOutcome")
+      set(value) {
+        _builder.setExecutionOutcome(value)
+      }
+    /**
+     * `string execution_outcome = 7;`
+     */
+    public fun clearExecutionOutcome() {
+      _builder.clearExecutionOutcome()
+    }
   }
 }
 public inline fun sl_link.SlLink.TaskCommandResponse.copy(block: `sl_link`.TaskCommandResponseKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.TaskCommandResponse =

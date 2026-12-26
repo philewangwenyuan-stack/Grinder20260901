@@ -322,3 +322,20 @@ def test_publication_authority_contract():
     assert authority.commit(export)["committed"]
     client._request_json.side_effect=urllib.error.HTTPError("",409,"",None,None)
     assert authority.query(export)=={"conflict":True}
+
+
+def test_publication_invalid_envelope_and_paths():
+    from grinder_scheduler.platform_integration import PublicationAuthority
+    client = mock.Mock(_platform_token="t")
+    for path in ("", "/query/", "/../commit", "//other", "http://other"):
+        assert not PublicationAuthority(client, "/query", path).valid_paths()
+    authority = PublicationAuthority(client, "/query", "/commit")
+    for result in ({"found": 0}, {"success": "false", "data": {"found": False}},
+                   {"success": True, "code": 500, "data": {"committed": True}},
+                   {"committed": True, "found": False}, {"found": False, "code": 400}):
+        client._request_json.return_value = result
+        with unittest.TestCase().assertRaises(ValueError):
+            authority.query({})
+    client._request_json.return_value = {"found": False}
+    with unittest.TestCase().assertRaises(ValueError):
+        authority.commit({})

@@ -2,9 +2,15 @@
 import json
 import time
 
-from .map_publications import _atomic_json, verify_working_copy, accepted_trial
+from .map_publications import _atomic_json, _sync, verify_working_copy, accepted_trial
 from .map_activation import new_session
 from .map_restore import schedule, recover
+from .map_expansion import stopped, stop_message
+
+
+def require_stop(node):
+    if not stopped(node):
+        raise RuntimeError(stop_message(node))
 
 
 def blocked(node):
@@ -26,13 +32,14 @@ def arm(node, mid, revision):
         return
     if blocked(node) or state["asset"] != revision or state["map"] != mid:
         raise ValueError("续建核验会话冲突")
+    require_stop(node)
     state["armed"] = True
     _atomic_json(path, state)
     node._map_trial = Trial(mid, path, state)
     node._stop_expansion_drive()
 
 
-def resume_interrupted(node):
+def resume_interrupted(node, *, before_install=None):
     store = node._map_publications
     for path in store.root.glob("*/installed.json"):
         state = json.loads(path.read_bytes())
@@ -40,7 +47,7 @@ def resume_interrupted(node):
             continue
         mid = state["map"]
         if path.parent != store._directory(mid):
-            continue
+            raise RuntimeError("定位核验事务身份不一致，请恢复原设备和项目配置")
         if not store.enabled:
             raise RuntimeError("未完成的续建核验需要地图发布功能")
         if state.get("armed"):
@@ -50,7 +57,7 @@ def resume_interrupted(node):
                 continue
             trial = Trial(mid, path, state)
             trial.reject("定位核验期间服务重启")
-            trial.restore(store, node._super_lio_map_root)
+            trial.restore(store, node._super_lio_map_root, before_install=before_install)
             if (store._index(mid)["head"] or {}).get("restoredFrom") != state["previous"]:
                 raise RuntimeError("未能恢复原地图")
 
@@ -60,12 +67,12 @@ class Trial:
         self.mid, self.path, self.state = mid, path, state
         self.started = time.monotonic()
         self.last = self.since = None
-        self.samples = 0
+        self.samples = self.good_frames = 0
         self.reason = state.get("failure", "")
 
     def reject(self, reason):
         self.reason = reason
-        self.state.update(failure=reason)
+        self.state.update(failure=reason, rejectedAt=int(time.time()))
         _atomic_json(self.path, self.state)
 
     def observe(self, now, stamp, status):
@@ -76,21 +83,25 @@ class Trial:
         if (now-self.started >= 120 or (now-self.started > 5 and now-stamp > 3)
                 or (fresh and (status.get("state") in ("ERROR","FAILED","LOST") or
                                (status.get("ready") and not same)))):
-            self.reject("新图定位失败、失联或超时")
+            self.reject("新图定位核验超时" if now-self.started >= 120 else "新图定位失败或失联")
             return "rollback"
-        if not (same and fresh and status.get("base_only", True) and status.get("ready") and status.get("quality_valid")
-                and status.get("state") == "READY"):
+        frame = status.get("observation_ns", 0) / 1e9
+        good = status.get("good_frames", 0)
+        if not (same and fresh and status.get("base_only") and status.get("base_evidence")
+                and status.get("ready") and status.get("quality_valid") and status.get("state") == "READY"
+                and good > 0 and self.started <= frame <= stamp and now-frame <= .5):
             self.last = self.since = None
             self.samples = 0
             return "waiting"
-        if self.last is None or stamp-self.last > .5 or stamp < self.last:
-            self.since, self.samples = stamp, 0
-        if self.last != stamp:
+        if (self.last is None or frame-self.last > .5 or frame < self.last
+                or (frame != self.last and good <= self.good_frames)):
+            self.since, self.samples = frame, 0
+        if self.last != frame:
             self.samples += 1
-            self.last = stamp
-        return "accept" if self.samples >= 10 and stamp-self.since >= 2 else "waiting"
+            self.last, self.good_frames = frame, good
+        return "accept" if self.samples >= 10 and frame-self.since >= 2 else "waiting"
 
-    def restore(self, store, root):
+    def restore(self, store, root, *, before_install=None):
         head = store._index(self.mid)["head"]
         op = "auto-rollback-" + self.state["operation"]
         if not store.lookup(self.mid, op):
@@ -100,53 +111,89 @@ class Trial:
                 raise ValueError("回退目标已变化")
             _atomic_json(self.path.parent/(head["publicationId"]+".rejected.json"), self.state)
             if not (self.path.parent/"restore.json").exists():
-                schedule(store, self.mid, self.state["previous"], head["publishSeq"], op)
-        recover(store, root, only=self.mid, operation=op)
+                schedule(store, self.mid, self.state["previous"], head["publishSeq"], op, rollback=True)
+        recover(store, root, only=self.mid, operation=op, before_install=before_install)
         head = store._index(self.mid)["head"]
         if head.get("restoredFrom") != self.state["previous"] or not store.lookup(self.mid, op):
             raise RuntimeError("原图恢复未完成")
 
     def tick(self, node):
         if self.state.get("accepted"):
-            _atomic_json(self.path, self.state)
-            node._map_trial = None
+            if stopped(node):
+                _atomic_json(self.path, self.state)
+                node._map_trial = None
             return
         with node._localization_status_lock:
             stamp, status = node._localization_status_at, dict(node._localization_status or {})
         action = self.observe(time.monotonic(), stamp, status)
+        if not stopped(node):
+            # Observe failures and timeouts even when the chassis is offline.
+            # Never accept, change maps or accumulate good samples without a stop.
+            self.since = self.last = None
+            self.samples = 0
+            return
         if action == "waiting":
             return
         store = node._map_publications
         if action == "accept":
             try:
-                head = verify_working_copy(node, self.mid, self.state["asset"])
-                if not node._localization_motion_status()[0]:
+                head = verify_working_copy(node, self.mid, self.state["asset"],
+                                           service=getattr(node, "map_service", None))
+                if (not head or head.get("trialOperation") != self.state["operation"]
+                        or head["assetRevision"] != self.state["asset"]):
+                    raise ValueError("新图发布凭据已变化")
+                if not stopped(node) or not node._localization_motion_status()[0]:
+                    self.last = self.since = None
+                    self.samples = 0
                     return
             except Exception:
                 self.reject("新图工作副本核验失败")
             else:
                 # The receipt is the commit point. A crash before updating the
                 # mutable marker must not roll back an already released version.
-                accepted = dict(self.state, accepted=True)
-                if head.get("trialOperation"):
-                    _atomic_json(self.path.parent/(head["publicationId"]+".accepted.json"), accepted)
-                self.state = accepted
+                accepted = dict(self.state, accepted=True, publicationId=head["publicationId"],
+                                verifiedSamples=self.samples, stableSeconds=self.last-self.since,
+                                acceptedAt=int(time.time()))
+                proof = self.path.parent/(head["publicationId"]+".accepted.json")
+                staging = proof.with_suffix(".pending")
+                _atomic_json(staging, accepted)
+                try:
+                    if store._index(self.mid)["head"] != head:
+                        self.reject("验收期间地图版本已变化")
+                        return
+                    # Serialize the commit point with status updates, without holding
+                    # the heartbeat lock during grid verification or file fsync.
+                    with node._localization_status_lock:
+                        if (not stopped(node) or getattr(node, "_map_switching", False)
+                                or getattr(node, "_navigation_refresh_pending", False)):
+                            self.last = self.since = None
+                            self.samples = 0
+                            return
+                        if self.observe(time.monotonic(), node._localization_status_at,
+                                        node._localization_status or {}) != "accept":
+                            return
+                        staging.replace(proof)
+                        self.state = accepted
+                    _sync(proof.parent)
+                finally:
+                    staging.unlink(missing_ok=True)
                 _atomic_json(self.path, accepted)
-                node._map_trial = None
+                if stopped(node):
+                    node._map_trial = None
                 return
         node._map_switching = True
         node._stop_expansion_drive()
         node._prepare_for_map_mode_switch("expansion_rollback")
-        status = node.last_chassis_status
-        if (not node._chassis_connection_for_report() or status.disc_enabled or status.disc_speed_feedback
-                or not node._expansion_wheels.stopped(time.monotonic())):
-            return
+        require_stop(node)
         node._ensure_super_lio_proxies()
+        require_stop(node)
         if not node._super_lio_stop_proxy().success:
             raise RuntimeError("等待停止新图定位")
         new_session(node)
         node._navigation_refresh_pending = True
-        self.restore(store, node._super_lio_map_root)
+        require_stop(node)
+        self.restore(store, node._super_lio_map_root, before_install=lambda: require_stop(node))
+        require_stop(node)
         node._load_map_registry_state()
         node._drawing_obstacle_store = None
         if node._current_map_id() == self.mid:
@@ -154,6 +201,7 @@ class Trial:
             node._preview_snapshot_cache_key = node._preview_snapshot_cache = None
             node._last_seen_map_id = ""
         node._clear_navigation_costmaps()
+        require_stop(node)
         node._map_switching = False
         node._map_trial = None
 
@@ -177,11 +225,7 @@ def hot_install(node, manager):
     store = node._map_publications
     d = manager.data
     mid, op = d["map"], d["operation"]
-    if node._exec_active or node._motion.latched or node._manual_command_active:
-        return
-    status = node.last_chassis_status
-    if (not node._chassis_connection_for_report() or status.disc_enabled or status.disc_speed_feedback
-            or not node._expansion_wheels.stopped(time.monotonic())):
+    if not stopped(node):
         return
     if not node._map_switching:
         manager.seed = stationary_seed(node, mid, d["base"], time.monotonic())
@@ -190,9 +234,13 @@ def hot_install(node, manager):
     node._stop_expansion_drive()
     node._prepare_for_map_mode_switch("expansion_install")
     node._ensure_super_lio_proxies()
+    require_stop(node)
     if not node._super_lio_stop_proxy().success:
         raise RuntimeError("等待原图定位退出")
-    recover(store, node._super_lio_map_root, only=mid, operation=op)
+    require_stop(node)
+    recover(store, node._super_lio_map_root, only=mid, operation=op,
+            before_install=lambda: require_stop(node))
+    require_stop(node)
     receipt = store.lookup(mid, op)
     if not receipt:
         manager.persist("stored", "装载检查未通过，保留原图，请重新定位")
@@ -212,11 +260,12 @@ def hot_install(node, manager):
         node.map_service = node._build_offline_map_service_for_map(mid)
         node._preview_snapshot_cache_key = node._preview_snapshot_cache = None
         node._last_seen_map_id = ""
+        require_stop(node)
         activate(node, mid, "expansion_install", expected=revision)
         seed = getattr(manager, "seed", None)
         now = time.monotonic()
         wheels = node._expansion_wheels
-        if (seed and 0 <= now-seed["captured"] <= 30 and wheels.stopped(now)
+        if (seed and 0 <= now-seed["captured"] <= 30 and stopped(node)
                 and wheels.observation[2] <= seed["captured"] and not node._motion.latched):
             node._seed_expansion_pose(mid, revision, seed)
     except Exception:

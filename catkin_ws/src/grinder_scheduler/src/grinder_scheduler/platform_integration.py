@@ -60,11 +60,15 @@ class PublicationAuthority:
         self.client = client
         self.paths = (query_path, commit_path)
 
+    def valid_paths(self):
+        return (all(isinstance(p, str) and re.fullmatch(r"/[A-Za-z0-9_./-]+", p)
+                    and "//" not in p and ".." not in p and "." not in p.split("/")
+                    for p in self.paths)
+                and self.paths[0].rstrip("/") != self.paths[1].rstrip("/"))
+
     def _send(self, export, path):
         client = self.client
-        if (not all(isinstance(p, str) and re.fullmatch(r"/[A-Za-z0-9_./-]+", p)
-                    and not p.startswith("//") and ".." not in p for p in self.paths)
-                or self.paths[0] == self.paths[1] or not client._platform_token):
+        if not self.valid_paths() or not client._platform_token:
             raise ValueError("invalid publication authority configuration")
         try:
             result = client._request_json(client.platform_base_url, path, method="POST",
@@ -77,9 +81,25 @@ class PublicationAuthority:
             raise
         if not isinstance(result, dict) or not result:
             raise ValueError("missing publication receipt")
+        if result.get("conflict") is True or str(result.get("code")) == "409":
+            return {"conflict": True}
+        wrappers = [key for key in ("data", "response", "result") if key in result]
+        flags = [result[k] for k in ("success", "successful") if k in result]
+        if (any(flag is not True for flag in flags)
+                or ("code" in result and not _response_ok({"code": result["code"]}))):
+            raise ValueError("publication request rejected")
+        if wrappers:
+            if (len(wrappers) != 1 or not (flags or "code" in result)
+                    or any(k in result for k in ("committed", "found", "publicationId"))):
+                raise ValueError("ambiguous publication receipt")
+            result = result[wrappers[0]]
+            if not isinstance(result, dict) or any(k in result for k in ("success","successful","code")):
+                raise ValueError("invalid wrapped publication receipt")
         if result.get("conflict") is True:
             return {"conflict": True}
-        if result.get("committed") is not True and result != {"found":False}:
+        if path == self.paths[0] and len(result) == 1 and result.get("found") is False:
+            return result
+        if result.get("committed") is not True or result.get("found", True) is not True:
             raise ValueError("invalid publication receipt")
         return result
 
@@ -148,7 +168,10 @@ class PlatformFileSync:
             self._load_pending_delete_jobs()
         else:
             # Legacy jobs delete maps/<id> recursively. Never replay them in versioned mode.
+            self.publications.sync_configuration_error = bool(self.authority and not self.authority.valid_paths())
             self.publications.sync_enabled = True
+            if self.publications.sync_configuration_error:
+                rospy.logwarn("Map publication paused: check query and commit paths")
         self._thread = threading.Thread(target=self._worker, name="grinder-file-sync", daemon=True)
         self._thread.start()
 
@@ -745,62 +768,13 @@ class PlatformFileSync:
         if not _response_ok(result):
             raise RuntimeError("upload {} failed: {}".format(filename, _response_message(result)))
 
-    @staticmethod
-    def _map_filename_prefix(map_name, map_id):
-        # Keep Chinese names, but exclude path separators, header controls and
-        # characters that prevent downloading these files on Windows.
-        prefix = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", str(map_name or "").strip())
-        prefix = prefix[:80].strip(" .")
-        if not prefix:
-            prefix = re.sub(r"[^0-9A-Za-z._-]", "_", str(map_id or ""))[:80].strip(" .")
-        return prefix or "map"
+    from grinder_scheduler.display_export import _map_filename_prefix
+    _map_filename_prefix = staticmethod(_map_filename_prefix)
 
     def _upload_map(self, job):
+        from grinder_scheduler.display_export import prepare_export
         local_dir = job["local_map_dir"]
-        prefix = self._map_filename_prefix(job.get("map_name"), job["map_id"])
-        # This is the cloud export contract, independent of the full local
-        # bundle required by Super-LIO. Never upload plan_map.pcd or extras.
-        names = {
-            name: "{}_{}".format(prefix, name)
-            for name in ("loc_map.pcd", "map.pgm", "map.yaml", "map_info.json")
-        }
-        for name in names:
-            if name == "map_info.json" and job.get("export_json"):
-                continue
-            if not os.path.isfile(os.path.join(local_dir, name)):
-                raise RuntimeError("cloud map file missing: {}".format(name))
-
-        with open(os.path.join(local_dir, "map.yaml"), encoding="utf-8") as handle:
-            yaml_text = handle.read()
-        yaml_text, replacements = re.subn(
-            r"(?m)^image\s*:[^\r\n]*",
-            lambda _match: "image: " + json.dumps(names["map.pgm"], ensure_ascii=False),
-            yaml_text,
-        )
-        if replacements != 1:
-            raise RuntimeError("cloud map YAML must contain exactly one image field")
-        if job.get("export_json"):
-            manifest = json.loads(job["export_json"])
-        else:
-            with open(os.path.join(local_dir, "map_info.json"), encoding="utf-8") as handle:
-                manifest = json.load(handle)
-        manifest["files"] = {
-            "localization": names["loc_map.pcd"],
-            "yaml": names["map.yaml"],
-            "image": names["map.pgm"],
-        }
-        # The registry paths describe the local bundle; export relative cloud
-        # filenames for the corresponding assets instead.
-        if isinstance(manifest.get("map"), dict):
-            manifest["map"].pop("plan_pcd_path", None)
-            for field, name in (("loc_pcd_path", "loc_map.pcd"),
-                                ("yaml_path", "map.yaml"), ("image_path", "map.pgm")):
-                if field in manifest["map"]:
-                    manifest["map"][field] = names[name]
-        cloud_data = {
-            "map.yaml": yaml_text.encode("utf-8"),
-            "map_info.json": json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
-        }
+        names, cloud_data, manifest = job.get("prepared") or prepare_export(job)
         map_parts = [self.remote_root_name, "maps", job["map_id"]]
         publication = job.get("publication")
         if publication:
@@ -812,19 +786,6 @@ class PlatformFileSync:
                          publication["publicationId"]]
         folder_id = self._ensure_folder_path(map_parts)
         checkpoint = job.get("checkpoint")
-        if publication:
-            # Hash the actual export, including the rewritten YAML, not the local bundle.
-            manifest["sha256"] = {}
-            for source in ("loc_map.pcd","map.pgm","map.yaml"):
-                digest = hashlib.sha256()
-                if source in cloud_data:
-                    digest.update(cloud_data[source])
-                else:
-                    with open(os.path.join(local_dir,source),"rb") as stream:
-                        for block in iter(lambda: stream.read(65536), b""):
-                            digest.update(block)
-                manifest["sha256"][names[source]] = digest.hexdigest()
-            cloud_data["map_info.json"] = json.dumps(manifest,ensure_ascii=False,sort_keys=True).encode()
         for name, remote_name in names.items():
             if publication and self.get_project_id() != publication["projectId"]:
                 raise RuntimeError("publication project changed during upload")

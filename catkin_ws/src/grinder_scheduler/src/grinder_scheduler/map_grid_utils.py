@@ -285,3 +285,13 @@ class MapPayloadBuilder:
                 value = (data, width, height, width / float(source.width), height / float(source.height))
             return value, len(data)
         return self.payloads.get_or_build(key, build, self.metrics, "map_payload_cache")
+
+
+def occupancy_revision(grid, resolution, x, y):
+    """Hash the bottom-up, signed occupancy cells actually used by MapService."""
+    import hashlib
+    import struct
+    h = hashlib.sha256(struct.pack("<IIddd", grid.shape[1], grid.shape[0],
+                                   float(resolution), float(x) or 0., float(y) or 0.))
+    h.update(np.ascontiguousarray(grid, dtype=np.int8))
+    return h.hexdigest()

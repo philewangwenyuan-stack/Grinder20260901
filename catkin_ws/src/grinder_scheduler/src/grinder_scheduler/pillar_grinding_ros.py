@@ -40,6 +40,8 @@ class PillarGrindingMixin:
         self._pillar_speed_source = source
         self._pillar_speed_joint = joint
         source_ready = source == "verified_chassis_status" or bool(topic and joint)
+        if hasattr(self, "_disc_evidence"):
+            self._disc_evidence.configure(source if source_ready else "")
         self._pillar_control_enabled = settings.mode == "active" and settings.control_ready and source_ready
         if source == "joint_state" and topic and joint:
             self._pillar_speed_sub = rospy.Subscriber(
@@ -54,10 +56,12 @@ class PillarGrindingMixin:
             index = msg.name.index(self._pillar_speed_joint)
             stamp = msg.header.stamp.to_sec()
             rpm = abs(msg.velocity[index]) * (60.0 / math.tau)
-        except (IndexError, ValueError):
-            self._pillar_actual_speed = None
-            return
-        self._pillar_actual_speed = (stamp, time.monotonic(), rpm) if stamp > 0 and math.isfinite(rpm) else None
+        except (IndexError, ValueError, TypeError, AttributeError, OverflowError):
+            stamp, rpm = 0., float("nan")
+        now = time.monotonic()
+        self._pillar_actual_speed = (stamp, now, rpm) if stamp > 0 and math.isfinite(rpm) else None
+        if hasattr(self, "_disc_evidence"):
+            self._disc_evidence.joint(stamp, now, rospy.Time.now().to_sec(), rpm)
 
     def _build_pillar_grinding(self, grid, info, task, skip_first_edge):
         runtime = self._pillar_grinding

@@ -154,7 +154,8 @@ def test_erase_cannot_reopen_unknown_or_modify_source(tmp_path):
     assert service.compose_map()[40,30]==-1 and raw[40,30]==-1
 
 
-def test_real_planner_preserves_laps_and_recipes(tmp_path):
+@pytest.mark.parametrize("returning,outside", [(False, False), (True, False), (True, True)])
+def test_real_planner_preserves_laps_and_recipes(tmp_path, returning, outside):
     from test_planner_preprocessing import adapter
     node=fake_node(tmp_path)
     node.planner=adapter()
@@ -165,7 +166,23 @@ def test_real_planner_preserves_laps_and_recipes(tmp_path):
     node.task_config.inflation_radius=.3
     node.task_config.endpoint_margin=.7
     node._robot_footprint=[[-.3,-.2],[.3,-.2],[.3,.2],[-.3,.2]]
-    plan=tasks.preview(node,make_request())
+    req = make_request()
+    if returning:
+        req.snapshot.schema_version = 2
+        req.snapshot.areas[1].return_to_entry = True
+        req.snapshot.areas[1].laps = 1
+        if outside:
+            for p in req.snapshot.areas[1].area.points:
+                if p.x == 1:
+                    p.x = 4
+    plan=tasks.preview(node,req)
+    if returning:
+        lap = [p for p in plan.path.points if p["path_type"] == "area2__lap_1"]
+        end = plan.path.points[-1]
+        if outside:
+            assert end["x"] >= 4
+        assert len(lap) > 3 and end["path_type"] == "connection"
+        assert (lap[0]["x"],lap[0]["y"]) == (end["x"],end["y"])
     assert plan.path.points and plan.recipes["area2"]["disc_speed_rpm"]==900
     assert plan.config.selected_work_region_ids==["area1","area2"]
 
@@ -183,6 +200,9 @@ def test_receipt_failure_after_enable_is_not_a_failed_start(tmp_path,monkeypatch
     assert tasks.start(node,command(),False,0)[0]
     record=node._snapshot_execution
     assert "points" not in record and node.calls==["enable"]
+    assert node._start_journal.lookup("op1","job1","preview1")["state"]=="running"
+    assert tasks.start(node,command(),True,None)[0] and node.calls==["enable"]
+    assert "op1" in node._start_journal.dirty
     frozen=node._start_journal.root/"snapshots"/(record["execution"]+".json")
     assert json.loads(frozen.read_text())["points"]==node.current_path.points
     node._start_journal.update(record,"finished")
@@ -275,6 +295,13 @@ def test_wire_preview_start_and_query_use_same_plan(tmp_path):
         response,_,_=node.handle_task_command(cmd.SerializeToString())
         reply=pb.TaskCommandResponse.FromString(response)
         assert reply.result==pb.RESULT_SUCCESS, reply.message
+        assert reply.start_operation_id == cmd.start_operation_id
+        assert reply.execution_id == node._snapshot_execution["execution"]
+        assert reply.start_state == pb.START_RECEIPT_RUNNING
+    cmd.command = pb.TASK_CMD_QUERY_START
+    cmd.start_operation_id = "unknown"
+    reply = pb.TaskCommandResponse.FromString(node.handle_task_command(cmd.SerializeToString())[0])
+    assert reply.start_state == pb.START_RECEIPT_UNKNOWN and reply.result != pb.RESULT_SUCCESS
     assert node.current_path is path and node.calls==["enable"]
 
 
@@ -307,3 +334,90 @@ def test_template_exit_distinguishes_automatic_from_chosen_corner(tmp_path):
     assert explicit_region_end(region)==region["end_pose"]
     region.pop("end_pose_configured")
     assert not explicit_region_end(region)
+
+
+def test_preflight_loads_isolated_execution_grid(tmp_path, monkeypatch):
+    from pathlib import Path
+    import cv2
+    from test_live_map_save import SchedulerNode
+    from grinder_scheduler.navigation_watch import execution_grid, map_identity
+    from test_planner_preprocessing import adapter_module
+    node = fake_node(tmp_path)
+    planner = adapter_module.PlannerAdapter
+    node.planner = planner.__new__(planner)
+    node._snapshot_execution = {"execution": "job1"}
+    node._map_publications = node._action_goal_pub = None
+    node._record_field_event = lambda *args, **kwargs: None
+    node._reload_navigation_map_on_plan = True
+    node._nav_map_yaml_path = str(tmp_path / "map.yaml")
+    node._export_runtime_map = SchedulerNode._export_runtime_map.__get__(node)
+    node._navigation_map_identity = lambda meta, grid: map_identity("m", "v", meta, grid)
+    info = dict(width=30, height=30, resolution=1., origin_x=0., origin_y=0.)
+    source = np.zeros((30, 30), dtype=np.int16)
+    source[10, 10] = -1
+    node.map_service = NS(compose_map=lambda: source, get_map_info=lambda: info)
+    node.task_config = NS(obstacle_regions=[dict(enabled=True, points=[
+        dict(x=x, y=y) for x,y in ((3,3),(7,3),(7,7),(3,7))])])
+    expected = execution_grid(node.planner, source, info, node.task_config, snapshot=True)
+    node.current_path = NS(navigation_identity=node._navigation_map_identity(info, expected))
+    for filename in ("map.yaml", "map1.pgm"):
+        (tmp_path / filename).write_bytes(b"original")
+    loaded = []
+
+    def reload(path):
+        path = Path(path)
+        loaded.append(path)
+        assert path.parent.parent == tmp_path and path.exists()
+        image = cv2.imread(str(path.with_name("map1.pgm")), cv2.IMREAD_GRAYSCALE)
+        grid = np.where(np.flipud(image) == 0, 100, 0)
+        assert grid[5,5] == grid[10,10] == 100 and grid[15,15] == 0
+        origin = NS(position=NS(x=0., y=0.), orientation=NS(w=1.))
+        return NS(info=NS(**info, origin=origin), data=grid.ravel())
+
+    node._reload_navigation_map = reload
+    assert SchedulerNode._navigation_preflight(node) == ""
+    assert len(loaded) == 1 and not loaded[0].parent.exists()
+    for filename in ("map.yaml", "map1.pgm"):
+        assert (tmp_path / filename).read_bytes() == b"original"
+    node.task_config.obstacle_regions.clear()
+    monkeypatch.setattr(SchedulerNode._navigation_preflight.__globals__["rospy"], "logerr", lambda *_: None, raising=False)
+    assert "重新规划" in SchedulerNode._navigation_preflight(node)
+    assert len(loaded) == 1
+
+
+def test_retire_requires_parking_and_blocks_late_start(tmp_path, monkeypatch):
+    from grinder_scheduler import map_expansion
+    node = fake_node(tmp_path)
+    plan = node._candidate_task = tasks.preview(node, make_request())
+    cmd = command()
+    cmd.command = pb.TASK_CMD_RESOLVE_START
+    monkeypatch.setattr(map_expansion, "stopped", lambda *a, **k: False)
+    with pytest.raises(ValueError):
+        tasks.resolve_unknown(node, cmd)
+    monkeypatch.setattr(map_expansion, "stopped", lambda *a, **k: True)
+    tasks.resolve_unknown(node, cmd)
+    assert node._candidate_task is None
+    with pytest.raises(ValueError):
+        node._start_journal.begin(cmd.start_operation_id, plan)
+    node._start_journal = tasks.StartJournal(tmp_path)
+    assert not tasks.start(node, command(), False, None)[0]
+    reply = pb.TaskCommandResponse()
+    tasks.fill_start_receipt(node, cmd, reply, pb)
+    assert reply.execution_outcome == "retired" and not node.calls
+
+
+def test_endpoint_policy_schema_and_outcomes(tmp_path):
+    node = fake_node(tmp_path)
+    req = make_request()
+    item = req.snapshot.areas[0]
+    item.return_to_entry = True
+    with pytest.raises(ValueError):
+        tasks.preview(node, req)
+    req.snapshot.schema_version = 2
+    assert tasks.preview(node, req).config.work_regions[0]["return_to_entry"]
+    item.exit.x = 3
+    with pytest.raises(ValueError):
+        tasks.preview(node, req)
+    for reason, expected in (("completed_progress","completed"), ("stopped_by_command","manual_stop"),
+                             ("emergency_stop","emergency_stop"), ("localization lost","localization_failure")):
+        assert tasks.execution_outcome(dict(state="finished",reason=reason)) == expected

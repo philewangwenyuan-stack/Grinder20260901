@@ -2299,6 +2299,14 @@ public final class SlLink {
      * <code>TASK_CMD_QUERY_START = 4;</code>
      */
     TASK_CMD_QUERY_START(4),
+    /**
+     * <pre>
+     * Explicitly retire an unknown operation while parked.
+     * </pre>
+     *
+     * <code>TASK_CMD_RESOLVE_START = 5;</code>
+     */
+    TASK_CMD_RESOLVE_START(5),
     UNRECOGNIZED(-1),
     ;
 
@@ -2322,6 +2330,14 @@ public final class SlLink {
      * <code>TASK_CMD_QUERY_START = 4;</code>
      */
     public static final int TASK_CMD_QUERY_START_VALUE = 4;
+    /**
+     * <pre>
+     * Explicitly retire an unknown operation while parked.
+     * </pre>
+     *
+     * <code>TASK_CMD_RESOLVE_START = 5;</code>
+     */
+    public static final int TASK_CMD_RESOLVE_START_VALUE = 5;
 
 
     @java.lang.Override
@@ -2350,6 +2366,7 @@ public final class SlLink {
         case 2: return TASK_CMD_RESUME;
         case 3: return TASK_CMD_STOP;
         case 4: return TASK_CMD_QUERY_START;
+        case 5: return TASK_CMD_RESOLVE_START;
         default: return null;
       }
     }
@@ -2877,6 +2894,148 @@ public final class SlLink {
     }
 
     // @@protoc_insertion_point(enum_scope:sl_link.MapRequestStatus)
+  }
+
+  /**
+   * Protobuf enum {@code sl_link.StartReceiptState}
+   */
+  public enum StartReceiptState
+      implements com.google.protobuf.Internal.EnumLite {
+    /**
+     * <pre>
+     * Legacy board or non-snapshot command.
+     * </pre>
+     *
+     * <code>START_RECEIPT_UNSPECIFIED = 0;</code>
+     */
+    START_RECEIPT_UNSPECIFIED(0),
+    /**
+     * <code>START_RECEIPT_PENDING = 1;</code>
+     */
+    START_RECEIPT_PENDING(1),
+    /**
+     * <code>START_RECEIPT_RUNNING = 2;</code>
+     */
+    START_RECEIPT_RUNNING(2),
+    /**
+     * <code>START_RECEIPT_FINISHED = 3;</code>
+     */
+    START_RECEIPT_FINISHED(3),
+    /**
+     * <code>START_RECEIPT_FAILED = 4;</code>
+     */
+    START_RECEIPT_FAILED(4),
+    /**
+     * <code>START_RECEIPT_INTERRUPTED = 5;</code>
+     */
+    START_RECEIPT_INTERRUPTED(5),
+    /**
+     * <code>START_RECEIPT_UNKNOWN = 6;</code>
+     */
+    START_RECEIPT_UNKNOWN(6),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <pre>
+     * Legacy board or non-snapshot command.
+     * </pre>
+     *
+     * <code>START_RECEIPT_UNSPECIFIED = 0;</code>
+     */
+    public static final int START_RECEIPT_UNSPECIFIED_VALUE = 0;
+    /**
+     * <code>START_RECEIPT_PENDING = 1;</code>
+     */
+    public static final int START_RECEIPT_PENDING_VALUE = 1;
+    /**
+     * <code>START_RECEIPT_RUNNING = 2;</code>
+     */
+    public static final int START_RECEIPT_RUNNING_VALUE = 2;
+    /**
+     * <code>START_RECEIPT_FINISHED = 3;</code>
+     */
+    public static final int START_RECEIPT_FINISHED_VALUE = 3;
+    /**
+     * <code>START_RECEIPT_FAILED = 4;</code>
+     */
+    public static final int START_RECEIPT_FAILED_VALUE = 4;
+    /**
+     * <code>START_RECEIPT_INTERRUPTED = 5;</code>
+     */
+    public static final int START_RECEIPT_INTERRUPTED_VALUE = 5;
+    /**
+     * <code>START_RECEIPT_UNKNOWN = 6;</code>
+     */
+    public static final int START_RECEIPT_UNKNOWN_VALUE = 6;
+
+
+    @java.lang.Override
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        throw new java.lang.IllegalArgumentException(
+            "Can't get the number of an unknown enum value.");
+      }
+      return value;
+    }
+
+    /**
+     * @param value The number of the enum to look for.
+     * @return The enum associated with the given number.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static StartReceiptState valueOf(int value) {
+      return forNumber(value);
+    }
+
+    public static StartReceiptState forNumber(int value) {
+      switch (value) {
+        case 0: return START_RECEIPT_UNSPECIFIED;
+        case 1: return START_RECEIPT_PENDING;
+        case 2: return START_RECEIPT_RUNNING;
+        case 3: return START_RECEIPT_FINISHED;
+        case 4: return START_RECEIPT_FAILED;
+        case 5: return START_RECEIPT_INTERRUPTED;
+        case 6: return START_RECEIPT_UNKNOWN;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<StartReceiptState>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        StartReceiptState> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<StartReceiptState>() {
+            @java.lang.Override
+            public StartReceiptState findValueByNumber(int number) {
+              return StartReceiptState.forNumber(number);
+            }
+          };
+
+    public static com.google.protobuf.Internal.EnumVerifier
+        internalGetVerifier() {
+      return StartReceiptStateVerifier.INSTANCE;
+    }
+
+    private static final class StartReceiptStateVerifier implements
+         com.google.protobuf.Internal.EnumVerifier {
+            static final com.google.protobuf.Internal.EnumVerifier           INSTANCE = new StartReceiptStateVerifier();
+            @java.lang.Override
+            public boolean isInRange(int number) {
+              return StartReceiptState.forNumber(number) != null;
+            }
+          };
+
+    private final int value;
+
+    private StartReceiptState(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:sl_link.StartReceiptState)
   }
 
   /**
@@ -32176,6 +32335,53 @@ public final class SlLink {
      */
     com.google.protobuf.ByteString
         getTaskIdBytes();
+
+    /**
+     * <code>.sl_link.StartReceiptState start_state = 4;</code>
+     * @return The enum numeric value on the wire for startState.
+     */
+    int getStartStateValue();
+    /**
+     * <code>.sl_link.StartReceiptState start_state = 4;</code>
+     * @return The startState.
+     */
+    sl_link.SlLink.StartReceiptState getStartState();
+
+    /**
+     * <code>string start_operation_id = 5;</code>
+     * @return The startOperationId.
+     */
+    java.lang.String getStartOperationId();
+    /**
+     * <code>string start_operation_id = 5;</code>
+     * @return The bytes for startOperationId.
+     */
+    com.google.protobuf.ByteString
+        getStartOperationIdBytes();
+
+    /**
+     * <code>string execution_id = 6;</code>
+     * @return The executionId.
+     */
+    java.lang.String getExecutionId();
+    /**
+     * <code>string execution_id = 6;</code>
+     * @return The bytes for executionId.
+     */
+    com.google.protobuf.ByteString
+        getExecutionIdBytes();
+
+    /**
+     * <code>string execution_outcome = 7;</code>
+     * @return The executionOutcome.
+     */
+    java.lang.String getExecutionOutcome();
+    /**
+     * <code>string execution_outcome = 7;</code>
+     * @return The bytes for executionOutcome.
+     */
+    com.google.protobuf.ByteString
+        getExecutionOutcomeBytes();
   }
   /**
    * Protobuf type {@code sl_link.TaskCommandResponse}
@@ -32188,6 +32394,9 @@ public final class SlLink {
     private TaskCommandResponse() {
       message_ = "";
       taskId_ = "";
+      startOperationId_ = "";
+      executionId_ = "";
+      executionOutcome_ = "";
     }
     public static final int RESULT_FIELD_NUMBER = 1;
     private int result_;
@@ -32322,6 +32531,189 @@ public final class SlLink {
         com.google.protobuf.ByteString value) {
       checkByteStringIsUtf8(value);
       taskId_ = value.toStringUtf8();
+
+    }
+
+    public static final int START_STATE_FIELD_NUMBER = 4;
+    private int startState_;
+    /**
+     * <code>.sl_link.StartReceiptState start_state = 4;</code>
+     * @return The enum numeric value on the wire for startState.
+     */
+    @java.lang.Override
+    public int getStartStateValue() {
+      return startState_;
+    }
+    /**
+     * <code>.sl_link.StartReceiptState start_state = 4;</code>
+     * @return The startState.
+     */
+    @java.lang.Override
+    public sl_link.SlLink.StartReceiptState getStartState() {
+      sl_link.SlLink.StartReceiptState result = sl_link.SlLink.StartReceiptState.forNumber(startState_);
+      return result == null ? sl_link.SlLink.StartReceiptState.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.sl_link.StartReceiptState start_state = 4;</code>
+     * @param value The enum numeric value on the wire for startState to set.
+     */
+    private void setStartStateValue(int value) {
+        startState_ = value;
+    }
+    /**
+     * <code>.sl_link.StartReceiptState start_state = 4;</code>
+     * @param value The startState to set.
+     */
+    private void setStartState(sl_link.SlLink.StartReceiptState value) {
+      startState_ = value.getNumber();
+
+    }
+    /**
+     * <code>.sl_link.StartReceiptState start_state = 4;</code>
+     */
+    private void clearStartState() {
+
+      startState_ = 0;
+    }
+
+    public static final int START_OPERATION_ID_FIELD_NUMBER = 5;
+    private java.lang.String startOperationId_;
+    /**
+     * <code>string start_operation_id = 5;</code>
+     * @return The startOperationId.
+     */
+    @java.lang.Override
+    public java.lang.String getStartOperationId() {
+      return startOperationId_;
+    }
+    /**
+     * <code>string start_operation_id = 5;</code>
+     * @return The bytes for startOperationId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getStartOperationIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(startOperationId_);
+    }
+    /**
+     * <code>string start_operation_id = 5;</code>
+     * @param value The startOperationId to set.
+     */
+    private void setStartOperationId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      startOperationId_ = value;
+    }
+    /**
+     * <code>string start_operation_id = 5;</code>
+     */
+    private void clearStartOperationId() {
+
+      startOperationId_ = getDefaultInstance().getStartOperationId();
+    }
+    /**
+     * <code>string start_operation_id = 5;</code>
+     * @param value The bytes for startOperationId to set.
+     */
+    private void setStartOperationIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      startOperationId_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXECUTION_ID_FIELD_NUMBER = 6;
+    private java.lang.String executionId_;
+    /**
+     * <code>string execution_id = 6;</code>
+     * @return The executionId.
+     */
+    @java.lang.Override
+    public java.lang.String getExecutionId() {
+      return executionId_;
+    }
+    /**
+     * <code>string execution_id = 6;</code>
+     * @return The bytes for executionId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExecutionIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(executionId_);
+    }
+    /**
+     * <code>string execution_id = 6;</code>
+     * @param value The executionId to set.
+     */
+    private void setExecutionId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      executionId_ = value;
+    }
+    /**
+     * <code>string execution_id = 6;</code>
+     */
+    private void clearExecutionId() {
+
+      executionId_ = getDefaultInstance().getExecutionId();
+    }
+    /**
+     * <code>string execution_id = 6;</code>
+     * @param value The bytes for executionId to set.
+     */
+    private void setExecutionIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      executionId_ = value.toStringUtf8();
+
+    }
+
+    public static final int EXECUTION_OUTCOME_FIELD_NUMBER = 7;
+    private java.lang.String executionOutcome_;
+    /**
+     * <code>string execution_outcome = 7;</code>
+     * @return The executionOutcome.
+     */
+    @java.lang.Override
+    public java.lang.String getExecutionOutcome() {
+      return executionOutcome_;
+    }
+    /**
+     * <code>string execution_outcome = 7;</code>
+     * @return The bytes for executionOutcome.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExecutionOutcomeBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(executionOutcome_);
+    }
+    /**
+     * <code>string execution_outcome = 7;</code>
+     * @param value The executionOutcome to set.
+     */
+    private void setExecutionOutcome(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      executionOutcome_ = value;
+    }
+    /**
+     * <code>string execution_outcome = 7;</code>
+     */
+    private void clearExecutionOutcome() {
+
+      executionOutcome_ = getDefaultInstance().getExecutionOutcome();
+    }
+    /**
+     * <code>string execution_outcome = 7;</code>
+     * @param value The bytes for executionOutcome to set.
+     */
+    private void setExecutionOutcomeBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      executionOutcome_ = value.toStringUtf8();
 
     }
 
@@ -32566,6 +32958,199 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>.sl_link.StartReceiptState start_state = 4;</code>
+       * @return The enum numeric value on the wire for startState.
+       */
+      @java.lang.Override
+      public int getStartStateValue() {
+        return instance.getStartStateValue();
+      }
+      /**
+       * <code>.sl_link.StartReceiptState start_state = 4;</code>
+       * @param value The startState to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartStateValue(int value) {
+        copyOnWrite();
+        instance.setStartStateValue(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.StartReceiptState start_state = 4;</code>
+       * @return The startState.
+       */
+      @java.lang.Override
+      public sl_link.SlLink.StartReceiptState getStartState() {
+        return instance.getStartState();
+      }
+      /**
+       * <code>.sl_link.StartReceiptState start_state = 4;</code>
+       * @param value The enum numeric value on the wire for startState to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartState(sl_link.SlLink.StartReceiptState value) {
+        copyOnWrite();
+        instance.setStartState(value);
+        return this;
+      }
+      /**
+       * <code>.sl_link.StartReceiptState start_state = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStartState() {
+        copyOnWrite();
+        instance.clearStartState();
+        return this;
+      }
+
+      /**
+       * <code>string start_operation_id = 5;</code>
+       * @return The startOperationId.
+       */
+      @java.lang.Override
+      public java.lang.String getStartOperationId() {
+        return instance.getStartOperationId();
+      }
+      /**
+       * <code>string start_operation_id = 5;</code>
+       * @return The bytes for startOperationId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getStartOperationIdBytes() {
+        return instance.getStartOperationIdBytes();
+      }
+      /**
+       * <code>string start_operation_id = 5;</code>
+       * @param value The startOperationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartOperationId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setStartOperationId(value);
+        return this;
+      }
+      /**
+       * <code>string start_operation_id = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearStartOperationId() {
+        copyOnWrite();
+        instance.clearStartOperationId();
+        return this;
+      }
+      /**
+       * <code>string start_operation_id = 5;</code>
+       * @param value The bytes for startOperationId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setStartOperationIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setStartOperationIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string execution_id = 6;</code>
+       * @return The executionId.
+       */
+      @java.lang.Override
+      public java.lang.String getExecutionId() {
+        return instance.getExecutionId();
+      }
+      /**
+       * <code>string execution_id = 6;</code>
+       * @return The bytes for executionId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExecutionIdBytes() {
+        return instance.getExecutionIdBytes();
+      }
+      /**
+       * <code>string execution_id = 6;</code>
+       * @param value The executionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExecutionId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExecutionId(value);
+        return this;
+      }
+      /**
+       * <code>string execution_id = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExecutionId() {
+        copyOnWrite();
+        instance.clearExecutionId();
+        return this;
+      }
+      /**
+       * <code>string execution_id = 6;</code>
+       * @param value The bytes for executionId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExecutionIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExecutionIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string execution_outcome = 7;</code>
+       * @return The executionOutcome.
+       */
+      @java.lang.Override
+      public java.lang.String getExecutionOutcome() {
+        return instance.getExecutionOutcome();
+      }
+      /**
+       * <code>string execution_outcome = 7;</code>
+       * @return The bytes for executionOutcome.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getExecutionOutcomeBytes() {
+        return instance.getExecutionOutcomeBytes();
+      }
+      /**
+       * <code>string execution_outcome = 7;</code>
+       * @param value The executionOutcome to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExecutionOutcome(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setExecutionOutcome(value);
+        return this;
+      }
+      /**
+       * <code>string execution_outcome = 7;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearExecutionOutcome() {
+        copyOnWrite();
+        instance.clearExecutionOutcome();
+        return this;
+      }
+      /**
+       * <code>string execution_outcome = 7;</code>
+       * @param value The bytes for executionOutcome to set.
+       * @return This builder for chaining.
+       */
+      public Builder setExecutionOutcomeBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setExecutionOutcomeBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.TaskCommandResponse)
     }
     @java.lang.Override
@@ -32585,10 +33170,14 @@ public final class SlLink {
               "result_",
               "message_",
               "taskId_",
+              "startState_",
+              "startOperationId_",
+              "executionId_",
+              "executionOutcome_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-                "\u0003\u0208";
+                "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+                "\u0003\u0208\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -36238,6 +36827,16 @@ public final class SlLink {
      */
     com.google.protobuf.ByteString
         getTemplateIdBytes();
+
+    /**
+     * <pre>
+     * Snapshot schema 2 only.
+     * </pre>
+     *
+     * <code>bool return_to_entry = 6;</code>
+     * @return The returnToEntry.
+     */
+    boolean getReturnToEntry();
   }
   /**
    * <pre>
@@ -36464,6 +37063,44 @@ public final class SlLink {
       checkByteStringIsUtf8(value);
       templateId_ = value.toStringUtf8();
 
+    }
+
+    public static final int RETURN_TO_ENTRY_FIELD_NUMBER = 6;
+    private boolean returnToEntry_;
+    /**
+     * <pre>
+     * Snapshot schema 2 only.
+     * </pre>
+     *
+     * <code>bool return_to_entry = 6;</code>
+     * @return The returnToEntry.
+     */
+    @java.lang.Override
+    public boolean getReturnToEntry() {
+      return returnToEntry_;
+    }
+    /**
+     * <pre>
+     * Snapshot schema 2 only.
+     * </pre>
+     *
+     * <code>bool return_to_entry = 6;</code>
+     * @param value The returnToEntry to set.
+     */
+    private void setReturnToEntry(boolean value) {
+
+      returnToEntry_ = value;
+    }
+    /**
+     * <pre>
+     * Snapshot schema 2 only.
+     * </pre>
+     *
+     * <code>bool return_to_entry = 6;</code>
+     */
+    private void clearReturnToEntry() {
+
+      returnToEntry_ = false;
     }
 
     public static sl_link.SlLink.TaskAreaSnapshot parseFrom(
@@ -36785,6 +37422,46 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <pre>
+       * Snapshot schema 2 only.
+       * </pre>
+       *
+       * <code>bool return_to_entry = 6;</code>
+       * @return The returnToEntry.
+       */
+      @java.lang.Override
+      public boolean getReturnToEntry() {
+        return instance.getReturnToEntry();
+      }
+      /**
+       * <pre>
+       * Snapshot schema 2 only.
+       * </pre>
+       *
+       * <code>bool return_to_entry = 6;</code>
+       * @param value The returnToEntry to set.
+       * @return This builder for chaining.
+       */
+      public Builder setReturnToEntry(boolean value) {
+        copyOnWrite();
+        instance.setReturnToEntry(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Snapshot schema 2 only.
+       * </pre>
+       *
+       * <code>bool return_to_entry = 6;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearReturnToEntry() {
+        copyOnWrite();
+        instance.clearReturnToEntry();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.TaskAreaSnapshot)
     }
     @java.lang.Override
@@ -36807,10 +37484,11 @@ public final class SlLink {
               "entry_",
               "exit_",
               "templateId_",
+              "returnToEntry_",
             };
             java.lang.String info =
-                "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-                "\u000b\u0003\u1009\u0001\u0004\u1009\u0002\u0005\u0208";
+                "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+                "\u000b\u0003\u1009\u0001\u0004\u1009\u0002\u0005\u0208\u0006\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -104776,6 +105454,18 @@ public final class SlLink {
      * @return The keepCrop.
      */
     boolean getKeepCrop();
+
+    /**
+     * <code>string recheck_segment_id = 13;</code>
+     * @return The recheckSegmentId.
+     */
+    java.lang.String getRecheckSegmentId();
+    /**
+     * <code>string recheck_segment_id = 13;</code>
+     * @return The bytes for recheckSegmentId.
+     */
+    com.google.protobuf.ByteString
+        getRecheckSegmentIdBytes();
   }
   /**
    * <pre>
@@ -104798,6 +105488,7 @@ public final class SlLink {
       draftId_ = "";
       segmentId_ = "";
       candidateId_ = "";
+      recheckSegmentId_ = "";
     }
     public static final int REQUEST_ID_FIELD_NUMBER = 1;
     private java.lang.String requestId_;
@@ -105277,6 +105968,53 @@ public final class SlLink {
     private void clearKeepCrop() {
 
       keepCrop_ = false;
+    }
+
+    public static final int RECHECK_SEGMENT_ID_FIELD_NUMBER = 13;
+    private java.lang.String recheckSegmentId_;
+    /**
+     * <code>string recheck_segment_id = 13;</code>
+     * @return The recheckSegmentId.
+     */
+    @java.lang.Override
+    public java.lang.String getRecheckSegmentId() {
+      return recheckSegmentId_;
+    }
+    /**
+     * <code>string recheck_segment_id = 13;</code>
+     * @return The bytes for recheckSegmentId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRecheckSegmentIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(recheckSegmentId_);
+    }
+    /**
+     * <code>string recheck_segment_id = 13;</code>
+     * @param value The recheckSegmentId to set.
+     */
+    private void setRecheckSegmentId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      recheckSegmentId_ = value;
+    }
+    /**
+     * <code>string recheck_segment_id = 13;</code>
+     */
+    private void clearRecheckSegmentId() {
+
+      recheckSegmentId_ = getDefaultInstance().getRecheckSegmentId();
+    }
+    /**
+     * <code>string recheck_segment_id = 13;</code>
+     * @param value The bytes for recheckSegmentId to set.
+     */
+    private void setRecheckSegmentIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      recheckSegmentId_ = value.toStringUtf8();
+
     }
 
     public static sl_link.SlLink.MapExpansionRequest parseFrom(
@@ -105884,6 +106622,55 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>string recheck_segment_id = 13;</code>
+       * @return The recheckSegmentId.
+       */
+      @java.lang.Override
+      public java.lang.String getRecheckSegmentId() {
+        return instance.getRecheckSegmentId();
+      }
+      /**
+       * <code>string recheck_segment_id = 13;</code>
+       * @return The bytes for recheckSegmentId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getRecheckSegmentIdBytes() {
+        return instance.getRecheckSegmentIdBytes();
+      }
+      /**
+       * <code>string recheck_segment_id = 13;</code>
+       * @param value The recheckSegmentId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRecheckSegmentId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setRecheckSegmentId(value);
+        return this;
+      }
+      /**
+       * <code>string recheck_segment_id = 13;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRecheckSegmentId() {
+        copyOnWrite();
+        instance.clearRecheckSegmentId();
+        return this;
+      }
+      /**
+       * <code>string recheck_segment_id = 13;</code>
+       * @param value The bytes for recheckSegmentId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRecheckSegmentIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setRecheckSegmentIdBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.MapExpansionRequest)
     }
     @java.lang.Override
@@ -105912,11 +106699,12 @@ public final class SlLink {
               "candidateId_",
               "inheritLayers_",
               "keepCrop_",
+              "recheckSegmentId_",
             };
             java.lang.String info =
-                "\u0000\f\u0000\u0000\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+                "\u0000\r\u0000\u0000\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
                 "\u0004\u0208\u0005\u0208\u0006\u0003\u0007\u0208\b\u000b\t\u0208\n\u0208\u000b\u0007" +
-                "\f\u0007";
+                "\f\u0007\r\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -106080,6 +106868,32 @@ public final class SlLink {
      * @return The addedCells.
      */
     int getAddedCells();
+
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    java.util.List<sl_link.SlLink.ExpansionPart>
+        getPartsList();
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    sl_link.SlLink.ExpansionPart getParts(int index);
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    int getPartsCount();
+
+    /**
+     * <code>string blocked_reason = 15;</code>
+     * @return The blockedReason.
+     */
+    java.lang.String getBlockedReason();
+    /**
+     * <code>string blocked_reason = 15;</code>
+     * @return The bytes for blockedReason.
+     */
+    com.google.protobuf.ByteString
+        getBlockedReasonBytes();
   }
   /**
    * Protobuf type {@code sl_link.MapExpansionResponse}
@@ -106094,6 +106908,8 @@ public final class SlLink {
       message_ = "";
       state_ = "";
       previewPng_ = com.google.protobuf.ByteString.EMPTY;
+      parts_ = emptyProtobufList();
+      blockedReason_ = "";
     }
     private int bitField0_;
     public static final int REQUEST_ID_FIELD_NUMBER = 1;
@@ -106532,6 +107348,147 @@ public final class SlLink {
     private void clearAddedCells() {
 
       addedCells_ = 0;
+    }
+
+    public static final int PARTS_FIELD_NUMBER = 14;
+    private com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.ExpansionPart> parts_;
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    @java.lang.Override
+    public java.util.List<sl_link.SlLink.ExpansionPart> getPartsList() {
+      return parts_;
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    public java.util.List<? extends sl_link.SlLink.ExpansionPartOrBuilder>
+        getPartsOrBuilderList() {
+      return parts_;
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    @java.lang.Override
+    public int getPartsCount() {
+      return parts_.size();
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    @java.lang.Override
+    public sl_link.SlLink.ExpansionPart getParts(int index) {
+      return parts_.get(index);
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    public sl_link.SlLink.ExpansionPartOrBuilder getPartsOrBuilder(
+        int index) {
+      return parts_.get(index);
+    }
+    private void ensurePartsIsMutable() {
+      com.google.protobuf.Internal.ProtobufList<sl_link.SlLink.ExpansionPart> tmp = parts_;
+      if (!tmp.isModifiable()) {
+        parts_ =
+            com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+       }
+    }
+
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    private void setParts(
+        int index, sl_link.SlLink.ExpansionPart value) {
+      value.getClass();
+  ensurePartsIsMutable();
+      parts_.set(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    private void addParts(sl_link.SlLink.ExpansionPart value) {
+      value.getClass();
+  ensurePartsIsMutable();
+      parts_.add(value);
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    private void addParts(
+        int index, sl_link.SlLink.ExpansionPart value) {
+      value.getClass();
+  ensurePartsIsMutable();
+      parts_.add(index, value);
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    private void addAllParts(
+        java.lang.Iterable<? extends sl_link.SlLink.ExpansionPart> values) {
+      ensurePartsIsMutable();
+      com.google.protobuf.AbstractMessageLite.addAll(
+          values, parts_);
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    private void clearParts() {
+      parts_ = emptyProtobufList();
+    }
+    /**
+     * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+     */
+    private void removeParts(int index) {
+      ensurePartsIsMutable();
+      parts_.remove(index);
+    }
+
+    public static final int BLOCKED_REASON_FIELD_NUMBER = 15;
+    private java.lang.String blockedReason_;
+    /**
+     * <code>string blocked_reason = 15;</code>
+     * @return The blockedReason.
+     */
+    @java.lang.Override
+    public java.lang.String getBlockedReason() {
+      return blockedReason_;
+    }
+    /**
+     * <code>string blocked_reason = 15;</code>
+     * @return The bytes for blockedReason.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getBlockedReasonBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(blockedReason_);
+    }
+    /**
+     * <code>string blocked_reason = 15;</code>
+     * @param value The blockedReason to set.
+     */
+    private void setBlockedReason(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      blockedReason_ = value;
+    }
+    /**
+     * <code>string blocked_reason = 15;</code>
+     */
+    private void clearBlockedReason() {
+
+      blockedReason_ = getDefaultInstance().getBlockedReason();
+    }
+    /**
+     * <code>string blocked_reason = 15;</code>
+     * @param value The bytes for blockedReason to set.
+     */
+    private void setBlockedReasonBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      blockedReason_ = value.toStringUtf8();
+
     }
 
     public static sl_link.SlLink.MapExpansionResponse parseFrom(
@@ -107095,6 +108052,157 @@ public final class SlLink {
         return this;
       }
 
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      @java.lang.Override
+      public java.util.List<sl_link.SlLink.ExpansionPart> getPartsList() {
+        return java.util.Collections.unmodifiableList(
+            instance.getPartsList());
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      @java.lang.Override
+      public int getPartsCount() {
+        return instance.getPartsCount();
+      }/**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      @java.lang.Override
+      public sl_link.SlLink.ExpansionPart getParts(int index) {
+        return instance.getParts(index);
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder setParts(
+          int index, sl_link.SlLink.ExpansionPart value) {
+        copyOnWrite();
+        instance.setParts(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder setParts(
+          int index, sl_link.SlLink.ExpansionPart.Builder builderForValue) {
+        copyOnWrite();
+        instance.setParts(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder addParts(sl_link.SlLink.ExpansionPart value) {
+        copyOnWrite();
+        instance.addParts(value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder addParts(
+          int index, sl_link.SlLink.ExpansionPart value) {
+        copyOnWrite();
+        instance.addParts(index, value);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder addParts(
+          sl_link.SlLink.ExpansionPart.Builder builderForValue) {
+        copyOnWrite();
+        instance.addParts(builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder addParts(
+          int index, sl_link.SlLink.ExpansionPart.Builder builderForValue) {
+        copyOnWrite();
+        instance.addParts(index,
+            builderForValue.build());
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder addAllParts(
+          java.lang.Iterable<? extends sl_link.SlLink.ExpansionPart> values) {
+        copyOnWrite();
+        instance.addAllParts(values);
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder clearParts() {
+        copyOnWrite();
+        instance.clearParts();
+        return this;
+      }
+      /**
+       * <code>repeated .sl_link.ExpansionPart parts = 14;</code>
+       */
+      public Builder removeParts(int index) {
+        copyOnWrite();
+        instance.removeParts(index);
+        return this;
+      }
+
+      /**
+       * <code>string blocked_reason = 15;</code>
+       * @return The blockedReason.
+       */
+      @java.lang.Override
+      public java.lang.String getBlockedReason() {
+        return instance.getBlockedReason();
+      }
+      /**
+       * <code>string blocked_reason = 15;</code>
+       * @return The bytes for blockedReason.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getBlockedReasonBytes() {
+        return instance.getBlockedReasonBytes();
+      }
+      /**
+       * <code>string blocked_reason = 15;</code>
+       * @param value The blockedReason to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBlockedReason(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setBlockedReason(value);
+        return this;
+      }
+      /**
+       * <code>string blocked_reason = 15;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearBlockedReason() {
+        copyOnWrite();
+        instance.clearBlockedReason();
+        return this;
+      }
+      /**
+       * <code>string blocked_reason = 15;</code>
+       * @param value The bytes for blockedReason to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBlockedReasonBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setBlockedReasonBytes(value);
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:sl_link.MapExpansionResponse)
     }
     @java.lang.Override
@@ -107125,11 +108233,14 @@ public final class SlLink {
               "previewPng_",
               "publishable_",
               "addedCells_",
+              "parts_",
+              sl_link.SlLink.ExpansionPart.class,
+              "blockedReason_",
             };
             java.lang.String info =
-                "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\f\u0003\u0208" +
-                "\u0004\u1009\u0000\u0005\u0208\u0006\u000b\u0007\u000b\b\u000b\t\u000b\n\u0003\u000b" +
-                "\n\f\u0007\r\u000b";
+                "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u0208\u0002\f" +
+                "\u0003\u0208\u0004\u1009\u0000\u0005\u0208\u0006\u000b\u0007\u000b\b\u000b\t\u000b" +
+                "\n\u0003\u000b\n\f\u0007\r\u000b\u000e\u001b\u000f\u0208";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         // fall through
@@ -107180,6 +108291,569 @@ public final class SlLink {
     private static volatile com.google.protobuf.Parser<MapExpansionResponse> PARSER;
 
     public static com.google.protobuf.Parser<MapExpansionResponse> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface ExpansionPartOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:sl_link.ExpansionPart)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string segment_id = 1;</code>
+     * @return The segmentId.
+     */
+    java.lang.String getSegmentId();
+    /**
+     * <code>string segment_id = 1;</code>
+     * @return The bytes for segmentId.
+     */
+    com.google.protobuf.ByteString
+        getSegmentIdBytes();
+
+    /**
+     * <pre>
+     * missing, recorded, failed, passed
+     * </pre>
+     *
+     * <code>string validation = 2;</code>
+     * @return The validation.
+     */
+    java.lang.String getValidation();
+    /**
+     * <pre>
+     * missing, recorded, failed, passed
+     * </pre>
+     *
+     * <code>string validation = 2;</code>
+     * @return The bytes for validation.
+     */
+    com.google.protobuf.ByteString
+        getValidationBytes();
+
+    /**
+     * <code>string reason = 3;</code>
+     * @return The reason.
+     */
+    java.lang.String getReason();
+    /**
+     * <code>string reason = 3;</code>
+     * @return The bytes for reason.
+     */
+    com.google.protobuf.ByteString
+        getReasonBytes();
+  }
+  /**
+   * Protobuf type {@code sl_link.ExpansionPart}
+   */
+  public  static final class ExpansionPart extends
+      com.google.protobuf.GeneratedMessageLite<
+          ExpansionPart, ExpansionPart.Builder> implements
+      // @@protoc_insertion_point(message_implements:sl_link.ExpansionPart)
+      ExpansionPartOrBuilder {
+    private ExpansionPart() {
+      segmentId_ = "";
+      validation_ = "";
+      reason_ = "";
+    }
+    public static final int SEGMENT_ID_FIELD_NUMBER = 1;
+    private java.lang.String segmentId_;
+    /**
+     * <code>string segment_id = 1;</code>
+     * @return The segmentId.
+     */
+    @java.lang.Override
+    public java.lang.String getSegmentId() {
+      return segmentId_;
+    }
+    /**
+     * <code>string segment_id = 1;</code>
+     * @return The bytes for segmentId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSegmentIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(segmentId_);
+    }
+    /**
+     * <code>string segment_id = 1;</code>
+     * @param value The segmentId to set.
+     */
+    private void setSegmentId(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      segmentId_ = value;
+    }
+    /**
+     * <code>string segment_id = 1;</code>
+     */
+    private void clearSegmentId() {
+
+      segmentId_ = getDefaultInstance().getSegmentId();
+    }
+    /**
+     * <code>string segment_id = 1;</code>
+     * @param value The bytes for segmentId to set.
+     */
+    private void setSegmentIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      segmentId_ = value.toStringUtf8();
+
+    }
+
+    public static final int VALIDATION_FIELD_NUMBER = 2;
+    private java.lang.String validation_;
+    /**
+     * <pre>
+     * missing, recorded, failed, passed
+     * </pre>
+     *
+     * <code>string validation = 2;</code>
+     * @return The validation.
+     */
+    @java.lang.Override
+    public java.lang.String getValidation() {
+      return validation_;
+    }
+    /**
+     * <pre>
+     * missing, recorded, failed, passed
+     * </pre>
+     *
+     * <code>string validation = 2;</code>
+     * @return The bytes for validation.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getValidationBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(validation_);
+    }
+    /**
+     * <pre>
+     * missing, recorded, failed, passed
+     * </pre>
+     *
+     * <code>string validation = 2;</code>
+     * @param value The validation to set.
+     */
+    private void setValidation(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      validation_ = value;
+    }
+    /**
+     * <pre>
+     * missing, recorded, failed, passed
+     * </pre>
+     *
+     * <code>string validation = 2;</code>
+     */
+    private void clearValidation() {
+
+      validation_ = getDefaultInstance().getValidation();
+    }
+    /**
+     * <pre>
+     * missing, recorded, failed, passed
+     * </pre>
+     *
+     * <code>string validation = 2;</code>
+     * @param value The bytes for validation to set.
+     */
+    private void setValidationBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      validation_ = value.toStringUtf8();
+
+    }
+
+    public static final int REASON_FIELD_NUMBER = 3;
+    private java.lang.String reason_;
+    /**
+     * <code>string reason = 3;</code>
+     * @return The reason.
+     */
+    @java.lang.Override
+    public java.lang.String getReason() {
+      return reason_;
+    }
+    /**
+     * <code>string reason = 3;</code>
+     * @return The bytes for reason.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getReasonBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(reason_);
+    }
+    /**
+     * <code>string reason = 3;</code>
+     * @param value The reason to set.
+     */
+    private void setReason(
+        java.lang.String value) {
+      java.lang.Class<?> valueClass = value.getClass();
+
+      reason_ = value;
+    }
+    /**
+     * <code>string reason = 3;</code>
+     */
+    private void clearReason() {
+
+      reason_ = getDefaultInstance().getReason();
+    }
+    /**
+     * <code>string reason = 3;</code>
+     * @param value The bytes for reason to set.
+     */
+    private void setReasonBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      reason_ = value.toStringUtf8();
+
+    }
+
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static sl_link.SlLink.ExpansionPart parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static sl_link.SlLink.ExpansionPart parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static sl_link.SlLink.ExpansionPart parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(sl_link.SlLink.ExpansionPart prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code sl_link.ExpansionPart}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          sl_link.SlLink.ExpansionPart, Builder> implements
+        // @@protoc_insertion_point(builder_implements:sl_link.ExpansionPart)
+        sl_link.SlLink.ExpansionPartOrBuilder {
+      // Construct using sl_link.SlLink.ExpansionPart.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string segment_id = 1;</code>
+       * @return The segmentId.
+       */
+      @java.lang.Override
+      public java.lang.String getSegmentId() {
+        return instance.getSegmentId();
+      }
+      /**
+       * <code>string segment_id = 1;</code>
+       * @return The bytes for segmentId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getSegmentIdBytes() {
+        return instance.getSegmentIdBytes();
+      }
+      /**
+       * <code>string segment_id = 1;</code>
+       * @param value The segmentId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSegmentId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setSegmentId(value);
+        return this;
+      }
+      /**
+       * <code>string segment_id = 1;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSegmentId() {
+        copyOnWrite();
+        instance.clearSegmentId();
+        return this;
+      }
+      /**
+       * <code>string segment_id = 1;</code>
+       * @param value The bytes for segmentId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSegmentIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setSegmentIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * missing, recorded, failed, passed
+       * </pre>
+       *
+       * <code>string validation = 2;</code>
+       * @return The validation.
+       */
+      @java.lang.Override
+      public java.lang.String getValidation() {
+        return instance.getValidation();
+      }
+      /**
+       * <pre>
+       * missing, recorded, failed, passed
+       * </pre>
+       *
+       * <code>string validation = 2;</code>
+       * @return The bytes for validation.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getValidationBytes() {
+        return instance.getValidationBytes();
+      }
+      /**
+       * <pre>
+       * missing, recorded, failed, passed
+       * </pre>
+       *
+       * <code>string validation = 2;</code>
+       * @param value The validation to set.
+       * @return This builder for chaining.
+       */
+      public Builder setValidation(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setValidation(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * missing, recorded, failed, passed
+       * </pre>
+       *
+       * <code>string validation = 2;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearValidation() {
+        copyOnWrite();
+        instance.clearValidation();
+        return this;
+      }
+      /**
+       * <pre>
+       * missing, recorded, failed, passed
+       * </pre>
+       *
+       * <code>string validation = 2;</code>
+       * @param value The bytes for validation to set.
+       * @return This builder for chaining.
+       */
+      public Builder setValidationBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setValidationBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string reason = 3;</code>
+       * @return The reason.
+       */
+      @java.lang.Override
+      public java.lang.String getReason() {
+        return instance.getReason();
+      }
+      /**
+       * <code>string reason = 3;</code>
+       * @return The bytes for reason.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getReasonBytes() {
+        return instance.getReasonBytes();
+      }
+      /**
+       * <code>string reason = 3;</code>
+       * @param value The reason to set.
+       * @return This builder for chaining.
+       */
+      public Builder setReason(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setReason(value);
+        return this;
+      }
+      /**
+       * <code>string reason = 3;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearReason() {
+        copyOnWrite();
+        instance.clearReason();
+        return this;
+      }
+      /**
+       * <code>string reason = 3;</code>
+       * @param value The bytes for reason to set.
+       * @return This builder for chaining.
+       */
+      public Builder setReasonBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setReasonBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:sl_link.ExpansionPart)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"unchecked", "fallthrough"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new sl_link.SlLink.ExpansionPart();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "segmentId_",
+              "validation_",
+              "reason_",
+            };
+            java.lang.String info =
+                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0003\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        // fall through
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<sl_link.SlLink.ExpansionPart> parser = PARSER;
+          if (parser == null) {
+            synchronized (sl_link.SlLink.ExpansionPart.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<sl_link.SlLink.ExpansionPart>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+      }
+      case GET_MEMOIZED_IS_INITIALIZED: {
+        return (byte) 1;
+      }
+      case SET_MEMOIZED_IS_INITIALIZED: {
+        return null;
+      }
+      }
+      throw new UnsupportedOperationException();
+    }
+
+
+    // @@protoc_insertion_point(class_scope:sl_link.ExpansionPart)
+    private static final sl_link.SlLink.ExpansionPart DEFAULT_INSTANCE;
+    static {
+      ExpansionPart defaultInstance = new ExpansionPart();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        ExpansionPart.class, defaultInstance);
+    }
+
+    public static sl_link.SlLink.ExpansionPart getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<ExpansionPart> PARSER;
+
+    public static com.google.protobuf.Parser<ExpansionPart> parser() {
       return DEFAULT_INSTANCE.getParserForType();
     }
   }

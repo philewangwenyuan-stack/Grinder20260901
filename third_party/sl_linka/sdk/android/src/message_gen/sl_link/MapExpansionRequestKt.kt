@@ -234,6 +234,23 @@ public object MapExpansionRequestKt {
     public fun clearKeepCrop() {
       _builder.clearKeepCrop()
     }
+
+    /**
+     * `string recheck_segment_id = 13;`
+     */
+    public var recheckSegmentId: kotlin.String
+      @JvmName("getRecheckSegmentId")
+      get() = _builder.getRecheckSegmentId()
+      @JvmName("setRecheckSegmentId")
+      set(value) {
+        _builder.setRecheckSegmentId(value)
+      }
+    /**
+     * `string recheck_segment_id = 13;`
+     */
+    public fun clearRecheckSegmentId() {
+      _builder.clearRecheckSegmentId()
+    }
   }
 }
 public inline fun sl_link.SlLink.MapExpansionRequest.copy(block: `sl_link`.MapExpansionRequestKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapExpansionRequest =

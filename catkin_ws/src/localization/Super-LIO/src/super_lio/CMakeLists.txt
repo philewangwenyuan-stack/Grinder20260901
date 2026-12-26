@@ -32,6 +32,8 @@ find_package(catkin REQUIRED COMPONENTS
 )
 find_package(PythonLibs REQUIRED)
 
+catkin_python_setup()
+
 add_message_files(
   FILES
   CloudPose.msg
@@ -151,3 +153,22 @@ if(CATKIN_ENABLE_TESTING)
   add_executable(test_base_kinematics test/test_base_kinematics.cpp)
   add_test(NAME super_lio_base_kinematics COMMAND test_base_kinematics)
 endif()
+
+# Offline candidate worker. No ROS callbacks, mutable online map or live estimator.
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+find_package(pybind11 CONFIG REQUIRED)
+pybind11_add_module(_grinder_expansion MODULE NO_EXTRAS
+  src/expansion/replay.cpp
+  src/expansion/matching.cpp
+  src/expansion/space.cpp
+)
+target_compile_features(_grinder_expansion PRIVATE cxx_std_17)
+target_include_directories(_grinder_expansion PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  ${OpenCV_INCLUDE_DIRS}
+)
+target_link_libraries(_grinder_expansion PRIVATE Eigen3::Eigen ${OpenCV_LIBS})
+# Use the global Python directory, not the source package behind catkin's relay.
+set_target_properties(_grinder_expansion PROPERTIES
+  LIBRARY_OUTPUT_DIRECTORY "${CATKIN_DEVEL_PREFIX}/${CATKIN_GLOBAL_PYTHON_DESTINATION}")
+install(TARGETS _grinder_expansion LIBRARY DESTINATION ${CATKIN_GLOBAL_PYTHON_DESTINATION})

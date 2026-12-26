@@ -30,7 +30,7 @@ def valid_id(value):
 
 
 def validate_areas(snapshot, info, max_speed, max_rpm):
-    require(snapshot.schema_version == 1 and 0 < len(snapshot.name.strip()) <= 100, "任务名称或版本无效")
+    require(snapshot.schema_version in (1, 2) and 0 < len(snapshot.name.strip()) <= 100, "任务名称或版本无效")
     require(0 < len(snapshot.areas) <= 64 and len(snapshot.obstacles) <= 128, "请选择 1 至 64 个作业区，临时障碍最多 128 个")
     require(snapshot.ByteSize() <= 60000, "任务边界过大，请精简")
     ids = set()
@@ -70,6 +70,9 @@ def validate_areas(snapshot, info, max_speed, max_rpm):
                 require(math.isfinite(p.x) and math.isfinite(p.y) and
                         cv2.pointPolygonTest(contour,(p.x,p.y),False)>=0, rid+" 起终点必须在作业区内")
                 region[key] = dict(x=p.x,y=p.y)
+        if getattr(item, "return_to_entry", False):
+            require(snapshot.schema_version == 2 and not item.HasField("exit"), rid+" 终点策略冲突")
+            region["return_to_entry"] = True
         regions.append(region)
     obstacles = [polygon(r)[0] for r in snapshot.obstacles]
     return regions, recipes, repeats, obstacles
@@ -80,6 +83,7 @@ class StartJournal:
         self.root = Path(root)/"task_executions"
         self.lock = threading.Lock()
         self.boot = uuid.uuid4().hex
+        self.dirty = {}  # Only failed writes. Keep the latest execution state until durable.
 
     def path(self, operation):
         require(valid_id(operation),"启动操作编号无效")
@@ -87,15 +91,35 @@ class StartJournal:
 
     def lookup(self, operation, task, plan):
         path = self.path(operation)
-        if not path.is_file():
-            return None
-        record = json.loads(path.read_text(encoding="utf8"))
+        with self.lock:
+            if operation in self.dirty:
+                record = self.dirty[operation].copy()
+                self._save(record)
+            elif path.is_file():
+                record = json.loads(path.read_text(encoding="utf8"))
+            else:
+                return None
+        require(record["operation"] == operation, "启动记录编号不一致")
         require((record["task"],record["plan"]) == (task,plan),"操作编号已被其他计划占用")
         if record["boot"] != self.boot and record["state"] in ("pending","running"):
             record["state"] = "interrupted"
         return record
 
+    def retire(self, operation, task, plan):
+        with self.lock:
+            path = self.path(operation)
+            require(operation not in self.dirty and not path.exists(), "启动记录已变化，请重新查询")
+            self.root.mkdir(parents=True, exist_ok=True)
+            _sync(self.root.parent)
+            _atomic_json(path, dict(operation=operation, task=task, plan=plan, boot=self.boot,
+                                    execution="", state="interrupted", reason="retired",
+                                    created_ms=int(time.time()*1000)))
+
     def begin(self, operation, plan):
+        with self.lock:
+            return self._begin(operation, plan)
+
+    def _begin(self, operation, plan):
         path = self.path(operation)
         self.root.mkdir(parents=True, exist_ok=True)
         _sync(self.root.parent)
@@ -118,11 +142,71 @@ class StartJournal:
             if record["state"] not in ("pending","running"):
                 return
             record.update(state=state,reason=reason)
-            try:
-                _atomic_json(self.path(record["operation"]),record)
-            except OSError:
-                # An acknowledged enable cannot be undone by a failed receipt write.
-                logging.exception("Cannot update start receipt %s",record["operation"])
+            self._save(record)
+
+    def _save(self, record):
+        op = record["operation"]
+        try:
+            _atomic_json(self.path(op), record)
+            self.dirty.pop(op, None)
+        except OSError:
+            if op not in self.dirty:
+                logging.exception("Cannot update start receipt %s", op)
+            self.dirty[op] = record.copy()
+
+
+def resolve_unknown(node, request):
+    from grinder_scheduler.map_expansion import stopped
+    require(node._task_snapshots_enabled and valid_id(request.task_id) and valid_id(request.confirmed_plan_id),
+            "任务编号无效或设备不支持核对")
+    require(not busy(node) and not any(getattr(node, attr, None) for attr in (
+        "_starting_snapshot", "_snapshot_execution", "_map_trial", "_hot_pending", "_map_switching"))
+        and stopped(node, latched=node._motion.latched), "请确认任务已结束、车轮和磨盘已停稳")
+    node._start_journal.retire(request.start_operation_id, request.task_id, request.confirmed_plan_id)
+    if getattr(getattr(node, "_candidate_task", None), "id", None) == request.confirmed_plan_id:
+        node._candidate_task = None
+    return False, "已封存未查到的启动编号，请重新规划"
+
+
+def execution_outcome(record):
+    state = record["state"]
+    reason = str(record.get("reason", "")).lower()
+    if state in ("pending", "running"):
+        return ""
+    if reason == "emergency_stop":
+        return "emergency_stop"
+    if state == "interrupted":
+        return "retired" if reason == "retired" else "interrupted"
+    if state == "failed":
+        return "start_failed"
+    if reason in ("completed", "completed_progress"):
+        return "completed"
+    if reason == "stopped_by_command":
+        return "manual_stop"
+    if "localiz" in reason or "定位" in reason:
+        return "localization_failure"
+    return "failed"
+
+
+def fill_start_receipt(node, request, response, pb):
+    """An indeterminate query never grants permission to send another START."""
+    response.start_operation_id = request.start_operation_id
+    response.start_state = pb.START_RECEIPT_UNKNOWN
+    try:
+        record = node._start_journal.lookup(request.start_operation_id, request.task_id,
+                                            request.confirmed_plan_id)
+        if record is None:
+            if request.command == pb.TASK_CMD_START and response.result != pb.RESULT_SUCCESS:
+                response.start_state = pb.START_RECEIPT_FAILED
+            return
+        response.execution_id = record["execution"]
+        response.execution_outcome = execution_outcome(record)
+        response.start_state = getattr(pb, "START_RECEIPT_"+record["state"].upper(), pb.START_RECEIPT_UNKNOWN)
+        response.result = (pb.RESULT_SUCCESS if record["state"] in ("running", "finished")
+                           else pb.RESULT_FAILED)
+    except (AttributeError, KeyError, OSError, TypeError, ValueError):
+        logging.warning("Start receipt unavailable for operation %s", request.start_operation_id)
+
 
 
 @dataclass
@@ -175,9 +259,9 @@ def context(node, map_id, revision, session):
     require(all(math.isfinite(pose.get(k,float("nan"))) for k in ("x","y","heading_deg")),"实时位姿不可用")
     binding = dict(map_id=map_id,asset_revision=revision,session=session,planning_revision=_digest(environment))
     store = getattr(node,"_map_publications",None)
-    if store and store.enabled:
+    if store:
         from .map_publications import verify_working_copy
-        head = verify_working_copy(node, map_id, revision)
+        head = verify_working_copy(node, map_id, revision, service=service)
         if head:
             binding["publication_id"] = head["publicationId"]
     return binding,pose,info,grid,overlay,drawing,angle
@@ -257,6 +341,8 @@ def preview(node, request):
     checkpoint = None
     if snap.parent_execution_id:
         config.continuation, checkpoint = continuation(node,snap.parent_execution_id,config,revision,binding,pose)
+    from .navigation_watch import execution_grid
+    grid = execution_grid(node.planner, grid, info, config, snapshot=True)
     path = node.planner.plan(request.task_id,grid,info,config)
     require(path and path.points,"没有可执行路径")
     expected = [f"{rid}__lap_{lap}" for rid,count in repeats.items() for lap in range(1,count+1)]
@@ -272,13 +358,9 @@ def preview(node, request):
             actual.append(key)
     require(actual==expected,"规划缺区或遍次不完整")
     mask = (grid!=0).astype(np.uint8)
-    node.planner._apply_obstacle_regions_to_grid_map(mask,info,config.obstacle_regions)
-    node.planner._apply_crop_region_to_grid_map(mask,info,config.crop_region)
-    mask[[0,-1],:] = 1
-    mask[:,[0,-1]] = 1
     require(node._robot_footprint and path_avoids_foundations([pose]+path.points,mask,info,
             footprint=node._robot_footprint),"路径足迹超出有效范围或与障碍冲突")
-    path.navigation_identity = node._navigation_map_identity(info,node.map_service.compose_map())
+    path.navigation_identity = node._navigation_map_identity(info,grid)
     if getattr(node,"_pillar_grinding",None) is not None:
         view = copy(node)
         view.current_path = path

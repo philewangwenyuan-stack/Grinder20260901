@@ -7,6 +7,25 @@ import uuid
 import numpy as np
 
 
+def execution_grid(planner, grid, info, config, extra=(), *, snapshot=False):
+    """Task-local occupancy. Never modify the persistent map or export to its bundle."""
+    source = np.asarray(grid)
+    mask = (source != 0).astype(np.uint8)
+    if not snapshot and getattr(config, "erase_regions", None):
+        planner._apply_erase_regions_to_grid_map(mask, info, config.erase_regions)
+    obstacles = list(getattr(config, "obstacle_regions", ()) or ()) + list(extra)
+    if obstacles:
+        planner._apply_obstacle_regions_to_grid_map(mask, info, obstacles)
+    mask[source < 0] = 1
+    crop = getattr(config, "crop_region", None)
+    if crop:
+        planner._apply_crop_region_to_grid_map(mask, info, crop)
+    if snapshot:
+        mask[[0, -1], :] = 1
+        mask[:, [0, -1]] = 1
+    return mask.astype(np.int16)*100
+
+
 def map_identity(map_id, revision, info, grid):
     geometry = [info[key] for key in ("width", "height", "resolution", "origin_x", "origin_y")]
     return dict(map_id=map_id, revision=revision, geometry=geometry,

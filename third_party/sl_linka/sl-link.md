@@ -1471,6 +1471,7 @@ MapRegionPointResponse.work_regions[].region.process（PolygonRegion字段10）�
 
 - `PathPointPlanRequest.snapshot`（13）携带 TaskPlanSnapshot v1。区域顺序即执行顺序，entry/exit 以字段存在性区分自动端点和坐标零值。request_id 是本次预览 ID。分片响应需同时匹配 map_id、task_id 和 request_id。
 - `TaskCommand` 的 START 携带 confirmed_plan_id（3）和唯一 start_operation_id（4）。相同三元组 task_id、plan_id、operation_id 重复提交只读取已受理记录。超时使用 TASK_CMD_QUERY_START（4）查询同一三元组。pending 或无法确认时不得自动重发启动。
+- TaskCommandResponse 追加 start_state（4）、start_operation_id（5）、execution_id（6）。状态 0 为旧协议未提供，1 等待，2 运行中，3 已结束，4 失败，5 已中断，6 未知。运行中与已结束须核对操作编号、成功结果及非空执行编号。已结束不再进入运行画面。等待、未知或操作不匹配只查原记录。旧协议保留 result 和 message。
 - `DeviceStatusReport` 39 至 44 提供停止执行、原任务、区域、遍次、方向及续作起点。显式续作以新 task_id 和原 parent_execution_id 重新请求预览。此字段不用于暂停恢复。断点无效时不得静默从头执行。
 
 ### S5 版本和回放扩展
@@ -1483,7 +1484,7 @@ TaskTrajectoryRequest.omit_archived_map（9）默认 false。仅 execution_id �
 
 ### S6 增量验证只读状态
 
-DeviceStatusReport 字段 45～49 依次为 expansion_state（recording、sealed、failed）、expansion_keyframes、expansion_reason、expansion_tracking（base_only）、expansion_candidate（offline_only）。空值表示无有效实验遥测。只在当前会话的定位地图 ID 和资产摘要一致时显示。采集心跳 1.5 秒、结束提示 15 秒过期。sealed 表示采集文件封存，不能据此判断候选有效、改变定位就绪、允许移动或发布地图。旧客户端忽略这些字段。
+DeviceStatusReport 字段 45～49 依次为 expansion_state（recording、sealed、failed）、expansion_keyframes、expansion_reason、expansion_tracking（base_only）、expansion_candidate（offline_only 或 motion_locked）。空值表示无有效实验遥测。只在当前会话的定位地图 ID 和资产摘要一致时显示。采集心跳 1.5 秒、结束提示 15 秒过期。sealed 表示采集文件封存，不能据此判断候选有效、改变定位就绪、允许移动或发布地图。旧客户端忽略这些字段。
 
 ### S7 续建会话
 
@@ -1502,6 +1503,30 @@ history_map_id 选择历史查询，必须绑定 expected_device、expected_proj
 
 ### 平台版本回执约定
 
-查询与提交 POST 相同的展示清单，含 projectId、deviceId、mapId、publicationId、publishSeq、parentId、assetRevision、mapName、scope、deleted 和 exportManifestId。scope 固定为 display。平台按项目、设备、地图、发布 ID 幂等核对，按父版本和序号验证更新，禁止以同 ID 覆盖不同内容。parentId 是本机发布链中的直接父版本，被拒绝的试用版不传输，遇到平台无法证明的断链应报冲突。
+查询与提交 POST 相同的展示清单，含 projectId、deviceId、mapId、publicationId、publishSeq、parentId、assetRevision、mapName、scope、deleted 和 exportManifestId。scope 固定为 display。平台按项目、设备、地图、发布 ID 幂等核对，按父版本和序号验证更新，禁止以同 ID 覆盖不同内容。parentId 使用上次平台确认的发布编号。仅上传文件时使用上一个导出编号。被拒绝的试用版仅保留在本机，publishSeq 允许跳号。与本机直接父版本不同时，localParentId 保存本机直接父编号。恢复产生的新版本可携带 restoredFrom 指向恢复来源。可选字段参与 exportManifestId 计算和回执逐字段核对。平台无法证明父链时返回冲突，人工核对只重查回执，不强行覆盖。
 
 查询未找到仅返回 `{"found":false}`。命中或提交成功必须原样返回全部清单字段并附加 `"committed":true`。HTTP 409 或 `{"conflict":true}` 表示冲突。超时或无有效回执先重查。展示文件与业务地图分离，上传成功不能充当确认。
+
+版本路径沿用平台基址和 token 请求头。允许直接回执，也允许在明确成功的业务响应内使用 data、response、result 其中一项包装回执。success 和 successful 若存在必须为布尔真，code 若存在必须是平台成功码。查询未找到的 found 必须为布尔假。错误配置对应 configuration_error，文件上传成功对应 uploaded，清单逐字段核对一致才返回 confirmed。
+
+motion_locked 表示板端正在限制普通遥控和开盘，可能在没有采集遥测时单独出现。补扫段仍须独立验证段号、时限和定位质量。旧端可忽略此字符串，安全检查由板端执行。缺少此值不代表运动授权。
+
+#### 目录、历史和补扫的请求关联
+
+同步重试使用已有 expected_device、expected_project 和 expected_head，发布头须与 retry_publication_id 相同。三项都省略时兼容老客户端，仍校验本机发布头。历史与同步操作必须分开。history_before 是上一页最后一条本机版本的序号，下一页从更早一版开始。云端跳过被拒绝试用版不影响本机历史序号。
+
+补扫的 query 仅在地图会话、父发布编号、底图摘要、草稿与采集段均一致且原租约有效时续期。返回状态用于显示。仅用户显式 start、resume 或 recheck 后确认的新段可绑定摇杆。重复命令在状态已变时返回失败并提示刷新。
+
+#### 地图核验提示兼容
+
+沿用目录 asset_state=3 和 sync_state=grid_mismatch 表示作业栅格与发布资产不一致。APP 禁止从此地图直接进入作业或编辑。设备状态 expansion_reason 可单独出现 disc_unconfigured（无可信测速源）或 disc_wait（等待实测停稳）。这些字段只解释板端的限制，不能用作运动授权。定位样本编号在板端内部传递，不改变旧 APP 的帧结构。
+
+### 地图扩展与任务回执补充
+
+数据通道协商 map_capabilities 的 0x400 位。以下新写操作必须同时满足各自原有能力和控制通道要求。未协商时使用原有顺序复测、只读查询和 schema 1，不能静默丢弃用户选择的终点策略。
+
+- MapExpansionResponse.parts 按原采集顺序返回 segment_id、validation 和 reason。validation 可为 missing、recorded、failed、passed。blocked_reason 表示当前地图不允许补扫。指定段复测发送 recheck_part 和 recheck_segment_id，仍核对原图、发布号、会话、草稿号、修订及候选号。旧 recheck 保持原顺序。
+- TASK_CMD_RESOLVE_START 取值 5。使用与原启动一致的 task_id、confirmed_plan_id 和 start_operation_id。该操作不会触发运动。封存后的回执为 START_RECEIPT_INTERRUPTED、execution_outcome=retired、空 execution_id。RESULT_FAILED 表示未启动，客户端随后只读查询持久化结果。PENDING、超时和编号不匹配都不能当作封存成功。
+- TaskCommandResponse.execution_outcome 可为 completed、manual_stop、emergency_stop、localization_failure、failed、start_failed、interrupted 或 retired。运行中和旧板端可为空。FINISHED 表示执行已结束，具体结论以 outcome 为准。
+- TaskPlanSnapshot.schema_version=2 才可使用 TaskAreaSnapshot.return_to_entry，不能同时设置 exit。无此策略时继续使用版本 1。
+- 平台展示版本的非删除请求增加 fileSha256，键为实际上传的四个带前缀文件名，值为小写十六进制 SHA-256。map_info.json 内部只列其余三项，外部请求再绑定该 JSON 的实际字节，避免自引用。exportManifestId 仍标识原发布元数据。服务端应先校验实存文件再确认，不能简单回显请求。删除操作不携带文件。

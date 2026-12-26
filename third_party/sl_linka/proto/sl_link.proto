@@ -202,6 +202,7 @@ enum TaskCommandType {
   TASK_CMD_RESUME = 0x02;
   TASK_CMD_STOP = 0x03;
   TASK_CMD_QUERY_START = 0x04;
+  TASK_CMD_RESOLVE_START = 0x05; // Explicitly retire an unknown operation while parked.
 }
 
 enum MapEditOperation {
@@ -633,10 +634,24 @@ message TaskCommand {
   string start_operation_id = 4;
 }
 
+enum StartReceiptState {
+  START_RECEIPT_UNSPECIFIED = 0; // Legacy board or non-snapshot command.
+  START_RECEIPT_PENDING = 1;
+  START_RECEIPT_RUNNING = 2;
+  START_RECEIPT_FINISHED = 3;
+  START_RECEIPT_FAILED = 4;
+  START_RECEIPT_INTERRUPTED = 5;
+  START_RECEIPT_UNKNOWN = 6;
+}
+
 message TaskCommandResponse {
   ResultCode result = 1;
   string message = 2;
   string task_id = 3;
+  StartReceiptState start_state = 4;
+  string start_operation_id = 5;
+  string execution_id = 6;
+  string execution_outcome = 7;
 }
 
 // Empty optional fields query the current task's effective setpoints and limits.
@@ -695,6 +710,7 @@ message TaskAreaSnapshot {
   Pose2D entry = 3;
   Pose2D exit = 4;
   string template_id = 5;
+  bool return_to_entry = 6; // Snapshot schema 2 only.
 }
 message TaskPlanSnapshot {
   uint32 schema_version = 1;
@@ -1612,6 +1628,7 @@ message MapExpansionRequest {
   string candidate_id = 10;
   bool inherit_layers = 11;
   bool keep_crop = 12;
+  string recheck_segment_id = 13;
 }
 message MapExpansionResponse {
   string request_id = 1;
@@ -1627,6 +1644,13 @@ message MapExpansionResponse {
   bytes preview_png = 11;
   bool publishable = 12;
   uint32 added_cells = 13;
+  repeated ExpansionPart parts = 14;
+  string blocked_reason = 15;
+}
+message ExpansionPart {
+  string segment_id = 1;
+  string validation = 2; // missing, recorded, failed, passed
+  string reason = 3;
 }
 message MapDraftRequest {
   string request_id = 1;

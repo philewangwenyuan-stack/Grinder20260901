@@ -339,7 +339,10 @@ PB_BIND(sl_link_MapDraftBinding, sl_link_MapDraftBinding, AUTO)
 PB_BIND(sl_link_MapExpansionRequest, sl_link_MapExpansionRequest, AUTO)
 
 
-PB_BIND(sl_link_MapExpansionResponse, sl_link_MapExpansionResponse, AUTO)
+PB_BIND(sl_link_MapExpansionResponse, sl_link_MapExpansionResponse, 2)
+
+
+PB_BIND(sl_link_ExpansionPart, sl_link_ExpansionPart, AUTO)
 
 
 PB_BIND(sl_link_MapDraftRequest, sl_link_MapDraftRequest, AUTO)
@@ -355,6 +358,8 @@ PB_BIND(sl_link_LogArchiveEntry, sl_link_LogArchiveEntry, AUTO)
 
 
 PB_BIND(sl_link_LogArchiveResponse, sl_link_LogArchiveResponse, AUTO)
+
+
 
 
 

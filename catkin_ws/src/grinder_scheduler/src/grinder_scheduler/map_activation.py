@@ -26,18 +26,30 @@ def exclusive(name, request_type=None):
             pb = self.sl_link_server.pb
             request = getattr(pb, request_type or name + "Request").FromString(payload)
             if ((name == "SettingsWrite" and not request.HasField("process") and not request.HasField("chassis"))
-                    or (name == "TaskCommand" and request.command not in (pb.TASK_CMD_START, pb.TASK_CMD_RESUME))
+                    or (name == "TaskCommand" and request.command not in (pb.TASK_CMD_START, pb.TASK_CMD_RESUME, pb.TASK_CMD_RESOLVE_START))
                     or (name == "MapDraft" and request.operation == pb.MAP_DRAFT_QUERY)
                     or (name == "DrawingDraft" and request.operation == pb.DRAWING_CAPABILITIES)):
                 return method(self, payload, *args, **kwargs)
             acquired = lock.acquire(False)
             try:
                 trial = getattr(self, "_map_trial", None)
-                if acquired and not getattr(self, "_restore_pending", False) and (not trial or (name == "RadarRelocalization" and not trial.reason)) and not getattr(getattr(self, "_expansion", None), "occupied", False) and (
+                reason = ""
+                store = getattr(self, "_map_publications", None)
+                if acquired and store and store.enabled and name in (
+                        "MapEdit", "SettingsWrite", "DrawingDraft", "MapSave", "MapAlignment",
+                        "MapDelete", "MapSync", "MapDraft", "TaskConfig", "TaskCommand"):
+                    try:
+                        mid = (getattr(request,"process_map_id","") or getattr(request,"map_id","")
+                               or getattr(getattr(request,"binding",None),"map_id","")
+                               or self._current_map_id())
+                        store.require_writable(str(mid).strip())
+                    except (OSError, ValueError, TypeError, KeyError, RuntimeError, AttributeError) as exc:
+                        reason = str(exc) or "地图状态异常"
+                if acquired and not reason and not getattr(self, "_restore_pending", False) and (not trial or (name == "RadarRelocalization" and not trial.reason)) and not getattr(getattr(self, "_expansion", None), "occupied", False) and (
                         name == "TaskCommand" or not busy(self) or
                         (name == "SettingsWrite" and not request.HasField("process"))):
                     return method(self, payload, *args, **kwargs)
-                response = getattr(pb, name + "Response")(result=pb.RESULT_BUSY, message="设备忙，请稍后重试")
+                response = getattr(pb, name + "Response")(result=pb.RESULT_BUSY, message=reason or "设备忙，请稍后重试")
                 for field in ("request_id", "task_id", "map_id", "mode", "enabled", "map_kind", "operation"):
                     if hasattr(request, field) and hasattr(response, field):
                         setattr(response, field, getattr(request, field))
@@ -80,7 +92,7 @@ def activate(node, map_id, reason, expected="", operation="", session=0):
     validate_grid(os.path.join(bundle, "map.yaml"), os.path.join(bundle, "map.pgm"))
     revision = get_or_compute_map_asset_revision(bundle)
     publications = getattr(node,"_map_publications",None)
-    if publications and publications.enabled:
+    if publications:
         from .map_publications import verify_working_copy
         verify_working_copy(node, map_id, revision, record)
     if ((record.get("map_revision") and record["map_revision"] != revision) or
@@ -130,6 +142,9 @@ def activate(node, map_id, reason, expected="", operation="", session=0):
                 node._localization_status_at = 0.0
             if not same:
                 node._prepare_for_map_mode_switch(reason)
+                if getattr(node, "_map_trial", None):
+                    from .map_trial import require_stop
+                    require_stop(node)
                 started = node._super_lio_start_localization_proxy(map_id=map_id)
                 if not started.success:
                     raise RuntimeError(started.message or "定位启动失败")

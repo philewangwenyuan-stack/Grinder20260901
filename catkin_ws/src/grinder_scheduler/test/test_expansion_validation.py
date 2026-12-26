@@ -75,6 +75,33 @@ class Validation(unittest.TestCase):
             count = len(Cloud(self.base/(name+"_map.pcd")).rows)
             np.testing.assert_array_equal(extras[name][0], Cloud(self.out/preview).points[count:])
 
+    def test_same_parent_indexes_preserve_each_segment(self):
+        from grinder_scheduler.expansion_replay import ReplayBase
+        from grinder_scheduler.map_asset_revision import compute_map_asset_revision
+        self.record()
+        expected = {"loc": [], "plan": []}
+        run(self.base, self.capture, self.out, additions=expected)
+        parent = ReplayBase(self.base, compute_map_asset_revision(self.base))
+        actual = {"loc": [], "plan": []}
+        trees = [parent.index(k) for k in expected]
+        for i in range(2):
+            run(self.base, self.capture, self.out.parent/("shared%d" % i), additions=actual, parent=parent)
+            for k, tree in zip(expected, trees):
+                self.assertIs(tree, parent.index(k))
+                np.testing.assert_array_equal(expected[k][0], actual[k][i])
+        self.assertFalse((self.out.parent/"shared0"/"preview.pgm").exists())
+        with patch("super_lio_expansion.expansion_replay.compute_map_asset_revision",
+                   side_effect=AssertionError("rehashed shared parent")):
+            run(self.base, self.capture, self.out.parent/"shared2", additions=actual, parent=parent)
+        parent.revision = "stale"
+        with self.assertRaisesRegex(ValueError, "parent_changed"):
+            run(self.base, self.capture, self.out.parent/"stale", additions=actual, parent=parent)
+        parent.revision = self.session["map_revision"]
+        yaml_path = self.base/"map.yaml"
+        yaml_path.write_bytes(yaml_path.read_bytes().replace(b"0.1", b"0.2"))
+        with self.assertRaisesRegex(ValueError,"parent_changed"):
+            parent.check(self.base)
+
     def test_fixed_parent_and_revisit(self):
         self.record()
         report = run(self.base, self.capture, self.out,

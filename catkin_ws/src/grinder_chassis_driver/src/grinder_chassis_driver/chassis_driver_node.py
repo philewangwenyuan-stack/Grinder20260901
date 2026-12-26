@@ -76,6 +76,9 @@ class ChassisDriverNode:
         self._safe_write_confirmed = False
         self._reset_error = ""
         self._reset_service_lock = threading.Lock()
+        self._power_service_lock = threading.Lock()
+        self._task_epoch = 0
+        self._nav_target_epoch = None
         self.command = ChassisCommand()
         self.snapshot = RegisterSnapshot()
         self.actual_left_motor_speed = 0
@@ -365,10 +368,11 @@ class ChassisDriverNode:
         req_right = self._filter_manual_wheel_input(req_right, self._manual_last_right_input)
         req_left = self._apply_manual_speed_limit(req_left)
         req_right = self._apply_manual_speed_limit(req_right)
-        self._manual_last_left_input = int(req_left)
-        self._manual_last_right_input = int(req_right)
         mapped_left, mapped_right = self._apply_drive_direction(req_left, req_right)
         with self._command_guard():
+            self._manual_last_left_input = int(req_left)
+            self._manual_last_right_input = int(req_right)
+            self._nav_target_epoch = None
             self.command.left_wheel_speed = mapped_left
             self.command.right_wheel_speed = mapped_right
             self.last_command_time = rospy.Time.now()
@@ -466,16 +470,18 @@ class ChassisDriverNode:
     @motion_action()
     def _handle_cmd_vel(self, msg):
         self._motion.local.callback_arrival = time.monotonic()
-        # if not self.task_enable:
-        #     return
-        if not self.task_enable:
-            self._reset_cmd_vel_filter()
-            return
-        self._last_cmd_vel_recv_monotonic = time.monotonic()
+        with self._command_guard():
+            if not self.task_enable:
+                return
+            epoch = self._task_epoch
+            self._last_cmd_vel_recv_monotonic = time.monotonic()
         if not all(math.isfinite(float(value)) for value in (msg.linear.x, msg.angular.z)):
             rospy.logwarn_throttle(2.0, "Non-finite cmd_vel rejected; stopping wheels")
-            self._reset_cmd_vel_filter()
             with self._command_guard():
+                if not self.task_enable or epoch != self._task_epoch:
+                    return
+                self._reset_cmd_vel_filter()
+                self._nav_target_epoch = None
                 self.command.left_wheel_speed = self.command.right_wheel_speed = 0
                 self.last_command_time = rospy.Time.now()
                 self._last_wheel_command_manual = False
@@ -513,7 +519,10 @@ class ChassisDriverNode:
         if abs(angular) < max(0.0, self.cmd_vel_deadband_angular):
             angular = 0.0
 
-        linear, angular = self._apply_cmd_vel_filter(linear, angular)
+        with self._command_guard():
+            if not self.task_enable or epoch != self._task_epoch:
+                return
+            linear, angular = self._apply_cmd_vel_filter(linear, angular)
 
         left_mps = linear - angular * (self.cmd_vel_wheel_track_m * 0.5)
         #=================================================================================================================
@@ -529,6 +538,9 @@ class ChassisDriverNode:
         right_cmd = int(round(right_rpm))
         mapped_left, mapped_right = self._apply_drive_direction_cmd_vel(left_cmd, right_cmd)
         with self._command_guard():
+            if not self.task_enable or epoch != self._task_epoch:
+                return
+            self._nav_target_epoch = epoch
             self.command.left_wheel_speed = mapped_left
             self.command.right_wheel_speed = mapped_right
             self.last_command_time = rospy.Time.now()
@@ -538,24 +550,27 @@ class ChassisDriverNode:
 
     @motion_action()
     def _handle_task_enable_cmd(self, msg):
+        # Invalidate only navigation. Manual takeover and disc stop have their
+        # own delivery scopes and must not be cancelled by an ordinary pause.
         with self._command_guard():
-            was_enabled = bool(self.task_enable)
+            was_enabled = self.task_enable
             self.task_enable = bool(msg.data)
             if self.task_enable:
                 self._last_wheel_command_manual = False
-        if not self.task_enable:
-            self._reset_cmd_vel_filter()
-            self._last_cmd_vel_recv_monotonic = 0.0
-            with self._command_guard():
-                already_stopped = self.command.left_wheel_speed == 0 and self.command.right_wheel_speed == 0
-                self.command.left_wheel_speed = 0
-                self.command.right_wheel_speed = 0
+            else:
+                self._task_epoch += 1
+                self._nav_target_epoch = None
+                self._reset_cmd_vel_filter()
+                self._last_cmd_vel_recv_monotonic = 0.0
+                self.command.left_wheel_speed = self.command.right_wheel_speed = 0
                 self.last_command_time = rospy.Time.now()
-            if was_enabled and not already_stopped and self.enabled:
-                try:
-                    self._write_all_outputs(force=True)
-                except ModbusTransportError as exc:
-                    self._handle_transport_error(exc)
+        if was_enabled and not msg.data:
+            # A previous transaction may still be on the wire even when the
+            # cached target was already zero. Follow it with a forced zero.
+            try:
+                self._submit_output("motion", force=True, stop_wheels=True)
+            except ModbusTransportError as exc:
+                self._handle_transport_error(exc)
         rospy.loginfo("chassis task_enable updated: %s", str(self.task_enable))
 
     def _handle_emergency_stop_cmd(self, msg):
@@ -653,22 +668,26 @@ class ChassisDriverNode:
             self._write_single_output(REGISTER_LIGHT, self.command.light, signed=False)
 
     def _handle_enable_service(self, request):
-        if not request.enable:
-            self.enabled = False
+        with self._power_service_lock:
+            with self._motion.lock, self._lock:
+                if request.enable and self._motion.latched:
+                    return EnableChassisResponse(success=False, message="emergency latched")
+                self.enabled = False
+                generation = self._motion.generation + 1
+            # Both transitions invalidate older callbacks and force a zero
+            # block. Do not hold the motion lock during Modbus I/O.
             ok = self._issue_safe_stop()
-            return EnableChassisResponse(success=ok, message="disabled; safe write confirmed={}".format(ok))
-        return self._enable_outputs()
-
-    @motion_action(cancel_result=EnableChassisResponse(success=False, message="enable cancelled by emergency/stop"))
-    def _enable_outputs(self):
-        try:
-            with self._command_guard():
+            if not request.enable:
+                return EnableChassisResponse(success=ok, message="disabled; safe write confirmed={}".format(ok))
+            with self._motion.lock, self._lock:
+                if (not ok or self._motion.latched or generation != self._motion.generation
+                        or not self._outputs_ready or not self._safe_write_confirmed):
+                    return EnableChassisResponse(success=False, message="enable cancelled or safe stop unconfirmed")
+                # Also discard callbacks received while awaiting the zero ACK.
+                self._motion.invalidate()
                 self.enabled = True
                 self.last_command_time = rospy.Time.now()
-            ok = self._write_all_outputs(force=True)
-            return EnableChassisResponse(success=ok, message="enabled with safe targets")
-        except (MotionCancelled, ModbusTransportError) as exc:
-            return EnableChassisResponse(success=False, message=str(exc))
+            return EnableChassisResponse(success=True, message="enabled with safe targets")
 
     def _handle_clear_fault_service(self, _request):
         return ClearFaultResponse(
@@ -682,13 +701,15 @@ class ChassisDriverNode:
             if not self._outputs_ready:
                 raise MotionCancelled("safe output synchronization pending")
             with self._lock:
+                if not self.enabled:
+                    raise MotionCancelled("chassis disabled")
                 yield
 
     def _invalidate_output_cache(self):
         self._last_written_block = None
         self._last_written_registers.clear()
 
-    def _submit_output(self, kind, address=None, value=None, signed=False, force=False, safe=False):
+    def _submit_output(self, kind, address=None, value=None, signed=False, force=False, safe=False, stop_wheels=False):
         # This is the only output path. Re-check after acquiring the bus gate;
         # a callback prepared before emergency/timeout cannot replay afterwards.
         with self._io_lock:
@@ -699,9 +720,14 @@ class ChassisDriverNode:
                         raise MotionCancelled("safe output synchronization pending")
                 generation = self._motion.generation
                 with self._lock:
+                    if not self.enabled and kind == "single":
+                        raise MotionCancelled("chassis disabled")
+                    stale_nav = self._nav_target_epoch is not None and (
+                        not self.task_enable or self._nav_target_epoch != self._task_epoch)
                     if kind == "motion":
-                        left = self.command.left_wheel_speed if self.enabled else 0
-                        right = self.command.right_wheel_speed if self.enabled else 0
+                        allow = self.enabled and not stale_nav and not stop_wheels
+                        left = self.command.left_wheel_speed if allow else 0
+                        right = self.command.right_wheel_speed if allow else 0
                         # A released joystick is a stop, even with ramp limiting
                         # enabled. One zero command must not leave residual RPM.
                         block = ([0, 0] if left == 0 and right == 0 else
@@ -716,6 +742,8 @@ class ChassisDriverNode:
                             return True
                     else:
                         block = self.command.as_register_block()
+                        if stale_nav:
+                            block[:2] = [0, 0]
                         if safe or not self.enabled:
                             block[:4] = [0, 0, 0, DISC_ENABLE_OFF]
                         address = READ_BLOCK_START
@@ -801,8 +829,11 @@ class ChassisDriverNode:
         writer = getattr(self.transport, "_raw_log_writer", None)
         if writer is not None:
             writer.append("DISC_RESET source={} target_rpm=0 enable=off".format(sys._getframe(1).f_code.co_name))
-        self._motion.invalidate()
-        with self._lock:
+        with self._motion.lock, self._lock:
+            self._motion.invalidate()
+            self._nav_target_epoch = None
+            self._task_epoch += 1
+            self._last_wheel_command_manual = False
             self._safe_write_confirmed = False
             self.command.left_wheel_speed = 0
             self.command.right_wheel_speed = 0
@@ -886,6 +917,9 @@ class ChassisDriverNode:
             self._next_diagnostics_monotonic = now_monotonic + diagnostics_interval
 
         status_fresh = False
+        # Conservative acquisition time. A delayed or repeated publication must
+        # not refresh the age of the disc-speed and drive-enable registers.
+        status_stamp = rospy.Time.now() if status_due else None
         read_started = time.monotonic()
         try:
             status_registers = None
@@ -940,6 +974,7 @@ class ChassisDriverNode:
                 if status_registers is not None:
                     self.snapshot = RegisterSnapshot.from_status_registers(status_registers, motor_fault_registers)
                     self._last_status_read_monotonic = read_started
+                    self._status_feedback_stamp = status_stamp
                     status_fresh = True
                 self.actual_left_motor_speed = int(actual_speed_registers[0])
                 self.actual_right_motor_speed = int(actual_speed_registers[1])
@@ -1004,6 +1039,7 @@ class ChassisDriverNode:
             actual_right_motor_speed = self.actual_right_motor_speed
             actual_speed_valid = self.actual_speed_valid
             feedback_stamp = self._actual_feedback_stamp
+            status_stamp = getattr(self, "_status_feedback_stamp", None)
             enabled = self.enabled
             last_error = self.last_error
             consecutive_failures = self.consecutive_failures
@@ -1024,8 +1060,8 @@ class ChassisDriverNode:
 
         if publish_status:
             status_msg = ChassisStatus()
-            status_msg.header.stamp = now
-            status_msg.connected = connected and status_fresh
+            status_msg.header.stamp = status_stamp if status_stamp is not None else now
+            status_msg.connected = connected and status_fresh and status_stamp is not None
             status_msg.enabled = enabled
             status_msg.work_mode = snapshot.work_mode
             status_msg.disc_speed_target = command.disc_speed

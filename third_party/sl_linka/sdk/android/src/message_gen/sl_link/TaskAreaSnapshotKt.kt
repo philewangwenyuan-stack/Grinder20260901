@@ -136,6 +136,31 @@ public object TaskAreaSnapshotKt {
     public fun clearTemplateId() {
       _builder.clearTemplateId()
     }
+
+    /**
+     * <pre>
+     * Snapshot schema 2 only.
+     * </pre>
+     *
+     * <code>bool return_to_entry = 6;</code>
+     */
+    public var returnToEntry: kotlin.Boolean
+      @JvmName("getReturnToEntry")
+      get() = _builder.getReturnToEntry()
+      @JvmName("setReturnToEntry")
+      set(value) {
+        _builder.setReturnToEntry(value)
+      }
+    /**
+     * ```
+     * Snapshot schema 2 only.
+     * ```
+     *
+     * `bool return_to_entry = 6;`
+     */
+    public fun clearReturnToEntry() {
+      _builder.clearReturnToEntry()
+    }
   }
 }
 public inline fun sl_link.SlLink.TaskAreaSnapshot.copy(block: `sl_link`.TaskAreaSnapshotKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.TaskAreaSnapshot =

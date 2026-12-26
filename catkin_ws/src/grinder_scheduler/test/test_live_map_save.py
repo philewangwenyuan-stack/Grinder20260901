@@ -351,6 +351,35 @@ class LiveMapSaveTest(unittest.TestCase):
             with open(local, "rb") as handle:
                 self.assertEqual(b'{"assetRevision":"original"}', handle.read())
 
+    def test_catalog_retry_bound_to_project_device_and_head(self):
+        with tempfile.TemporaryDirectory() as root:
+            node = _node(root)
+            node.sl_link_server = SimpleNamespace(pb=pb)
+            node._map_catalog_include_thumbnails = False
+            node._map_catalog_max_items = 200
+            node._map_catalog_max_thumbnail_b64_total = 0
+            store = scheduler_module.MapPublicationStore(root, "project", "dev", True)
+            store.retry = mock.Mock()
+            node._map_publications = store
+            node._drawing_catalog_status = lambda response: None
+            node._iter_recorded_maps = lambda **kwargs: []
+            req = pb.MapCatalogRequest(map_contract_version=1, retry_map_id="m",
+                retry_publication_id="pid", expected_device="dev", expected_project="project", expected_head="pid")
+            def call():
+                data, _, _ = node.handle_map_catalog_request(req.SerializeToString(), paged=True)
+                return pb.MapCatalogResponse.FromString(data)
+            for field in ("expected_project", "expected_device", "expected_head"):
+                saved = getattr(req, field)
+                setattr(req, field, "other")
+                self.assertEqual(pb.RESULT_FAILED, call().result)
+                store.retry.assert_not_called()
+                setattr(req, field, saved)
+            self.assertEqual(pb.RESULT_SUCCESS, call().result)
+            store.retry.assert_called_once_with("m", "pid")
+            req.expected_project = req.expected_device = req.expected_head = ""
+            self.assertEqual(pb.RESULT_SUCCESS, call().result)
+            self.assertEqual(2, store.retry.call_count)
+
     def test_catalog_roundtrip_preserves_legacy_registry(self):
         with tempfile.TemporaryDirectory() as root:
             node = _node(root)

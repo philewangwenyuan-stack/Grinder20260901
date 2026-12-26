@@ -1,6 +1,7 @@
 """Read-only legacy catalog and opt-in local publication boundary (Linux)."""
-import hashlib
 from functools import lru_cache
+from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,36 +12,12 @@ import time
 import threading
 
 from grinder_scheduler.map_asset_revision import ASSET_FILES, compute_map_asset_revision, get_or_compute_map_asset_revision
+from grinder_scheduler.expansion_bridge import contract
 
-
-def _canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-
-
-def _digest(value):
-    return hashlib.sha256(_canonical(value)).hexdigest()
-
-
-def _sync(directory):
-    fd = os.open(str(directory), os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def _atomic_json(path, value):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
-        tmp = Path(handle.name)
-        try:
-            handle.write(_canonical(value))
-            handle.flush()
-            os.fsync(handle.fileno())
-            handle.close()
-            os.replace(tmp, path)
-            _sync(path.parent)
-        finally:
-            tmp.unlink(missing_ok=True)
+_canonical = contract._canonical
+_digest = contract._digest
+_sync = contract._sync
+_atomic_json = contract._atomic_json
 
 
 class MapPublicationStore:
@@ -50,7 +27,26 @@ class MapPublicationStore:
         self.device = str(device_id or "").strip()
         self.enabled = enabled
         self.sync_enabled = False
+        self.sync_configuration_error = False
         self.sync_lock = threading.RLock()
+        self.recovery_block = ""
+
+    def check_recovery_identity(self):
+        """Working bundles are shared by all identities. Check before any recovery writes."""
+        paths = (path for name in ("restore.json", "installed.json", "unpublished.json")
+                 for path in self.root.glob("*/" + name))
+        for path in paths:
+            data = json.loads(path.read_bytes())
+            if path.name == "installed.json":
+                if data.get("verified") is True and not (data.get("trial") and not data.get("accepted")):
+                    continue
+                mid = data["map"]
+            else:
+                mid = data["mapId"]
+            if (not self.enabled or path.parent != self._directory(mid) or
+                    (path.name == "restore.json" and any(data.get(k) != v for k,v in self._identity(mid).items()))):
+                self.recovery_block = "未完成的地图事务与当前设备或项目身份不一致，请恢复原配置后重启"
+                raise RuntimeError(self.recovery_block)
 
     def _identity(self, map_id):
         return dict(projectId=self.project, deviceId=self.device, mapId=map_id)
@@ -71,12 +67,30 @@ class MapPublicationStore:
             raise ValueError("invalid publication index")
         return data
 
+    def require_writable(self, mid):
+        """Check durable state before touching registry, layers, or the working bundle."""
+        if self.recovery_block:
+            raise ValueError(self.recovery_block)
+        if not self.enabled or not mid:
+            return
+        folder = self._directory(mid)
+        if (folder/"restore.json").exists():
+            raise ValueError("地图装载或恢复中，请等待完成")
+        marker = folder/"installed.json"
+        if marker.exists():
+            state = self.installation(mid, self._index(mid)["head"])
+            if state.get("trial") and not state.get("accepted"):
+                raise ValueError("新图尚未完成定位核验，请先使用该地图")
+        head = self._index(mid)["head"]
+        if head and head.get("trialOperation") and not accepted_trial(self,mid,head):
+            raise ValueError("新图核验凭据缺失，禁止修改")
+
     def lookup(self, map_id, operation_id):
         return self._index(map_id)["operations"].get(operation_id)
 
     def commit(self, map_id, bundle, *, operation_id, expected_seq, asset_revision,
                name, planning_revision, template_revision, drawing_layer_version,
-               layers=None, deleted=False, restored_from="", save_receipt=None, created_at=None, trial=False):
+               layers=None, deleted=False, restored_from="", save_receipt=None, created_at=None, trial=False, raw_revision="", audit=None):
         """Expose a complete snapshot only by replacing the publication index."""
         if not self.enabled:
             raise PermissionError("publication writes disabled")
@@ -93,6 +107,8 @@ class MapPublicationStore:
         content = dict(self._identity(map_id), name=name, assetRevision=asset_revision,
                        planningRevision=planning_revision, templateRevision=template_revision,
                        drawingLayerVersion=drawing_layer_version)
+        if raw_revision:
+            content["rawGridRevision"] = raw_revision
         if layers is not None:
             content.update(layerHash=_digest(layers), deleted=bool(deleted))
         request = _digest([expected_seq, content, restored_from]) if restored_from else _digest([expected_seq, content])
@@ -110,6 +126,13 @@ class MapPublicationStore:
                 raise ValueError("stale publication")
             if compute_map_asset_revision(bundle) != asset_revision:
                 raise ValueError("asset revision mismatch")
+            if raw_revision and grid_revision(Path(bundle)/"map.yaml", Path(bundle)/"map.pgm") != raw_revision:
+                raise GridMismatch("发布底图与资产不一致")
+            if restored_from:
+                source = self.resolve(map_id, restored_from, verify_assets=False)[0]
+                if (not restorable(self, map_id, source) or source["assetRevision"] != asset_revision
+                        or source["layerHash"] != content.get("layerHash")):
+                    raise ValueError("restore source rejected, unverified or changed")
             if restored_from or head.get("contentHash") != _digest(content):
                 assets = directory / asset_revision
                 if not assets.exists():
@@ -129,6 +152,11 @@ class MapPublicationStore:
                             contentHash=_digest(content), parentId=head.get("publicationId", ""))
                 if trial:
                     head["trialOperation"] = operation_id
+                    if audit is not None:
+                        evidence = dict(audit, publicationId=head["publicationId"], parentId=head["parentId"],
+                                        operation=operation_id, asset=asset_revision, createdAt=int(time.time()))
+                        head["auditHash"] = _digest(evidence)
+                        _atomic_json(directory/(head["publicationId"]+".audit.json"), evidence)
                 if layers is not None:
                     _atomic_json(directory / (head["publicationId"] + ".layers.json"), layers)
                     head.update(schemaVersion=2, createdAt=int(created_at or time.time()), restoredFrom=restored_from,
@@ -140,7 +168,54 @@ class MapPublicationStore:
                 result["save"] = save_receipt
             index["operations"][operation_id] = result
             _atomic_json(directory / "index.json", index)
+            marker = directory / "installed.json"
+            # Older rollback clients cleared the trial with this exact sentinel.
+            # Only a restore with an independently verified source can replace it.
+            if restored_from and marker.is_file() and json.loads(marker.read_bytes()) == {"trial": False}:
+                _atomic_json(marker, dict(map=map_id, asset=asset_revision, operation=operation_id,
+                                          previous=head["parentId"], verified=False, trial=False,
+                                          rollback=operation_id.startswith("auto-rollback-")))
+            self.installation(map_id, head, persist=True)
             return result
+
+    def installation(self, mid, head, persist=False):
+        """A crash between index and marker writes is repaired from the operation journal."""
+        path = self._directory(mid)/"installed.json"
+        if not path.is_file():
+            return None
+        state = json.loads(path.read_bytes())
+        if state.get("map") != mid:
+            raise ValueError("安装记录地图不一致")
+        op = state["operation"]
+        receipt = self.lookup(mid, op)
+        if not receipt or not head:
+            raise ValueError("缺少安装操作凭据")
+        pid = receipt["publicationId"]
+        if state.get("publicationId", pid) != pid:
+            raise ValueError("安装记录与操作不一致")
+        if pid != head["publicationId"]:
+            # Only supersede a proven ancestor. Never clear a pending trial.
+            previous = self.resolve(mid, pid, verify_assets=False)[0]
+            if (previous["assetRevision"] != state["asset"] or not restorable(self, mid, previous)
+                    or (state.get("trial") and not state.get("accepted"))):
+                raise ValueError("旧安装尚未核验")
+            if head.get("trialOperation"):
+                raise ValueError("新图安装凭据不一致")
+            same_asset = state["asset"] == head["assetRevision"]
+            # Require fresh localization and navigation for a replacement asset.
+            current = next((key for key,value in self._index(mid)["operations"].items()
+                            if value["publicationId"] == head["publicationId"]), None)
+            if not current:
+                raise ValueError("当前版本缺少操作记录")
+            state = dict(map=mid, asset=head["assetRevision"], operation=current, verified=same_asset and state.get("verified") is True,
+                         previous=pid, trial=False, rollback=False)
+            pid = head["publicationId"]
+        if head["assetRevision"] != state["asset"]:
+            raise ValueError("装载资产与当前版本不一致")
+        state["publicationId"] = pid
+        if persist:
+            _atomic_json(path,state)
+        return state
 
     def describe(self, response, find_record, node=None):
         response.map_contract_version = 1
@@ -164,6 +239,10 @@ class MapPublicationStore:
                 if self.enabled and node is not None:
                     try:
                         verify_working_copy(node, item.map_id, item.map_revision, record, head)
+                    except GridMismatch:
+                        item.asset_state = 3
+                        item.sync_state = "grid_mismatch"
+                        continue
                     except (ValueError, OSError, RuntimeError, KeyError, TypeError):
                         item.asset_state = 3
                         intent = self._directory(item.map_id)/"restore.json"
@@ -193,7 +272,7 @@ class MapPublicationStore:
                     item.cloud_publication_id = status.get("ackId","")
                 marker = self._directory(item.map_id)/"installed.json"
                 if marker.is_file():
-                    installed = json.loads(marker.read_bytes())
+                    installed = self.installation(item.map_id, head)
                     if installed.get("trial") and not installed.get("accepted"):
                         item.sync_state = "rollback_pending" if installed.get("failure") else "trial"
                     elif installed.get("rollback") and not installed.get("verified"):
@@ -244,19 +323,31 @@ class MapPublicationStore:
             raise ValueError("invalid asset revision")
         assets = directory / revision
         # Freeze verifies the immutable parent in the worker before and after replay.
-        if _digest(layers) != head["layerHash"] or (verify_assets and
-                compute_map_asset_revision(assets) != head["assetRevision"]):
+        if _digest(layers) != head["layerHash"] or (verify_assets and (
+                compute_map_asset_revision(assets) != head["assetRevision"] or
+                ("rawGridRevision" in head and grid_revision(assets/"map.yaml", assets/"map.pgm")
+                 != head["rawGridRevision"]))):
             raise ValueError("damaged publication")
+        if head.get("auditHash"):
+            evidence = json.loads((directory/(publication_id+".audit.json")).read_bytes())
+            if (_digest(evidence) != head["auditHash"] or evidence["publicationId"] != publication_id
+                    or evidence["operation"] != head.get("trialOperation")
+                    or evidence["asset"] != revision or evidence["parentId"] != head["parentId"]):
+                raise ValueError("续建验收记录不一致")
         return head, assets, layers
 
     def restore(self, map_id, publication_id, operation_id, expected_seq, delete=False):
+        self.require_writable(map_id)
         head, assets, layers = self.resolve(map_id, publication_id)
-        if head["deleted"] or (delete and head["publishSeq"] != expected_seq):
+        if (not restorable(self, map_id, head)
+                or not restorable(self, map_id, self._index(map_id)["head"])
+                or (delete and head["publishSeq"] != expected_seq)):
             raise ValueError("invalid restore source")
         return self.commit(map_id, assets, operation_id=operation_id, expected_seq=expected_seq,
             asset_revision=head["assetRevision"], name=head["name"], layers=layers,
             planning_revision=head["planningRevision"], template_revision=head["templateRevision"],
-            drawing_layer_version=head["drawingLayerVersion"], deleted=delete, restored_from=publication_id)
+            drawing_layer_version=head["drawingLayerVersion"], deleted=delete, restored_from=publication_id,
+            raw_revision=head.get("rawGridRevision",""))
 
     def _receipt(self, map_id):
         try:
@@ -270,22 +361,40 @@ class MapPublicationStore:
             return dict(state="unbound")
         if not self.sync_enabled:
             return dict(result,state="local")
+        if self.sync_configuration_error:
+            return dict(result, state="configuration_error")
         if result.get("state") == "conflict":
             return result
         if result.get("id") != head["publicationId"] and result.get("state") not in ("retry","uploading"):
             return dict(result,state="queued",stage="",attempts=0,next=0)
+        if result.get("state") == "confirmed" and (
+                result.get("ackId") != head["publicationId"] or type(result.get("ackSeq")) is not int
+                or result.get("ackSeq") != head["publishSeq"]):
+            return dict(result, state="conflict")
+        if result.get("state") == "confirmed" and not result.get("verifiedExport"):
+            return dict(result, state="uploaded")
         return result
 
     def retry(self, map_id, publication_id):
         with self.sync_lock:
             head = self._index(map_id)["head"]
-            if not head or head["publicationId"] != publication_id or self.status(map_id,head)["state"] != "retry":
+            status = self.status(map_id, head)["state"] if head else None
+            if status not in ("retry", "conflict") or head["publicationId"] != publication_id:
                 raise ValueError("版本已变化或当前状态不可重试")
-            _atomic_json(self._directory(map_id)/"transfer.json",dict(self._receipt(map_id),next=0))
+            receipt = self._receipt(map_id)
+            if status == "conflict":
+                if receipt.get("state") == "confirmed":
+                    # Re-query the current export, never re-upload on a damaged receipt.
+                    receipt["authorityDone"] = head["publishSeq"] - 1
+                    receipt.pop("ackId", None)
+                    receipt.pop("ackSeq", None)
+                # An explicit reconciliation must query before any further upload.
+                receipt.update(state="retry", reconcile=True)
+            _atomic_json(self._directory(map_id)/"transfer.json",dict(receipt,next=0))
 
     def pump(self, transport, authority=None):
         """One operation per map per pass. A missing receipt means replay from the manifest."""
-        if not self.sync_enabled or not self.project or not self.root.exists():
+        if not self.sync_enabled or self.sync_configuration_error or not self.project or not self.root.exists():
             return
         for path in self.root.glob("*/index.json"):
             try:
@@ -303,6 +412,8 @@ class MapPublicationStore:
         with self.sync_lock:
             progress = self._receipt(mid)
             if progress.get("state") == "conflict" or progress.get("next",0)>time.time():
+                return
+            if progress.get("reconcile") and not authority:
                 return
             head = self._index(mid)["head"]
             # A later authority must reconcile previous file-only deliveries in order.
@@ -334,20 +445,44 @@ class MapPublicationStore:
                 return
             if progress.get("id") != pid:
                 progress.update(id=pid,attempts=0,files={})
-            progress.update(state="uploading",stage="verify",next=0,attempts=progress["attempts"]+1)
+            progress.update(state="uploading",stage="verify",next=0,attempts=progress.get("attempts", 0)+1)
             _atomic_json(receipt,progress)
         try:
             _,assets,_ = self.resolve(mid,pid)
             progress["stage"] = "project"
             if transport.get_project_id() != self.project:
                 raise ValueError("project mismatch")
+            # The local chain includes rejected trials. The platform only sees
+            # the last confirmed predecessor (or the last file-only export).
+            parent = progress.get("ackId" if authority else "exportId")
+            if parent is None:
+                # Migrate old receipts without assuming a skipped version was delivered.
+                parent = next((prior["publicationId"] for prior in self.history(mid)
+                               if prior["publishSeq"] < h["publishSeq"] and prior.get("syncIntent")
+                               and not (folder/(prior["publicationId"]+".rejected.json")).exists()), "")
             export = dict(self._identity(mid),publicationId=pid,publishSeq=h["publishSeq"],
-                          parentId=h["parentId"],assetRevision=h["assetRevision"],mapName=h["name"],
+                          parentId=parent,assetRevision=h["assetRevision"],mapName=h["name"],
                           scope="display",deleted=h["deleted"])
+            if parent != h["parentId"]:
+                export["localParentId"] = h["parentId"]
+            if h.get("restoredFrom") and not h["deleted"]:
+                export["restoredFrom"] = h["restoredFrom"]
             export["exportManifestId"] = _digest(export)
+            if not h["deleted"]:
+                from grinder_scheduler.display_export import prepare_export
+                job = dict(map_id=mid, map_name=h["name"], local_map_dir=str(assets),
+                           export_json=json.dumps(export), publication=export)
+                names, data, manifest = job["prepared"] = prepare_export(job)
+                hashes = manifest["sha256"].copy()
+                hashes[names["map_info.json"]] = hashlib.sha256(data["map_info.json"]).hexdigest()
+                export["fileSha256"] = hashes
             progress["stage"] = "query"
-            ack = authority.query(export) if authority else None
+            ack = authority.query(deepcopy(export)) if authority else None
             if ack is None:
+                if progress.get("reconcile"):
+                    progress.update(state="conflict", stage="query")
+                    _atomic_json(receipt,progress)
+                    return
                 if not h["deleted"]:
                     progress["stage"] = "files"
                     def checkpoint(filename, signature, completed=False):
@@ -358,11 +493,11 @@ class MapPublicationStore:
                         _atomic_json(receipt,progress)
                         return files.get(filename) == signature
 
-                    transport._upload_map(dict(map_id=mid,map_name=h["name"],local_map_dir=str(assets),
-                        export_json=json.dumps(export),publication=export,checkpoint=checkpoint))
+                    transport._upload_map(dict(job, checkpoint=checkpoint))
+                    self.resolve(mid, pid)
                 if authority:
                     progress["stage"] = "commit"
-                    ack = authority.commit(export)
+                    ack = authority.commit(deepcopy(export))
             if authority:
                 if not ack:
                     raise RuntimeError("missing receipt")
@@ -371,10 +506,14 @@ class MapPublicationStore:
                     progress.update(state="conflict")
                     _atomic_json(receipt,progress)
                     return
+                progress["verifiedExport"] = _digest(export)
                 progress.update(ackId=pid,ackSeq=h["publishSeq"],authorityDone=h["publishSeq"],state="confirmed")
             else:
                 progress["state"] = "local_delete" if h["deleted"] else "uploaded"
-            progress.update(done=max(progress.get("done",0),h["publishSeq"]),stage="",next=0)
+            progress.pop("reconcile",None)
+            if h["publishSeq"] >= progress.get("done",0):
+                progress.update(done=h["publishSeq"], exportId=pid)
+            progress.update(stage="",next=0)
         except Exception:
             progress.update(state="retry",next=int(time.time())+min(3600,5*2**min(progress["attempts"],10)))
         _atomic_json(receipt,progress)
@@ -426,16 +565,86 @@ def snapshot_layers(node, map_id, record, include_overlay=True):
     return layers
 
 
+def restorable(store, mid, h):
+    return bool(h and h.get("layerHash") and not h["deleted"] and
+            not (store._directory(mid)/(h["publicationId"]+".rejected.json")).exists() and
+            (not h.get("trialOperation") or accepted_trial(store, mid, h)))
+
+
 def accepted_trial(store, mid, head):
     proof = store._directory(mid)/(head["publicationId"]+".accepted.json")
     if not proof.is_file():
         return False
     verified = json.loads(proof.read_bytes())
-    return (verified.get("asset") == head["assetRevision"] and verified.get("map") == mid
+    return (verified.get("publicationId", head["publicationId"]) == head["publicationId"]
+            and verified.get("asset") == head["assetRevision"] and verified.get("map") == mid
             and verified.get("operation") == head["trialOperation"] and verified.get("accepted") is True)
 
 
-def verify_working_copy(node, map_id, revision, record=None, head=None):
+def expansion_block(alignment):
+    # Display angles and initial heading metadata do not rotate the stored
+    # raster. Non-zero physical grid yaw remains unsupported by MapService.
+    import math
+    for key, value in alignment.items():
+        if value is None or ("yaw" not in key and not key.endswith("_deg")):
+            continue
+        if not math.isfinite(float(value)):
+            return "地图角度无效，请先复核方向"
+        if key not in ("app_rotation_deg", "rotation_alignment_delta_deg", "alignment_yaw",
+                       "alignment_yaw_deg", "raw_grid_alignment_yaw") and abs(float(value)) > 1e-8:
+            return "地图包含未识别的坐标变换，请先复核原图"
+    return ""
+
+
+class GridMismatch(ValueError):
+    pass
+
+
+@lru_cache(maxsize=24)
+def _grid_digest(yaml_path, pgm_path, signature):
+    from .map_grid_utils import SavedMapCache, occupancy_revision, read_grid_yaml
+    cache = SavedMapCache()
+    raster = cache.load("", yaml_path, pgm_path, read_grid_yaml)
+    if raster.signature != signature:
+        raise GridMismatch("作业底图引用不一致或正在更改")
+    return occupancy_revision(cache.grid(raster), raster.resolution, raster.origin_x, raster.origin_y)
+
+
+def grid_revision(yaml_path, pgm_path):
+    from .map_grid_utils import file_signature
+    paths = str(yaml_path), str(pgm_path)
+    sig = tuple(map(file_signature, paths))
+    digest = _grid_digest(*paths, sig)
+    if sig != tuple(map(file_signature, paths)):
+        raise GridMismatch("作业底图正在更改")
+    return digest
+
+
+def verify_raw_grid(node, mid, record, head=None, service=None):
+    directory = Path(node._map_state_dir(mid))/"raw_grid"
+    if hasattr(node, "_saved_raw_grid_paths_for_map"):
+        paths = node._saved_raw_grid_paths_for_map(mid)
+    elif directory.exists() or record.get("raw_grid_yaml_path"):
+        paths = (record.get("raw_grid_yaml_path") or directory/"map.yaml",
+                 record.get("raw_grid_image_path") or directory/"map.pgm")
+    else:
+        # Asset-only inventory tools have no runtime grid.
+        if head and head.get("rawGridRevision"):
+            raise GridMismatch("缺少作业底图")
+        return ""
+    try:
+        base = Path(record["bundle_dir"])
+        expected = grid_revision(base/"map.yaml", base/"map.pgm")
+        if (grid_revision(*paths) != expected or
+                (head and head.get("rawGridRevision",expected) != expected) or
+                (service is not None and service.raw_grid_revision() != expected)):
+            raise GridMismatch("作业底图与发布资产不一致，请恢复底图或复核旧图坐标")
+        return expected
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise GridMismatch("作业底图缺失或与发布资产不一致，请恢复底图并复核坐标") from exc
+
+
+def verify_working_copy(node, map_id, revision, record=None, head=None, *, service=None):
     """Shared gate for catalog, activation, preview and dispatch. No writes."""
     record = record or node._find_recorded_map_by_id(map_id) or {}
     bundle = record.get("bundle_dir")
@@ -444,9 +653,14 @@ def verify_working_copy(node, map_id, revision, record=None, head=None):
     if record.get("map_revision") and record["map_revision"] != revision:
         raise ValueError("地图登记版本与资产不一致")
     store = getattr(node, "_map_publications", None)
+    if store and store.recovery_block:
+        raise ValueError(store.recovery_block)
     if not store or not store.enabled:
+        if store and hasattr(node, "_saved_raw_grid_paths_for_map"):
+            verify_raw_grid(node, map_id, record, service=service)
         return None
     head = head or store._index(map_id)["head"]
+    verify_raw_grid(node, map_id, record, head, service)
     directory = store._directory(map_id)
     if (directory/"restore.json").exists():
         raise ValueError("地图等待装载，请重启服务并重新定位")
@@ -455,7 +669,7 @@ def verify_working_copy(node, map_id, revision, record=None, head=None):
     if not head:
         return None  # Legacy, never published.
     if head.get("trialOperation") and not accepted_trial(store, map_id, head):
-        trial = json.loads((directory/"installed.json").read_bytes())
+        trial = store.installation(map_id, head) or {}
         if (not trial.get("trial") or trial.get("operation") != head["trialOperation"]
                 or trial.get("asset") != revision or trial.get("accepted")):
             raise ValueError("新图核验记录异常")
@@ -473,7 +687,7 @@ def confirm_installation(node, mid, revision):
     path = store._directory(mid)/"installed.json"
     if not path.is_file():
         return
-    state = json.loads(path.read_bytes())
+    state = store.installation(mid, store._index(mid)["head"], persist=True)
     if state.get("trial") and not state.get("accepted"):
         raise ValueError("新图尚未完成定位复测")
     if state["verified"]:
@@ -495,17 +709,12 @@ def publish_saved(node, map_id, operation="", save_receipt=None):
         raise ValueError("未找到待发布地图")
     directory = store._directory(map_id)
     directory.mkdir(parents=True, exist_ok=True)
-    if (directory/"restore.json").exists():
-        raise ValueError("地图等待装载，不能覆盖")
-    installed = directory/"installed.json"
-    if installed.is_file():
-        state = json.loads(installed.read_bytes())
-        if state.get("trial") and not state.get("accepted"):
-            raise ValueError("新图尚未完成定位复测")
+    store.require_writable(map_id)
     marker = directory/"unpublished.json"
     _atomic_json(marker, dict(mapId=map_id, operation=operation, asset=record["map_revision"]))
     if get_or_compute_map_asset_revision(record["bundle_dir"]) != record["map_revision"]:
         raise ValueError("底图文件与登记版本不一致")
+    raw_revision = verify_raw_grid(node, map_id, record)
     layers = snapshot_layers(node, map_id, record)
     regions, drawing = layers["regions"], layers["drawing"]
     planning = dict(layers,regions={k:v for k,v in regions.items() if k!="work_regions"})
@@ -520,7 +729,7 @@ def publish_saved(node, map_id, operation="", save_receipt=None):
         result = previous
     else:
         result = store.commit(map_id, record["bundle_dir"], operation_id=op, expected_seq=seq,
-            asset_revision=record["map_revision"], name=record["name"], layers=layers, save_receipt=save_receipt,
+            asset_revision=record["map_revision"], name=record["name"], layers=layers, save_receipt=save_receipt, raw_revision=raw_revision,
             planning_revision=_digest([record["map_revision"],planning]),
             template_revision=_digest(regions.get("work_regions",[])),
             drawing_layer_version=drawing.get("info",{}).get("version",0))

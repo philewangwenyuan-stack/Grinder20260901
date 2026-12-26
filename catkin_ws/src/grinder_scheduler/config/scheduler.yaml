@@ -356,6 +356,9 @@ pillar_grinding:
   heading_tolerance_deg: 5.0
   rpm_tolerance: 40
   # joint_state 或用独立盘轴测速核验过的 verified_chassis_status。
+  # Also used for map expansion, installation and restore, even in mode off.
+  # Empty joint topic blocks these operations. Only opt into verified_chassis_status
+  # after a loaded spin-down test proves 0x4012 measures actual shaft speed.
   actual_speed_source: joint_state
   actual_speed_topic: ""
   actual_speed_joint: grinding_disc

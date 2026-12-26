@@ -11,14 +11,35 @@ import tempfile
 import time
 
 from grinder_scheduler.map_asset_revision import ASSET_FILES, compute_map_asset_revision
-from grinder_scheduler.map_publications import MapPublicationStore, _atomic_json, _sync, _digest
+from grinder_scheduler.map_publications import MapPublicationStore, _atomic_json, _sync, _digest, restorable
 
 
-def schedule(store, mid, pid, expected_seq, operation, *, before_write=None):
+def _check_restore(store, mid, current, target, operation, rollback):
+    if not restorable(store, mid, target):
+        raise ValueError("target publication rejected or unverified")
+    if not rollback:
+        if operation.startswith("auto-rollback-") or not restorable(store, mid, current):
+            raise ValueError("current publication not eligible for ordinary restore")
+        return
+    # Only a rejected trial may return to its own verified immediate parent.
+    trial = current.get("trialOperation")
+    rejected = store._directory(mid)/(current["publicationId"]+".rejected.json")
+    if (not trial or operation != "auto-rollback-"+trial or not rejected.is_file()
+            or target["publicationId"] != current["parentId"]):
+        raise ValueError("invalid automatic rollback")
+    proof = json.loads(rejected.read_bytes())
+    if (proof.get("operation") != trial or proof.get("map") != mid or not proof.get("trial")
+            or proof.get("asset") != current["assetRevision"] or proof.get("accepted")
+            or proof.get("previous") != current["parentId"] or not proof.get("failure")):
+        raise ValueError("invalid trial rejection record")
+
+
+def schedule(store, mid, pid, expected_seq, operation, *, before_write=None, rollback=False):
     head, _, _ = store.resolve(mid,pid)
     current = store._index(mid)["head"]
     if not store.enabled or head.get("deleted") or not operation.strip():
         raise ValueError("not a restorable publication")
+    _check_restore(store, mid, current, head, operation, rollback)
     directory = store._directory(mid)
     intent = dict(store._identity(mid), target=pid, expected=expected_seq, operation=operation)
     path = directory/"restore.json"
@@ -28,6 +49,9 @@ def schedule(store, mid, pid, expected_seq, operation, *, before_write=None):
         return
     if current["publishSeq"] != expected_seq or store.lookup(mid,operation):
         raise ValueError("stale restore or duplicate operation")
+    if store._index(mid)["head"] != current:
+        raise ValueError("publication changed before scheduling")
+    _check_restore(store, mid, current, head, operation, rollback)
     if before_write is not None:
         before_write()
     _atomic_json(path,intent)
@@ -59,13 +83,26 @@ def qualified(result):
     try:
         checks = evidence["checks"]
         seams = evidence["seams"]
+
+        def valid_seam(pair):
+            if isinstance(pair, list):
+                return len(pair) == 2 and all(type(v) in (float, int) and 0 <= v <= .08 for v in pair)
+            import math
+            anchors = evidence["baseAnchors"]
+            if len(anchors) != len(segments) or not all(v is True for v in anchors):
+                return False
+            (a, b), (c, d) = pair["bounds"]
+            return (all(len(p) == 2 and all(math.isfinite(v) for v in p) for p in (a,b,c,d))
+                    and all(a[i] <= b[i] and c[i] <= d[i] for i in range(2))
+                    and any(max(a[i]-d[i], c[i]-b[i]) > .35 for i in range(2)))
+
         if (not 1 <= len(segments) <= 8 or len(set(segments)) != len(segments)
                 or len({c["session"] for c in checks}) != len(segments)
                 or [c["source"] for c in checks] != segments
                 or not all(re.fullmatch("[0-9a-f]{64}", x) for x in
                            [evidence["calibration"], *segments, *(c[k] for c in checks for k in ("survey","session"))])
                 or any(not (0 <= c["max_error"] <= .05 and 0 <= c["worst_rms"] <= .06) for c in checks)
-                or any(len(pair) != 2 or not all(0 <= e <= .08 for e in pair) for pair in seams)):
+                or not all(valid_seam(pair) for pair in seams)):
             return False
     except (KeyError, TypeError, ValueError):
         return False
@@ -134,9 +171,11 @@ def check_installation(assets, layers):
             raise ValueError("CAD binding does not match installed map")
 
 
-def recover(store, map_root, only=None, operation=None):
+def recover(store, map_root, only=None, operation=None, *, before_install=None):
     # Never serve a mix of the old and new layers. A failure leaves the intent
     # in place and aborts boot before the registry, SL-Link or navigation load.
+    if only is None:
+        store.check_recovery_identity()
     root = Path(map_root).resolve()
     state = store.root.parent
     paths = [store._directory(only)/"restore.json"] if only else store.root.glob("*/restore.json")
@@ -148,7 +187,7 @@ def recover(store, map_root, only=None, operation=None):
         if only and (mid != only or operation != intent["operation"]):
             raise ValueError("another restore pending")
         if path.parent != store._directory(mid):
-            continue
+            raise RuntimeError("恢复事务身份不一致")
         if not store.enabled or any(intent[k] != v for k,v in store._identity(mid).items()):
             raise ValueError("restore requires correct publication settings")
         safe = re.sub(r"[^0-9A-Za-z._-]", "_",mid).strip("._")[:96]
@@ -174,6 +213,10 @@ def recover(store, map_root, only=None, operation=None):
             if old["publicationId"] != previous["publicationId"]:
                 raise ValueError("restore superseded")
             h, assets, layers = store.resolve(mid, old["publicationId"])
+            if "expansion" not in intent:
+                target = store.resolve(mid, intent["target"], verify_assets=False)[0]
+                if h.get("restoredFrom") != target["publicationId"] or not restorable(store, mid, target):
+                    raise ValueError("committed restore source not eligible")
         else:
             if old["publishSeq"] != intent["expected"]:
                 raise ValueError("stale restore")
@@ -182,13 +225,12 @@ def recover(store, map_root, only=None, operation=None):
                 raise ValueError("untracked changes in map bundle")
             try:
                 if "expansion" in intent:
-                    if old["publicationId"] != intent["target"]:
+                    if old["publicationId"] != intent["target"] or not restorable(store, mid, old):
                         raise ValueError("stale expansion parent")
                     h, assets, layers = prepare_expansion(store, intent)
                 else:
                     h, assets, layers = store.resolve(mid, intent["target"])
-                    if h["deleted"]:
-                        raise ValueError("deleted restore target")
+                    _check_restore(store, mid, old, h, operation, operation.startswith("auto-rollback-"))
                 check_installation(assets, layers)
             except (ValueError, KeyError, OSError, RuntimeError) as error:
                 if "installing" in intent or not bundle.exists():
@@ -205,6 +247,10 @@ def recover(store, map_root, only=None, operation=None):
             intent.update(installing=pin, install_time=intent.get("install_time",int(time.time())))
             _atomic_json(path, intent)
             h = dict(h, publishSeq=intent["expected"]+1, createdAt=intent["install_time"])
+        # Once the first replacement starts, finish the journaled transaction.
+        # Runtime callers hold the motion gate until fresh evidence is available.
+        if before_install is not None:
+            before_install()
         directory = state/"map_states"/safe
         bundle.mkdir(parents=True,exist_ok=True)
         _sync(root)
@@ -254,6 +300,12 @@ def recover(store, map_root, only=None, operation=None):
         for filename in ("map.yaml","map.pgm"):
             if (raw/filename).read_bytes() != (bundle/filename).read_bytes():
                 raise ValueError("raw map installation mismatch")
+        from .map_publications import grid_revision
+        raw_revision = grid_revision(raw/"map.yaml", raw/"map.pgm")
+        if "expansion" not in intent and h.get("rawGridRevision",raw_revision) != raw_revision:
+            raise ValueError("恢复作业栅格与发布版本不一致")
+        if before_install is not None:
+            before_install()
         if not previous:
             # Keep the rollback reference until navigation has actually loaded
             # the installed grid and localization has confirmed its identity.
@@ -261,11 +313,23 @@ def recover(store, map_root, only=None, operation=None):
                 asset=h["assetRevision"], previous=old["publicationId"],
                 operation=operation, verified=False, map=mid, trial="expansion" in intent,
                 rollback=operation.startswith("auto-rollback-")))
-            store.commit(mid, assets, operation_id=operation, expected_seq=intent["expected"],
+            audit = None
+            if "expansion" in intent:
+                job = path.parent/intent["expansion"]
+                result = json.loads((job/"result.json").read_bytes())
+                if _digest(result) != intent["candidate"]:
+                    raise ValueError("验收结果发生变化")
+                audit = dict(schema=1, candidate=intent["candidate"], base=result["base"],
+                             segments=result["segments"], evidence=result["evidence"],
+                             grid=result["grid"], fixedFrame=result["fixed_frame_verified"],
+                             metrics=result.get("metrics",{}))
+            store.commit(mid, assets, operation_id=operation, expected_seq=intent["expected"], audit=audit,
                          asset_revision=h["assetRevision"], name=h["name"], layers=layers,
                          planning_revision=h["planningRevision"], template_revision=h["templateRevision"],
-                         drawing_layer_version=h["drawingLayerVersion"], created_at=h["createdAt"], trial="expansion" in intent,
+                         drawing_layer_version=h["drawingLayerVersion"], created_at=h["createdAt"], raw_revision=raw_revision, trial="expansion" in intent,
                          restored_from="" if "expansion" in intent else intent["target"])
+        if previous:
+            store.installation(mid, h, persist=True)
         (path.parent/"unpublished.json").unlink(missing_ok=True)
         path.unlink()
         _sync(path.parent)

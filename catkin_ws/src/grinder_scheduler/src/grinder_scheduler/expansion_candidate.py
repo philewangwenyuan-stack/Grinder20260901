@@ -1,21 +1,24 @@
-"""Rebuild independent, re-anchored segments into a private fixed-frame candidate."""
+"""Bind a private Super-LIO candidate to the parent application layers."""
 import base64
 import io
-import os
 import json
 from pathlib import Path
 import sys
-import shutil
 
 import cv2
 import numpy as np
 import yaml
 
-from .expansion_assets import Cloud, extend_grid
-from .expansion_replay import run
-from .expansion_record import require
 from .map_asset_revision import compute_map_asset_revision
-from .map_publications import _atomic_json, _digest, _sync
+from .map_publications import _atomic_json, _digest, expansion_block
+from .map_grid_utils import SavedMapCache, read_grid_yaml
+from .map_restore import check_installation, qualified
+from super_lio_expansion import candidate
+
+
+def require(value, reason):
+    if not value:
+        raise ValueError(reason)
 
 
 def inherit(layers, before, after, offset, revision, parent, old_spec, metadata):
@@ -44,105 +47,60 @@ def inherit(layers, before, after, offset, revision, parent, old_spec, metadata)
 
 def build(job):
     spec = json.loads((job/"input.json").read_bytes())
+    request = {key: spec[key] for key in
+               ("map", "parent", "revision", "assets", "segments", "tests", "automatic", "free_space")
+               if key in spec}
+    request.update(schema=1, job=job.name)
+    _atomic_json(job/"geometry-request.json", request)
+    receipt_id = candidate.build(job, request)
+    finalize(job, spec, request, receipt_id)
+
+
+def finalize(job, spec, request, receipt_id):
+    receipt = json.loads((job/"geometry.json").read_bytes())
+    require(receipt["schema"] == 1 and receipt["request"] == _digest(request)
+            and _digest(receipt) == receipt_id, "geometry_receipt_changed")
+    result = receipt["result"]
     base = Path(spec["assets"])
-    require(compute_map_asset_revision(base) == spec["revision"], "parent_changed")
-    require(0 < len(spec["segments"]) <= 8, "segment_limit")
-    # Keep a conservative disk budget for replay. Reserve room for staging,
-    # installation and a second copy in the publication archive.
-    roots = [Path(path) for path in spec["segments"]]
-    source = sum(p.stat().st_size for p in base.iterdir() if p.is_file())
-    frames = sum(p.stat().st_size for root in roots for p in root.rglob("*") if p.is_file())
-    budget = (len(roots)+3)*source + 4*frames + 1024**3
-    require(shutil.disk_usage(job).free > budget, "insufficient_storage")
-    clouds = {key: Cloud(base/(key+"_map.pcd")) for key in ("loc", "plan")}
-    extras = {key: [] for key in clouds}
-    calibration = None
-    sources, reports = [], []
-    for i, directory in enumerate(spec["segments"]):
-        root = Path(directory)
-        data = json.loads((root/"session.json").read_bytes())
-        require(data["publication"] == spec["parent"] and data["map_id"] == spec["map"], "stale_segment")
-        meta = data["frames"][0]["meta"]
-        pair = [meta[k] for k in ("imu_from_lidar", "imu_from_base")]
-        require(calibration is None or pair == calibration, "calibration_changed")
-        calibration = pair
-        out = job/str(i)
-        result = run(base, root, out, additions=extras)
-        reports.append(result)
-        sources.append(result["session"])
-    segment_points = extras["loc"]
-    # Do not adjust any previously published row, even at the seam.
     bundle = job/"bundle"
-    bundle.mkdir()
-    for key, cloud in clouds.items():
-        points = np.concatenate(extras[key])
-        _, idx = np.unique(np.floor(points/.08), axis=0, return_index=True)
-        extras[key] = points[np.sort(idx)]
-        cloud.extend(bundle/(key+"_map.pcd"), extras[key])
-    grid = extend_grid(base, job, extras["plan"])
+    require(result["map"] == spec["map"] and result["parent"] == spec["parent"]
+            and result["base"] == spec["revision"] and result["fixed_frame_verified"] is True
+            and result["preview"] == _digest(base64.b64encode((job/"compare.png").read_bytes()).decode()),
+            "geometry_identity_changed")
+    require(compute_map_asset_revision(base) == spec["revision"], "parent_changed")
+    revision = compute_map_asset_revision(bundle)
+    require(revision == result["asset"], "candidate_changed")
+    grid = result["grid"]
     original = cv2.imread(str(base/"map.pgm"), 0)
-    image = cv2.imread(str(job/"preview.pgm"), 0)
-    metadata = yaml.safe_load((job/"preview.yaml").read_bytes())
-    metadata["image"] = "map.pgm"
-    if spec.get("free_space"):
-        from .expansion_space import reconstruct, observations
-        grid["free_added"] = reconstruct(job/"preview.pgm", original.shape, metadata, grid,
-            observations([Path(p) for p in spec["segments"]], reports))
-        image = cv2.imread(str(job/"preview.pgm"), 0)
-    (bundle/"map.yaml").write_text(yaml.safe_dump(metadata, default_flow_style=None))
-    require(cv2.imwrite(str(bundle/"map.pgm"), image), "grid_write")
-    # Actual offline loader, not just an image comparison in the writer.
-    from .map_grid_utils import SavedMapCache, read_grid_yaml
+    metadata = read_grid_yaml(bundle/"map.yaml")
     loaded = SavedMapCache().load(spec["map"], str(bundle/"map.yaml"),
                                   str(bundle/"map.pgm"), read_grid_yaml)
-    x, y = grid["offset"]
-    old = read_grid_yaml(base/"map.yaml")
-    require(loaded.resolution == old["resolution"] and
-            np.allclose([loaded.origin_x+x*loaded.resolution, loaded.origin_y+y*loaded.resolution],
-                        old["origin"][:2], rtol=0, atol=1e-9) and
-            np.array_equal(loaded.image[::-1][y:y+len(original), x:x+original.shape[1]], original[::-1]),
-            "reload_frame_changed")
-    revision = compute_map_asset_revision(bundle)
+    image = loaded.image
+    candidate.verify_frame(original, read_grid_yaml(base/"map.yaml"), image,
+                           dict(origin=[loaded.origin_x, loaded.origin_y, metadata["origin"][2]],
+                                resolution=loaded.resolution), grid["offset"])
     old_spec = yaml.safe_load((base/"map.yaml").read_bytes())
-    require(not any(abs(float(v)) > 1e-8 for k,v in spec["layers"]["alignment"].items()
-                    if ("yaw" in k or k.endswith("_deg")) and v is not None), "aligned_grid_requires_review")
+    require(not expansion_block(spec["layers"]["alignment"]), "aligned_grid_requires_review")
+    require(old_spec["origin"][2] == metadata["origin"][2] == 0, "aligned_grid_requires_review")
     layers = inherit(spec["layers"], original, image, grid["offset"], revision, spec["revision"],
                      old_spec, metadata)
-    _atomic_json(job/"layers.json", layers)
-    # One bounded, separate comparison image. No partial frames enter MapService.
-    x, y = grid["offset"]
-    top = image.shape[0]-original.shape[0]-y
-    compare = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
-    compare[image == 0] = (225, 150, 0)
-    compare[image == 254] = (148, 217, 129)
-    compare[top:top+len(original), x:x+original.shape[1]] = cv2.cvtColor(original, cv2.COLOR_GRAY2BGR)
-    size = 384
-    while True:
-        scale = min(1., size/max(image.shape))
-        preview = cv2.resize(compare, (max(1, int(image.shape[1]*scale)), max(1, int(image.shape[0]*scale))),
-                             interpolation=cv2.INTER_AREA)
-        ok, png = cv2.imencode(".png", preview)
-        require(ok and size >= 48, "preview_budget")
-        if png.size < 40000:
-            break
-        size //= 2
-    (job/"compare.png").write_bytes(png.tobytes())
-    result = dict(map=spec["map"], parent=spec["parent"], base=spec["revision"],
-                  state="review_only", publishable=False, fixed_frame_verified=True,
-                  asset=revision, layers=_digest(layers), segments=sources, grid=grid,
-                  points=len(extras["loc"]), yaw=metadata["origin"][2],
-                  preview=_digest(base64.b64encode(png.tobytes()).decode()))
-    require(compute_map_asset_revision(base) == spec["revision"], "parent_changed")
-    from .expansion_acceptance import qualify
-    from .map_restore import check_installation
     check_installation(bundle, layers)
-    qualify(job, spec, result, reports, segment_points, calibration)
-    for path in [*bundle.iterdir(), job/"compare.png"]:
-        with path.open("rb") as handle:
-            os.fsync(handle.fileno())
-    _sync(bundle)
+    result["metrics"] = receipt.get("metrics", {})
+    verified = result.pop("geometry_verified") is True
+    result.update(layers=_digest(layers), publishable=verified,
+                  state="qualified" if verified else "review_only")
+    require(not verified or qualified(result), "invalid_geometry_evidence")
+    _atomic_json(job/"layers.json", layers)
     _atomic_json(job/"result.json", result)
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]))
+    directory = Path(sys.argv[1])
+    try:
+        build(directory)
+    except Exception as error:
+        # Only a bounded reason code crosses the process boundary, never raw paths.
+        code = str(error)
+        if len(code) <= 64 and code.isascii() and code.isidentifier():
+            _atomic_json(directory/"failure.json", {"reason": code})
+        raise

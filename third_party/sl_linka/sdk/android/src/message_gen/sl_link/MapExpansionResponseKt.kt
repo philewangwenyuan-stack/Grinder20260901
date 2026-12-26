@@ -261,6 +261,94 @@ public object MapExpansionResponseKt {
     public fun clearAddedCells() {
       _builder.clearAddedCells()
     }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class PartsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .sl_link.ExpansionPart parts = 14;`
+     */
+     public val parts: com.google.protobuf.kotlin.DslList<sl_link.SlLink.ExpansionPart, PartsProxy>
+      @kotlin.jvm.JvmSynthetic
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.getPartsList()
+      )
+    /**
+     * `repeated .sl_link.ExpansionPart parts = 14;`
+     * @param value The parts to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("addParts")
+    public fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.ExpansionPart, PartsProxy>.add(value: sl_link.SlLink.ExpansionPart) {
+      _builder.addParts(value)
+    }
+    /**
+     * `repeated .sl_link.ExpansionPart parts = 14;`
+     * @param value The parts to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("plusAssignParts")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.ExpansionPart, PartsProxy>.plusAssign(value: sl_link.SlLink.ExpansionPart) {
+      add(value)
+    }
+    /**
+     * `repeated .sl_link.ExpansionPart parts = 14;`
+     * @param values The parts to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("addAllParts")
+    public fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.ExpansionPart, PartsProxy>.addAll(values: kotlin.collections.Iterable<sl_link.SlLink.ExpansionPart>) {
+      _builder.addAllParts(values)
+    }
+    /**
+     * `repeated .sl_link.ExpansionPart parts = 14;`
+     * @param values The parts to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("plusAssignAllParts")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.ExpansionPart, PartsProxy>.plusAssign(values: kotlin.collections.Iterable<sl_link.SlLink.ExpansionPart>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .sl_link.ExpansionPart parts = 14;`
+     * @param index The index to set the value at.
+     * @param value The parts to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("setParts")
+    public operator fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.ExpansionPart, PartsProxy>.set(index: kotlin.Int, value: sl_link.SlLink.ExpansionPart) {
+      _builder.setParts(index, value)
+    }
+    /**
+     * `repeated .sl_link.ExpansionPart parts = 14;`
+     */
+    @kotlin.jvm.JvmSynthetic
+    @kotlin.jvm.JvmName("clearParts")
+    public fun com.google.protobuf.kotlin.DslList<sl_link.SlLink.ExpansionPart, PartsProxy>.clear() {
+      _builder.clearParts()
+    }
+
+    /**
+     * `string blocked_reason = 15;`
+     */
+    public var blockedReason: kotlin.String
+      @JvmName("getBlockedReason")
+      get() = _builder.getBlockedReason()
+      @JvmName("setBlockedReason")
+      set(value) {
+        _builder.setBlockedReason(value)
+      }
+    /**
+     * `string blocked_reason = 15;`
+     */
+    public fun clearBlockedReason() {
+      _builder.clearBlockedReason()
+    }
   }
 }
 public inline fun sl_link.SlLink.MapExpansionResponse.copy(block: `sl_link`.MapExpansionResponseKt.Dsl.() -> kotlin.Unit): sl_link.SlLink.MapExpansionResponse =

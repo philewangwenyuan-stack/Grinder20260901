@@ -91,12 +91,14 @@ catkin_make --only-pkg-with-deps grinder_chassis_driver grinder_scheduler \
   "-DCMAKE_CXX_FLAGS=-I$PWD/src/drivers/ws_livox/src/Livox_SDK2/include" \
   --make-args help
 cmake --build build --parallel "$CATKIN_JOBS" --target \
-  grinder_chassis_driver_generate_messages grinder_scheduler_generate_messages \
+  grinder_chassis_driver_generate_messages grinder_scheduler_generate_messages _grinder_expansion \
   slamware_ros_sdk_generate_messages livox_ros_driver2_generate_messages livox_ros_driver2_node \
   super_lio_node relocation_node super_lio_loop_node super_lio_graph_backend_node \
   cloud_to_occupancy_grid_node regulated_pure_pursuit_controller carrot_planner \
   move_base_node map_server map_server-map_saver clear_costmap_recovery rotate_recovery navfn
 grep -q '^CMAKE_BUILD_TYPE:STRING=Release$' build/CMakeCache.txt
+source devel/setup.bash
+GRINDER_EXPANSION_BACKEND=cpp /usr/bin/python3 -c 'from super_lio_expansion import candidate, expansion_acceptance, expansion_space; from super_lio_expansion.expansion_backend import native; assert native.API == 1'
 cmake -S ../third_party/path_planner/mst27 -B ../temp/mst -DCMAKE_BUILD_TYPE=Release \
   -DPython3_EXECUTABLE=/usr/bin/python3
 cmake --build ../temp/mst --parallel "$CATKIN_JOBS"
@@ -280,6 +282,12 @@ def preflight(target):
                 exit 1
             fi
         done
+        # Older signed releases have no native expansion worker.
+        if [[ -f src/localization/Super-LIO/src/super_lio/src/super_lio_expansion/candidate.py ]]; then
+            GRINDER_EXPANSION_BACKEND=cpp /usr/bin/python3 -c 'from super_lio_expansion import candidate, expansion_acceptance, expansion_space; from super_lio_expansion.expansion_backend import native; assert native.API == 1'
+        elif [[ -f src/grinder_scheduler/src/grinder_scheduler/expansion_backend.py ]]; then
+            GRINDER_EXPANSION_BACKEND=cpp /usr/bin/python3 -c 'from grinder_scheduler.expansion_backend import native; assert native.API == 1'
+        fi
         cd ../third_party/path_planner/mst27
         /usr/bin/python3 -c 'import _mst27_cpp, numpy, scipy, cv2, grinder_scheduler, grinder_chassis_driver
 from google.protobuf.internal import builder

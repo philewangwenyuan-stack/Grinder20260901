@@ -215,3 +215,25 @@ class AdapterPreprocessingTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_execution_grid_obstacles_unknown_and_crop():
+    import numpy as np
+    from grinder_scheduler.navigation_watch import execution_grid, map_identity
+    PlannerAdapter = adapter_module.PlannerAdapter
+    planner=PlannerAdapter.__new__(PlannerAdapter)
+    source=np.zeros((30,30),np.int16)
+    source[10,10]=-1
+    original=source.copy()
+    info=dict(width=30,height=30,resolution=1.,origin_x=0.,origin_y=0.)
+    def square(lo,hi):
+        return dict(enabled=True,points=[dict(x=x,y=y) for x,y in
+            ((lo,lo),(hi,lo),(hi,hi),(lo,hi))])
+    config=types.SimpleNamespace(obstacle_regions=[square(4,6),square(15,18)],crop_region=square(2,25))
+    first=execution_grid(planner,source,info,config,snapshot=True)
+    assert all(first[i,i]==100 for i in [0,1,5,10,16,26,29])
+    assert first[12,12]==0
+    np.testing.assert_array_equal(source,original)
+    config.obstacle_regions.pop()
+    second=execution_grid(planner,source,info,config,snapshot=True)
+    assert map_identity("m","v",info,first)!=map_identity("m","v",info,second)

@@ -320,6 +320,11 @@ def test_adjusted_round_trip_old_writer_and_expansion(tmp_path):
     assert upload(restored,payload(),expected=1).result == pb.RESULT_INVALID_PARAM
     child = dict(binding(),origin_x=-2.,width=120,map_revision="raw-two")
     proof = dict(fixed_world=True,parent="raw-one",child="raw-two")
+    for cells in (20, 82, 83):
+        grown = dict(child, origin_x=-cells*.1, origin_y=-cells*.1, width=100+cells, height=100+cells)
+        assert expansion_candidate(layer,binding(),grown,proof)["info"]["binding"] == grown
+        with pytest.raises(ValueError):
+            expansion_candidate(layer,binding(),dict(grown,origin_x=grown["origin_x"]+.001),proof)
     draft = expansion_candidate(layer,binding(),child,proof)
     assert draft["info"]["binding"]==child and draft["info"]["status"]==2
     assert draft["info"]["transform"]==layer["info"]["transform"]

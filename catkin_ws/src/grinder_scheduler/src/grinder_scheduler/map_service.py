@@ -251,6 +251,15 @@ class MapService:
                     self._overlay = np.full(shape, UNKNOWN_MASK_VALUE, dtype=np.int16)
         return True
 
+    def raw_grid_revision(self):
+        from .map_grid_utils import occupancy_revision
+        with self._lock:
+            if self._raw_grid is None:
+                raise ValueError("作业底图尚未加载")
+            info = self._raw_msg.info
+            origin = info.origin.position
+            return occupancy_revision(self._raw_grid, info.resolution, origin.x, origin.y)
+
     def has_map(self):
         with self._lock:
             return self._raw_msg is not None

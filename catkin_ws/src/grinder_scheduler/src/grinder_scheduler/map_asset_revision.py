@@ -1,31 +1,13 @@
 """Stable identity for immutable Super-LIO map bundles."""
 
-import hashlib
 import json
 from functools import lru_cache
 import os
 
+from grinder_scheduler.expansion_bridge import contract
 
-ASSET_FILES = ("loc_map.pcd", "plan_map.pcd", "map.yaml", "map.pgm")
-
-
-def compute_map_asset_revision(bundle_dir):
-    """Return a SHA-256 revision over the bundle's immutable runtime assets."""
-    digest = hashlib.sha256()
-    root = os.path.abspath(str(bundle_dir))
-    for filename in ASSET_FILES:
-        path = os.path.join(root, filename)
-        if not os.path.isfile(path):
-            raise RuntimeError("map asset missing: {}".format(path))
-        digest.update(filename.encode("ascii"))
-        digest.update(b"\0")
-        with open(path, "rb") as handle:
-            while True:
-                chunk = handle.read(1024 * 1024)
-                if not chunk:
-                    break
-                digest.update(chunk)
-    return digest.hexdigest()
+ASSET_FILES = contract.ASSET_FILES
+compute_map_asset_revision = contract.compute_map_asset_revision
 
 
 def _signature(root):

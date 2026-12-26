@@ -540,6 +540,7 @@ class PlannerAdapter:
                     "region_index": index,
                     "points": region_points,
                     "partial_points": partial_points,
+                    "return_to_entry": region.get("return_to_entry", False),
                 }
             )
             rospy.loginfo(
@@ -590,12 +591,24 @@ class PlannerAdapter:
                     repeat = 1
                 repeat = max(1, repeat)
                 first_lap = int(continuation.get("lap", 1)) if region_id == continuation_region else 1
-                for lap in range(first_lap, repeat + 1):
-                    partial = segment.get("partial_points") if lap == first_lap else None
-                    lap_points = copy.deepcopy(partial if partial is not None else (
-                        base_points if (lap % 2 == 1) else list(reversed(base_points))))
-                    for p in lap_points:
-                        p.path_type = "{}__lap_{}".format(region_id, lap)
+                # MST27 uses both endpoints to choose the scan span. Close the
+                # route only after coverage, using the ordinary checked connector.
+                legs = [(lap, False) for lap in range(first_lap, repeat + 1)]
+                if segment.get("return_to_entry"):
+                    legs.append((repeat, True))
+                for lap, returning in legs:
+                    if returning:
+                        entry = base_points[0]
+                        if (last_end.row, last_end.col) == (entry.row, entry.col):
+                            continue
+                        lap_points = [module.PathPoint(row=entry.row, col=entry.col, time=0.,
+                                                       point_type="intermediate", path_type="connection")]
+                    else:
+                        partial = segment.get("partial_points") if lap == first_lap else None
+                        lap_points = copy.deepcopy(partial if partial is not None else (
+                            base_points if (lap % 2 == 1) else list(reversed(base_points))))
+                        for p in lap_points:
+                            p.path_type = "{}__lap_{}".format(region_id, lap)
                     conn_goal = module.Point(
                         row=int(round(float(lap_points[0].row))),
                         col=int(round(float(lap_points[0].col))),

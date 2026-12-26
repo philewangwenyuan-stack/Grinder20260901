@@ -3,7 +3,8 @@ import time
 import uuid
 
 from .map_activation import busy, new_session
-from .map_publications import verify_working_copy, accepted_trial
+from .map_expansion import stopped, stop_message
+from .map_publications import verify_working_copy, restorable
 from .map_restore import schedule
 
 
@@ -14,8 +15,11 @@ def split(pb, response, request_id):
     header.request_id = request_id
     pages = [pb.MapCatalogResponse.FromString(header.SerializeToString())]
     size = header.ByteSize()
-    for item in response.items:
+    for source in response.items:
+        item = source
         if item.ByteSize() + header.ByteSize() > 63980:
+            item = pb.MapCatalogItem()
+            item.CopyFrom(source)
             item.ClearField("thumbnail_image_b64")
         cost = item.ByteSize() + 8
         if cost + header.ByteSize() > 64000:
@@ -32,12 +36,6 @@ def split(pb, response, request_id):
         if page.ByteSize() > 65000:
             raise ValueError("目录页超过限制")
     return pages
-
-
-def restorable(store, mid, h):
-    return (h.get("layerHash") and not h["deleted"] and
-            not (store._directory(mid)/(h["publicationId"]+".rejected.json")).exists() and
-            (not h.get("trialOperation") or accepted_trial(store, mid, h)))
 
 
 def history(node, req, pb, connected):
@@ -65,12 +63,8 @@ def history(node, req, pb, connected):
                 raise ValueError("设备忙或版本已变化，请刷新")
             verify_working_copy(node, mid, head["assetRevision"])
             def check_stop():
-                status = node.last_chassis_status
-                if (not connected() or busy(node) or not node._motion.latched
-                        or not node._chassis_connection_for_report()
-                        or not node._expansion_wheels.stopped(time.monotonic())
-                        or status.disc_enabled or status.disc_speed_feedback != 0):
-                    raise ValueError("请确认连接及急停锁存，等待双轮及磨盘停稳")
+                if not connected() or busy(node) or not stopped(node, latched=True):
+                    raise ValueError("请确认连接及急停锁存。" + stop_message(node))
 
             check_stop()
             # Recheck after potentially expensive verification of the archived PCDs.
@@ -79,6 +73,8 @@ def history(node, req, pb, connected):
             new_session(node)
         result.message = "已登记恢复，需重启板端服务并重新定位"
         return result
+    if req.history_before and not 1 < req.history_before <= head["publishSeq"]:
+        raise ValueError("历史版本游标无效，请刷新")
     for h in store.history(mid):
         if req.history_before and h["publishSeq"] >= req.history_before:
             continue
@@ -89,6 +85,8 @@ def history(node, req, pb, connected):
         result.items.add(map_id=mid, name=h["name"], publish_seq=h["publishSeq"],
                          publication_id=h["publicationId"], saved_at=h.get("createdAt",0),
                          map_revision=h["assetRevision"], sync_state=state)
+    if store._index(mid)["head"] != head:
+        raise ValueError("查询期间版本已更新，请刷新目录")
     result.total_count = len(result.items)
     return result
 
@@ -97,6 +95,10 @@ def dispatch(node, req, pb, connected=None):
     try:
         if not req.paged or req.map_contract_version != 1 or str(uuid.UUID(req.request_id)) != req.request_id:
             raise ValueError("目录请求无效")
+        if req.history_map_id and (req.retry_map_id or req.retry_publication_id):
+            raise ValueError("历史与同步操作不能合并")
+        if not req.history_map_id and (req.restore_publication_id or req.history_before):
+            raise ValueError("历史请求缺少地图编号")
         if req.history_map_id:
             return split(pb, history(node,req,pb,connected), req.request_id)
         data, _, _ = node.handle_map_catalog_request(req.SerializeToString(), paged=True)

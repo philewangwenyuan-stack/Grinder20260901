@@ -592,8 +592,8 @@ class SlLinkAServer:
                                 supported |= 256
                             if expansion.publication and negotiation.map_capabilities & 64:
                                 supported |= 32
-                    response.map_capabilities = negotiation.map_capabilities & (supported | 512)
-                    self.expansion_caps = response.map_capabilities & 1016
+                    response.map_capabilities = negotiation.map_capabilities & (supported | 512 | 1024)
+                    self.expansion_caps = response.map_capabilities & 2040
                 if asynchronous:
                     # A control heartbeat must never wait for TX on the receive
                     # thread: that would hide fresh speeds behind an ACK write.
@@ -1254,8 +1254,9 @@ class SlLinkAServer:
             req = pb.MapExpansionRequest.FromString(frame.payload)
             if (caps & 24 != 24 or (req.action == "publish" and caps & 96 != 96)
                     or (req.action == "recheck" and not caps & 64)
+                    or (req.action == "recheck_part" and caps & 1088 != 1088)
                     or not request_handler._valid()
-                    or (req.action in ("start","resume","recheck","publish","freeze") and
+                    or (req.action in ("start","resume","recheck","recheck_part","publish","freeze") and
                         (not self.sessions.control_ready() or self._stop_pending.is_set()))):
                 payload = pb.MapExpansionResponse(request_id=req.request_id,
                     result=pb.RESULT_FAILED, message="续建能力未协商").SerializeToString()

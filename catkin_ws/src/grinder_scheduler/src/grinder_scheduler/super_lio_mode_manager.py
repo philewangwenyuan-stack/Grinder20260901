@@ -379,6 +379,8 @@ class SuperLioModeManager:
                 "map_revision": self._active_map_revision,
                 "reason": status.message,
                 "good_frames": str(self._localization_good_frames),
+                # Same-board monotonic clock. Repeated status ticks keep the same sample.
+                "observation_ns": str(getattr(self, "_good_observation_ns", 0)),
                 "bad_frames": str(self._localization_bad_frames),
                 "quality_valid": str(bool(self._registration_quality_valid)).lower(),
             }
@@ -493,6 +495,7 @@ class SuperLioModeManager:
                         "inlier_ratio": float(values.get("inlier_ratio", "nan")),
                         "correspondences": int(values.get("valid_correspondences", "0")),
                         "base_only": values.get("base_only", "true"),
+                        "base_evidence": values.get("base_only", "false"),
                         "tracking_segment": values.get("tracking_segment", ""),
                         "converged": values.get("converged", "false").lower() == "true",
                     }
@@ -646,6 +649,7 @@ class SuperLioModeManager:
         explanation = explain(quality, covariance, data_valid, self._max_xy_variance,
             self._max_yaw_variance, self._fitness_max, self._inlier_ratio_min, self._min_correspondences)
         explanation["base_only"] = quality.get("base_only", "true")
+        explanation["base_evidence"] = quality.get("base_evidence", "false")
         explanation["tracking_segment"] = quality.get("tracking_segment", "")
         explanation["sample_age_sec"] = time.monotonic() - float(quality.get("arrival", 0.0))
         x = float(position.x)
@@ -709,6 +713,7 @@ class SuperLioModeManager:
             self._localization_bad_frames = 0
             self._last_good_pose = (x, y, yaw)
             self._last_good_pose_stamp = stamp
+            self._good_observation_ns = time.monotonic_ns()
             self._localization_good_frames += 1
             if not self._localization_ready:
                 self._localization_reason = "stable_frames_pending"

@@ -253,15 +253,23 @@ def expansion_candidate(layer, parent, child, proof):
             or child.get("heading_deg",0) != parent.get("heading_deg",0)
             or child.get("heading_deg",0) != 0 or child.get("resolution") != parent.get("resolution")):
         raise ValueError("扩图坐标或版本无法验证，图纸待复核")
+    # Exact cell containment, allowing only numeric round-off in world coordinates.
+    res = float(child["resolution"])
+    if not math.isfinite(res) or res <= 0:
+        raise ValueError("扩图分辨率无效")
+    eps = 1e-9
+    for axis, size in (("origin_x", "width"), ("origin_y", "height")):
+        delta = parent[axis] - child[axis]
+        offset = round(delta/res)
+        if (abs(offset*res-delta) > eps or offset < 0 or
+                offset + parent[size] > child[size]):
+            raise ValueError("扩图未按原栅格完整覆盖父地图")
     x, y = child["origin_x"], child["origin_y"]
     right = x+child["width"]*child["resolution"]
     top = y+child["height"]*child["resolution"]
     def inside(px, py, margin=0):
-        if not (x+margin <= px <= right-margin and y+margin <= py <= top-margin):
+        if not (x+margin-eps <= px <= right-margin+eps and y+margin-eps <= py <= top-margin+eps):
             raise ValueError("扩图未覆盖原范围、控制点或地基，图纸待复核")
-    inside(parent["origin_x"], parent["origin_y"])
-    inside(parent["origin_x"]+parent["width"]*parent["resolution"],
-           parent["origin_y"]+parent["height"]*parent["resolution"])
     for p in info["transform"]["control_points"]:
         inside(p.get("map_x_m",0), p.get("map_y_m",0))
     for r in layer.get("foundations", []):

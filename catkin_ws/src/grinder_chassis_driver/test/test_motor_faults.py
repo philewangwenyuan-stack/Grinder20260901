@@ -79,6 +79,9 @@ class MotorFaultTest(unittest.TestCase):
         cls._publish_state(n, status_fresh=False)
         status = n.status_pub.messages[-1]
         self.assertFalse(status.connected)
+        n._status_feedback_stamp = Stamp(97)
+        cls._publish_state(n, status_fresh=True)
+        self.assertIs(n.status_pub.messages[-1].header.stamp, n._status_feedback_stamp)
         self.assertEqual((-32768, 32767), (status.left_motor_fault_code, status.right_motor_fault_code))
         cls._publish_diagnostics(n)
         values = {v.key: v.value for v in n.diagnostics_pub.messages[-1].status[0].values}

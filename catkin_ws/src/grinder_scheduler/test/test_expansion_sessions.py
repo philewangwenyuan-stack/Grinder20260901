@@ -28,19 +28,110 @@ class Sessions(fixtures.unittest.TestCase):
         self.session["publication"] = self.pid
         self.node = SimpleNamespace(_map_publications=self.store, _map_session=12, _exec_active=False,
             state=SimpleNamespace(value="IDLE"), _manual_command_active=False,
-            _motion=SimpleNamespace(latched=False), last_chassis_status=SimpleNamespace(disc_enabled=False,disc_speed_feedback=0),
+            _motion=SimpleNamespace(latched=False), _disc_evidence=SimpleNamespace(stopped=lambda now:True), last_chassis_status=SimpleNamespace(disc_enabled=False,disc_speed_feedback=0),
             _expansion_wheels=SimpleNamespace(fresh=lambda now:True,stopped=lambda now:True),
             _chassis_connection_for_report=lambda:True, _map_state_dir=lambda mid:self.root,
             _find_recorded_map_by_id=lambda mid:dict(bundle_dir=str(self.base), name="M",map_revision=self.rev),
             _drawings=lambda:SimpleNamespace(inspect_layer=lambda mid:{}),
             _edit_drafts=lambda:SimpleNamespace(data={}), _stop_expansion_drive=Mock(),
-            _localization_motion_status=lambda:(True, "", dict(map_id="m", map_revision=self.rev)),
+            _localization_motion_status=lambda:(True, "", dict(map_id="m", map_revision=self.rev, quality_valid=True)),
             task_config=SimpleNamespace(task_id="old"))
         _atomic_json(self.root/"map_overlay_state.json", self.layers)
         self.manager = self.node._expansion = Expansion(self.node, True)
         self.manager.launch = self.launch
         self.req = pb.MapExpansionRequest(map_session=12, map_id="m", base_revision=self.rev,
                                           publication_id=self.pid, action="start", request_id="first")
+
+    def test_cleanup_protects_sources_receipts_and_unrelated_files(self):
+        from grinder_scheduler.expansion_cleanup import collect
+        manager = self.manager
+        folder = self.store._directory("m")
+        source, test, job, orphan, unknown, survey = [str(i)*32 for i in range(1,7)]
+        for name in (source, test, orphan, survey):
+            (folder/name).mkdir()
+            _atomic_json(folder/name/"session.json", dict(schema=1,map_id="m",publication=self.pid))
+        (folder/survey/"survey.json").touch()
+        (folder/unknown).mkdir()
+        (folder/job).mkdir()
+        _atomic_json(folder/job/"input.json", dict(map="m",parent=self.pid,segments=[source]))
+        draft = dict(map="m", state="stored", parts=[source], tests={source:test}, job=job)
+        _atomic_json(folder/"expansion.json",draft)
+        self.assertEqual(collect(manager),0)
+        later = time.time()+90000
+        (folder/"restore.json").touch()
+        self.assertEqual(collect(manager,later),0)
+        (folder/"restore.json").unlink()
+        self.assertEqual(collect(manager,later),1)
+        self.assertFalse((folder/orphan).exists())
+        for name in (source,test,job,unknown,survey,self.rev):
+            self.assertTrue((folder/name).exists())
+        _atomic_json(folder/"expansion.json",dict(draft,state="discarded"))
+        self.assertEqual(collect(manager,later),3)
+        self.assertTrue((folder/unknown).exists() and (folder/survey).exists())
+        self.store.resolve("m",self.pid)
+
+    def test_broken_candidate_releases_gate_and_preserves_segments(self):
+        manager = self.manager
+        manager.select("m")
+        job = manager.path.parent/"broken"
+        job.mkdir(parents=True)
+        (job/"result.json").write_text("{}")
+        manager.data = dict(state="verifying", job=job.name, version=1, parts=["sealed"],
+                            current=0, candidate="stale", result={}, map="m")
+        manager.occupied = True
+        self.launch()
+        manager.worker.poll.return_value = 0
+        manager.deadline = time.monotonic()+6
+        manager.tick()
+        manager.tick()
+        self.assertEqual("interrupted", manager.data["state"])
+        self.assertEqual(["sealed"], manager.data["parts"])
+        self.assertFalse(manager.data["candidate"])
+        self.assertFalse(manager.occupied)
+        self.assertIsNone(manager.worker)
+        self.node._stop_expansion_drive.assert_called()
+
+    def test_cancelled_candidate_skips_hash_and_cannot_reenter_review(self):
+        from unittest.mock import patch
+        for reason in ("cancel", "timeout", "emergency", "worker_error"):
+            with self.subTest(reason=reason):
+                manager = self.manager
+                manager.select("m")
+                manager.data = dict(state="verifying", job="obsolete", version=1, parts=["sealed"],
+                                    current=0, candidate="", result={}, map="m")
+                manager.occupied = True
+                self.launch()
+                manager.worker.poll.return_value = 1 if reason == "worker_error" else 0
+                manager.deadline = time.monotonic()+(-1 if reason == "timeout" else 6)
+                manager.interrupted = reason == "cancel"
+                self.node._motion.latched = reason == "emergency"
+                with patch.object(manager, "_read_candidate") as read:
+                    manager.tick()
+                    read.assert_not_called()
+                self.assertFalse(manager.occupied)
+                self.assertEqual("interrupted", manager.data["state"])
+                self.assertEqual(["sealed"], manager.data["parts"])
+
+    def test_cancel_during_hash_discards_finished_candidate(self):
+        from unittest.mock import patch
+        manager = self.manager
+        manager.select("m")
+        manager.data = dict(state="verifying", job="old", version=1, parts=["sealed"],
+                            current=0, candidate="", result={}, map="m", base=self.rev, parent=self.pid)
+        manager.occupied = True
+        self.launch()
+        manager.worker.poll.return_value = 0
+        manager.deadline = time.monotonic()+6
+
+        def finish(job):
+            cancel(self.node)
+            return dict(map="m", base=self.rev, parent=self.pid), "obsolete"
+
+        with patch.object(manager, "_read_candidate", side_effect=finish):
+            manager.tick()
+        self.assertFalse(manager.occupied)
+        self.assertFalse(manager.data["candidate"])
+        self.assertEqual("interrupted", manager.data["state"])
 
     def launch(self, *unused):
         self.manager.worker = Mock()
@@ -92,6 +183,12 @@ class Sessions(fixtures.unittest.TestCase):
         self.manager.tick()
         self.assertTrue((self.capture/"seal").is_file())
 
+    def test_nonzero_grid_yaw_blocks_before_recording(self):
+        (self.base/"map.yaml").write_text("resolution: 0.05\norigin: [0,0,0.4]\n")
+        self.assertTrue(self.send(self.req, "query", "rotated").blocked_reason)
+        self.send(self.req, "start", "bad-grid", False)
+        self.assertFalse(self.manager.occupied)
+
     def test_recheck_not_merged_with_mapping_segments(self):
         active = self.prepare()
         fixtures.Validation.record(self)
@@ -100,7 +197,12 @@ class Sessions(fixtures.unittest.TestCase):
         self.manager.worker.poll.return_value = 0
         self.manager.tick()
         paused = self.send(active.binding, "query", "q")
-        starting = self.send(paused.binding, "recheck", "r")
+        self.assertEqual(paused.parts[0].segment_id, active.binding.segment_id)
+        self.assertEqual(paused.parts[0].validation, "missing")
+        paused.binding.recheck_segment_id = "absent"
+        self.send(paused.binding, "recheck_part", "bad", False)
+        paused.binding.recheck_segment_id = active.binding.segment_id
+        starting = self.send(paused.binding, "recheck_part", "r")
         self.capture = self.manager.path.parent/starting.binding.segment_id
         self.capture.mkdir()
         self.session["frames"] = []
@@ -141,6 +243,29 @@ class Sessions(fixtures.unittest.TestCase):
         self.manager = self.node._expansion = Expansion(self.node)
         self.assertEqual("interrupted", self.send(active.binding, "query", "again").state)
         self.send(active.binding, "resume", "stale", False)
+
+    def test_old_command_cannot_reattach_or_extend_a_different_lease(self):
+        active = self.prepare()
+        replay = self.manager.handle(self.req, pb)
+        self.assertEqual(pb.RESULT_FAILED, replay.result)
+        self.assertEqual("recording", self.manager.data["state"])
+        for field in ("base_revision", "publication_id", "draft_id", "segment_id"):
+            wrong = pb.MapExpansionRequest()
+            wrong.CopyFrom(active.binding)
+            setattr(wrong, field, "old")
+            before = self.manager.deadline
+            self.send(wrong, "query", "query-old")
+            self.assertEqual(before, self.manager.deadline)
+
+    def test_verification_failure_is_actionable_without_leaking_paths(self):
+        from grinder_scheduler.map_expansion import candidate_failure
+        path = self.root/"failure.json"
+        _atomic_json(path, {"reason": "insufficient_storage"})
+        self.assertIn("存储空间不足", candidate_failure(self.root))
+        _atomic_json(path, {"reason": "/private/path"})
+        self.assertNotIn("/private/path", candidate_failure(self.root))
+        path.write_bytes(b"{")
+        self.assertIn("校验失败", candidate_failure(self.root))
 
     def test_lease_and_rejected_controls(self):
         active = self.prepare()
@@ -242,6 +367,36 @@ class Sessions(fixtures.unittest.TestCase):
         self.assertEqual("discarded",manager.data["state"])
         self.assertEqual(2,self.store._index("m")["head"]["publishSeq"])
 
+    def test_corrupt_preview_can_retry_without_recollecting(self):
+        active = self.prepare()
+        fixtures.Validation.record(self)
+        sealing = self.send(active.binding, "pause", "pause")
+        self.manager.tick()
+        self.manager.worker.poll.return_value = 0
+        self.manager.tick()
+        paused = self.send(sealing.binding, "query", "q")
+        verifying = self.send(paused.binding, "freeze", "freeze")
+        broken = self.manager.path.parent/self.manager.data["job"]
+        build(broken)
+        (broken/"compare.png").write_bytes(b"broken")
+        self.manager.worker.poll.return_value = 0
+        self.manager.tick()
+        status = self.send(verifying.binding, "query", "q")
+        self.assertEqual("interrupted", status.state)
+        self.assertEqual(1, status.segments)
+        self.assertFalse(status.publishable)
+        self.assertFalse(busy(self.node))
+        retry = self.send(status.binding, "freeze", "retry")
+        next_job = self.manager.path.parent/self.manager.data["job"]
+        self.assertNotEqual(broken, next_job)
+        build(next_job)
+        self.manager.worker.poll.return_value = 0
+        self.manager.tick()
+        review = self.send(retry.binding, "query", "q")
+        self.assertEqual("review", review.state)
+        self.assertTrue(review.preview_png)
+        self.assertFalse((self.manager.path.parent/"restore.json").exists())
+
     def test_seal_stash_review_and_boot(self):
         active = self.prepare()
         fixtures.Validation.record(self)
@@ -317,6 +472,11 @@ class Sessions(fixtures.unittest.TestCase):
         recover(self.store,root)
         head = self.store._index("m")["head"]
         self.assertEqual(2, head["publishSeq"])
+        import json
+        archive = self.store._directory("m")/(head["publicationId"]+".audit.json")
+        proof = json.loads(archive.read_bytes())
+        self.assertEqual(proof["base"], self.rev)
+        self.assertTrue(proof["fixedFrame"] and proof["evidence"]["checks"])
         self.assertEqual(self.pid, head["parentId"])
         self.assertNotEqual(self.rev, head["assetRevision"])
         self.assertEqual(self.layers, self.store.resolve("m",head["publicationId"])[2])

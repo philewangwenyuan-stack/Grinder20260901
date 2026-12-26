@@ -147,6 +147,90 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(b'\x00' * 8, frame[7:15])
         self.assertEqual(ModbusTransport._crc16(frame[:-2]), int.from_bytes(frame[-2:], 'little'))
 
+    def test_disable_cancels_navigation_during_conversion_even_after_rearm(self):
+        for rearm in (False, True):
+            with self.subTest(rearm=rearm):
+                node = self.driver()
+                node._handle_task_enable_cmd(Message(True))
+                node.cmd_vel_filter_enabled = False
+                msg = Message(linear=Message(x=.1), angular=Message(z=0.))
+                entered, release = threading.Event(), threading.Event()
+                convert = node._apply_drive_direction_cmd_vel
+
+                def hold(*args):
+                    entered.set()
+                    release.wait(3)
+                    return convert(*args)
+
+                node._apply_drive_direction_cmd_vel = hold
+                worker = threading.Thread(target=node._handle_cmd_vel, args=(msg,))
+                worker.start()
+                try:
+                    self.assertTrue(entered.wait(2))
+                    node._handle_task_enable_cmd(Message(False))
+                    if rearm:
+                        node._handle_task_enable_cmd(Message(True))
+                    count = len(node._memory_serial.frames)
+                finally:
+                    release.set()
+                    worker.join(3)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual([0, 0], node.command.as_register_block()[:2])
+                self.assertEqual(count, len(node._memory_serial.frames))
+                if rearm:
+                    node._handle_cmd_vel(msg)
+                else:
+                    node._handle_wheel_speed_cmd(Message(left_wheel_speed=300, right_wheel_speed=300))
+                self.assertTrue(any(node.command.as_register_block()[:2]))
+
+    def test_old_navigation_cannot_reach_the_bus_or_a_full_output_block(self):
+        node = self.driver()
+        node._handle_task_enable_cmd(Message(True))
+        node._handle_cmd_vel(Message(linear=Message(x=.1), angular=Message(z=0.)))
+        self.assertTrue(any(node.command.as_register_block()[:2]))
+        node._task_epoch += 1
+        node._submit_output("motion", force=True)
+        self.assertEqual(bytes(4), node._memory_serial.frames[-1][7:11])
+        node._write_all_outputs(force=True)
+        self.assertEqual(bytes(4), node._memory_serial.frames[-1][7:11])
+
+    def test_emergency_during_enable_ack_cannot_rearm(self):
+        node = self.driver()
+        node._handle_enable_service(Message(enable=False))
+        send = node._submit_output
+
+        def trip(*args, **kwargs):
+            result = send(*args, **kwargs)
+            node._motion.invalidate(emergency=True)
+            return result
+
+        with patch.object(node, "_submit_output", side_effect=trip):
+            result = node._handle_enable_service(Message(enable=True))
+        self.assertFalse(result.success)
+        self.assertFalse(node.enabled)
+        self.assertTrue(node._motion.latched)
+        self.assert_safe_frame(node._memory_serial.frames[-1])
+
+    def test_disabled_targets_never_reappear_on_enable(self):
+        node = self.driver()
+        self.assertTrue(node._handle_enable_service(Message(enable=False)).success)
+        node._handle_wheel_speed_cmd(Message(left_wheel_speed=300, right_wheel_speed=300))
+        node._handle_disc_speed_cmd(Message(900))
+        node._handle_disc_enable_cmd(Message(True))
+        node._handle_task_enable_cmd(Message(True))
+        self.assertEqual([0]*4, node.command.as_register_block()[:4])
+        self.assertTrue(node._handle_enable_service(Message(enable=True)).success)
+        self.assert_safe_frame(node._memory_serial.frames[-1])
+        self.assertFalse(node.task_enable)
+        self.assertTrue(node.enabled)
+
+    def test_enable_without_confirmed_stop_stays_disabled(self):
+        node = self.driver()
+        self.assertTrue(node._handle_enable_service(Message(enable=False)).success)
+        with patch.object(node, "_submit_output", return_value=False):
+            self.assertFalse(node._handle_enable_service(Message(enable=True)).success)
+        self.assertFalse(node.enabled)
+
     def test_zero_cache_then_motion_then_stop_sends_zero_frame(self):
         node = self.driver()
         count = len(node._memory_serial.frames)

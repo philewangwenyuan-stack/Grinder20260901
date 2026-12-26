@@ -299,3 +299,11 @@ loop-cloud reprojection. Reuse prior maps before considering any remapping.
 定位只处理有前后 IMU 样本覆盖的扫描。首次重定位或时间中断后，滤波器从有效 IMU 样本建立时间基准。发布前检查滤波时间已到达扫描末尾，且相对上次发布递增。恢复仍需通过原有定位质量检查，已暂停任务需要人工继续。
 
 托管定位进程异常退出时，模式管理器上报终止状态和退出码，APP 通过现有重定位状态接口结束等待。测试覆盖 `test_livox_scan_ros.cpp` 的合成时间回退与间断回放，以及 `test_super_lio_mode_manager.py` 的异常退出、旧样本隔离与重新就绪。
+
+## 固定父地图的增量建图
+
+`super_lio` 包负责采集和几何计算。实时定位沿用 `relocation.cpp` 的原图定位与临时局部跟踪，采集复用 `/super_lio/validation/` 下的同步帧及原有租约。离线候选使用单独的只读父地图索引，不写在线 ESKF、原图体素或全局位姿图。
+
+- `src/expansion/` 构建 `_grinder_expansion`，沿用 `base_kinematics` 刚体变换和 OctVoxMap 随附的哈希组件。保留精确近邻搜索、首尾原图锚定和新增帧平面修正。新旧地图分开存储，旧 PCD 记录按字节核对。
+- `src/super_lio_expansion/` 提供独立采集、回放、候选生成、空闲区重建和复测。加载工作区环境后可使用 `python3 -B -m super_lio_expansion.candidate JOB` 对包含 `geometry-request.json` 的全新工作目录离线计算。请求 schema 为 1，job 等于目录名。以原图为基准验证新图分辨率、朝向、整数像素偏移以及原区域所有像素。负方向扩边仅移动栅格存储左下角，原世界坐标不变。
+- `geometry.json` 含请求摘要和几何证据。独立运行不会生成业务图层、切换地图或授权运动。调度端沿用既有发布和回退流程。离线验收见调度包 `test/test_expansion_boundary.py` 和包内 README。

@@ -34,6 +34,26 @@ class PublicationTest(unittest.TestCase):
         return self.store.commit("m", self.bundle, operation_id=op, expected_seq=seq,
                                  **dict(self.params, **changes))
 
+    def test_rejected_and_unverified_versions_cannot_be_restored_offline(self):
+        from grinder_scheduler.map_restore import schedule
+        from grinder_scheduler.map_publications import _atomic_json
+        first = self.commit(layers=dict(a=1))
+        trial = self.commit("trial", 1, layers=dict(a=2), trial=True)
+        pid = trial["publicationId"]
+        folder = self.store._directory("m")
+        self.commit("back", 2, layers=dict(a=1), restored_from=first["publicationId"])
+        for rejected in (False, True):
+            if rejected:
+                _atomic_json(folder/(pid+".rejected.json"), dict(failure="failed"))
+            with self.assertRaises(ValueError):
+                schedule(self.store, "m", pid, 3, "cli")
+            with self.assertRaises(ValueError):
+                self.store.restore("m", pid, "direct", 3)
+            with self.assertRaises(ValueError):
+                self.commit("bypass", 3, layers=dict(a=2), restored_from=pid)
+            self.assertFalse((folder/"restore.json").exists())
+            self.assertEqual(3, self.store._index("m")["head"]["publishSeq"])
+
     def test_read_only_and_downgrade(self):
         response = self.catalog()
         legacy = response.SerializeToString()
